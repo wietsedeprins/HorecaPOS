@@ -1,0 +1,31 @@
+# HorecaPOS - publieke map (document root)
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Verborgen bestanden (.env, .git, ...) nooit serveren
+    RewriteRule (^|/)\. - [F,L]
+
+    # Bestaande statische bestanden direct serveren
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # Al het overige naar de front controller
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Security headers voor statische bestanden. PHP-responses krijgen ze via
+# SecurityHeadersMiddleware (hier niet dupliceren: dubbele headers kunnen ongeldig worden).
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?)$">
+        Header set X-Content-Type-Options "nosniff"
+        Header set Referrer-Policy "strict-origin-when-cross-origin"
+    </FilesMatch>
+</IfModule>
+
+# Gevoelige bestandstypes blokkeren als ze per ongeluk in public/ belanden
+<FilesMatch "\.(env|ini|log|sql|sh|bak|dist|lock|md|json|yml|yaml|xml)$">
+    Require all denied
+</FilesMatch>

@@ -1,0 +1,29 @@
+# Geheimen en lokale configuratie
+.env
+.env.*
+!.env.example
+
+# Afhankelijkheden en builds
+/vendor/
+/build/
+/public/assets/
+/node_modules/
+
+# Runtime-data
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/sessions/
+
+# Tests en tools
+/.phpunit.cache/
+/.phpunit.result.cache
+/coverage/
+
+# Editor/OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
