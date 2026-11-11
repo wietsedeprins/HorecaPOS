@@ -13,6 +13,9 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
   geen cron, 4 gelijktijdige PHP-processen), document root `pos.omewiet.be` → `public/`,
   migraties uitsluitend via phpMyAdmin, geen long polling/SSE, ADR 0002.
 - `.env.example`: `APP_URL=https://pos.omewiet.be`, `LOG_RETENTION_DAYS`.
+- Aangevuld: `memory_limit` 128 MB, `max_execution_time` 30 s, uitgaande verbindingen
+  toegestaan, enige website in het pakket, back-ups 7 dagen bewaard → eigen back-up- en
+  archiveringsbeleid vastgelegd in `DATABASE.md` en `COMPLIANCE.md`.
 
 ### Toegevoegd — Sprint 0 (technische basis)
 - Architectuur- en projectdocumentatie: PROJECT_PLAN, ARCHITECTURE, DATABASE, SECURITY,

@@ -72,6 +72,8 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   specifieke GKS-bewaarregels en het formaat waarin gegevens aan de fiscus voorgelegd moeten
   kunnen worden).
 - Gevolg: geen fysieke verwijdering van financiële data; archivering en exportfunctie.
+- De back-ups van one.com worden maar **7 dagen** bewaard: ze dekken de bewaarplicht niet.
+  Eigen archivering buiten de hosting is nodig (zie `DATABASE.md` § Back-ups).
 
 ## 7. Voedselinformatie
 
@@ -98,4 +100,4 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 | 2 | Welke certificeringsprocedure geldt voor eigen kassasoftware en wat kost ze? | FOD Financiën |
 | 3 | Actuele btw-tarieven horeca en afrondingsregels | Boekhouder |
 | 4 | Peppol-verplichting voor horeca-facturen | Boekhouder |
-| 5 | Verwerkersovereenkomst one.com (datacenter EU: bevestigd) | one.com |
+| 5 | Verwerkersovereenkomst one.com (datacenter EU: bevestigd; opvragen door opdrachtgever) | one.com |

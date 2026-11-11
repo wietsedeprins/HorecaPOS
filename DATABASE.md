@@ -105,8 +105,18 @@ het datamodel. Voorlopige ontwerpprincipes voor die review:
 
 ## Back-ups
 
-- one.com maakt **dagelijks** back-ups; bewaartermijn en zelf terugzetten nog te verifiëren.
-- Daarnaast verplicht: eigen export via phpMyAdmin vóór elke migratie of update, en
-  periodiek (bv. wekelijks) een export die buiten one.com bewaard wordt.
+- one.com maakt **dagelijks** back-ups en bewaart ze **7 dagen**. Een fout die later dan een
+  week ontdekt wordt, is daarmee niet meer te herstellen; en het is geen archief.
+- Daarom, naast de one.com-back-ups:
+  1. eigen export via phpMyAdmin **vóór elke migratie of update**;
+  2. een **wekelijkse** export die **buiten one.com** bewaard wordt (versleuteld, bv. op een
+     NAS of versleutelde cloudopslag), met minstens enkele maanden historiek;
+  3. periodiek een **terugzettest** op de lokale MariaDB.
+- Zonder cron en SSH gebeurt de wekelijkse export voorlopig handmatig. Een in-app
+  exportfunctie voor beheerders (gestreamd, binnen 128 MB/30 s) wordt ontworpen samen met de
+  financiële tabellen.
+- De fiscale bewaarplicht (zie hieronder) wordt **niet** door back-ups gedekt: financiële
+  gegevens blijven in de database staan (append-only) en worden periodiek gearchiveerd naar
+  een exportformaat dat buiten de hosting bewaard wordt.
 - Fiscale bewaarplicht (7 jaar voor boekhoudkundige stukken; GKS-gegevens volgens de regels
   van de FOD Financiën) — zie `COMPLIANCE.md`.

@@ -7,7 +7,9 @@
 
 Het productiepakket is vastgesteld: one.com **Beginner**, PHP 8.5, MariaDB 10.11.19 met
 **één** database, **geen SSH**, **geen cron**, document root instelbaar, `.htaccess` volledig,
-**4 gelijktijdige PHP-processen**, 25 GB opslag, HTTPS, dagelijkse back-ups, datacenter EU.
+**4 gelijktijdige PHP-processen** (enige website in het pakket), `memory_limit` 128 MB,
+`max_execution_time` 30 s, uitgaande verbindingen toegestaan, 25 GB opslag, HTTPS,
+dagelijkse back-ups met 7 dagen bewaring, datacenter EU.
 Domein: `pos.omewiet.be`.
 
 ## Beslissingen
@@ -22,6 +24,9 @@ Domein: `pos.omewiet.be`.
 7. API-requests < 100 ms; sessies direct sluiten na lezen; clients herproberen met backoff.
 8. Periodieke taken opportunistisch (met lock) of als gebruikersactie; logopruiming als eerste
    voorbeeld geïmplementeerd.
+9. Rapporten en exports worden gestreamd of gepagineerd (128 MB, 30 s).
+10. Eigen back-ups en archivering buiten one.com, omdat hun back-ups maar 7 dagen bewaard
+    worden en de fiscale bewaarplicht jaren beslaat.
 
 ## Gevolgen
 

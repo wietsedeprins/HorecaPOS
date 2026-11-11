@@ -14,12 +14,14 @@
 | Cron | **Nee** | Geen geplande taken; zie "Taken zonder cron" |
 | Document root naar submap | **Ja** | Opstelling A (aanbevolen): `pos.omewiet.be` → `…/public` |
 | `.htaccess`, mod_rewrite, mod_headers, AllowOverride | **Ja** | Beveiligingsregels uit de repository werken |
-| Gelijktijdige PHP-processen (entry processes) | **4** | Geen long polling/SSE; korte requests; zie "Capaciteit" |
-| `memory_limit`, `max_execution_time`, `post_max_size` | **Nog onbekend** | Aflezen in het one.com-controlepaneel (PHP-instellingen); geen publieke `phpinfo()` |
+| Gelijktijdige PHP-processen (entry processes) | **4**, volledig voor de kassa (pos.omewiet.be is de enige website in het pakket) | Geen long polling/SSE; korte requests; zie "Capaciteit" |
+| `memory_limit` | **128 MB** per request | Grote rapporten/exports streamen of pagineren; geen volledige datasets in geheugen laden |
+| `max_execution_time` | **30 s** | Harde grens per request; streefduur blijft < 100 ms voor de API, < 5 s voor rapporten |
+| `post_max_size` / `upload_max_filesize` | **Nog onbekend** | Pas nodig voor uploads (productfoto's, CSV-import, Sprint 2); dan controleren |
 | Opslag | 25 GB | Ruim voldoende; logs worden automatisch na 30 dagen opgeruimd |
 | SSL / HTTPS-redirect | **Ja** | HTTPS-redirect via het controlepaneel inschakelen; HTTPS-detectie verifiëren (zie installatie stap 9) |
-| Uitgaande verbindingen / vaste IP | **Onbekend** | Pas nodig voor betaal-/GKS-integraties; testen in de betreffende sprint |
-| Back-ups one.com | **Dagelijks** (bewaartermijn/zelf terugzetten onbekend) | Daarnaast eigen export vóór elke migratie/update |
+| Uitgaande verbindingen | **Toegestaan** (vast uitgaand IP-adres onbekend) | Betaal-/GKS-integraties mogelijk; IP-whitelisting bij derden kan problematisch zijn → verifiëren als een integratie het vereist |
+| Back-ups one.com | **Dagelijks, 7 dagen bewaard** | Onvoldoende als enige back-up en voor de fiscale bewaarplicht: eigen exports en archivering verplicht (zie `DATABASE.md` § Back-ups) |
 | Datacenter | **EU** | Verwerkersovereenkomst nog op te vragen (zie `COMPLIANCE.md`) |
 | Domein | **pos.omewiet.be** | `APP_URL=https://pos.omewiet.be`, `APP_BASE_PATH` leeg |
 
@@ -35,7 +37,8 @@
 
 Dit is de krapste beperking. Elk lopend PHP-request bezet één proces; een vijfde gelijktijdig
 request wordt door de hosting geweigerd of moet wachten (meestal HTTP 503/508).
-Mogelijk deelt elke website in hetzelfde pakket (bv. omewiet.be) deze limiet — te verifiëren.
+pos.omewiet.be is de enige website in het pakket, dus de 4 processen zijn volledig voor de kassa.
+Zet er geen andere website bij zonder pakketupgrade.
 
 Ontwerpregels die hieruit volgen (bindend voor volgende sprints):
 1. **Geen long polling en geen Server-Sent Events** (die houden een proces vast). Realtime via
@@ -150,10 +153,10 @@ niet-compatibel was. Daarom: migraties bij voorkeur **achterwaarts compatibel** 
 
 ## Nog te verifiëren bij one.com
 
-1. `memory_limit`, `max_execution_time`, `post_max_size` (controlepaneel → PHP-instellingen).
-2. Delen andere websites in het Beginner-pakket de limiet van 4 processen?
-3. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)?
-4. Uitgaande HTTPS-verbindingen vanaf PHP toegestaan? Vaste uitgaande IP-adressen?
-5. Bewaartermijn van de dagelijkse back-ups en of je zelf kunt terugzetten.
-6. Verwerkersovereenkomst (GDPR).
-7. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy (`X-Forwarded-Proto`)?
+1. `post_max_size` / `upload_max_filesize` (vóór Sprint 2: uploads).
+2. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)? → vast te
+   stellen tijdens de belastingstest.
+3. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
+4. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
+5. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
+6. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy? → controleren bij de eerste installatie.
