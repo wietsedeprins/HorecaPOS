@@ -48,7 +48,8 @@
 | Geen privilege-escalatie | Rol toekennen alleen als alle rechten ervan ook rechten van de beheerder op die vestiging zijn; gebruikers met meer rechten (bv. eigenaar) niet wijzigbaar door een manager; eigenaarsrol niet wijzigbaar; laatste eigenaar niet te verwijderen; jezelf niet uitschakelen | `Authorizer`, `UserService`, `RoleService` |
 | Tenant-isolatie | Elke query filtert op `organization_id` uit de sessie/het toestel; samengestelde FK's in de database; objecten van een andere organisatie geven 404 | repositories, migraties |
 | Audit | Alle aanmeldingen (ook mislukte), blokkeringen, gebruikers-, rol- en toestelwijzigingen; details gesanitized (nooit wachtwoorden, PIN's, tokens of e-mail) | `AuditLogger` |
-| Eerste eigenaar / herstel | Geen installatiepagina: lokaal script genereert SQL met alleen een hash, uit te voeren in phpMyAdmin | `scripts/bootstrap-organization.php`, `scripts/reset-password.php` |
+| Eerste eigenaar | Eenmalige setup-pagina `/setup`, alleen beschikbaar als `SETUP_TOKEN` (min. 32 tekens) in `.env` staat **én** er nog geen organisatie bestaat; token vergeleken met `hash_equals`, 5 foute pogingen per IP → 1 uur blokkade; DB-lock tegen gelijktijdige installaties; daarna definitief 404. Formulier weigert te versturen zonder HTTPS. Alternatief: lokaal script → SQL met alleen een hash | `SetupService`, `scripts/bootstrap-organization.php` |
+| Wachtwoordherstel | Lokaal script genereert SQL met alleen een hash, uit te voeren in phpMyAdmin | `scripts/reset-password.php` |
 | GDPR | Anonimiseren i.p.v. verwijderen (naam, e-mail, hashes gewist; id blijft voor historiek) | `UserService::anonymize()` |
 
 Nog open (volgende sprints): TOTP-tweestapsverificatie voor eigenaars (B7, verplicht vóór
@@ -65,6 +66,8 @@ van apparaattokens.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`.
 - [ ] `.env` niet bereikbaar: `https://<domein>/.env` geeft 403/404.
 - [ ] `APP_KEY` ingesteld en een kopie veilig bewaard buiten de server.
+- [ ] Na de installatie: regel `SETUP_TOKEN` verwijderd uit `.env`; `/setup` geeft 404.
+- [ ] Tijdelijk controlebestand (`controle-tijdelijk-….php`) verwijderd.
 - [ ] `storage/sessions/` niet bereikbaar via HTTP (403/404).
 - [ ] `https://<domein>/config/app.php`, `/storage/logs/`, `/vendor/autoload.php`, `/composer.json` geven 403/404.
 - [ ] Databasegebruiker heeft alleen rechten op de eigen database.

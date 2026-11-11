@@ -58,6 +58,14 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
 - CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
 
+## Resultaten setup-pagina (vóór eerste installatie)
+
+97 tests, 401 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 met MariaDB 10.11. Nieuw: setup
+eenmalig (daarna 404), onbeschikbaar zonder of met te kort token, fout token geweigerd en na 5
+pogingen geblokkeerd, CSRF en wachtwoordlengte, geen token/wachtwoord in log of audit.
+End-to-end in Chromium: fout token → juiste token → zaak aangemaakt → `/setup` 404 → aanmelden
+in `/beheer`. Geen JavaScript- of CSP-fouten.
+
 ## Resultaten Sprint 1
 
 Lokale container, MariaDB 10.11.14 (productie: 10.11.19):

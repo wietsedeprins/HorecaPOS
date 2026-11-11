@@ -5,6 +5,12 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Eerste installatie op one.com voorbereid
+- Eenmalige, beveiligde setup-pagina `/setup` (SETUP_TOKEN + alleen zolang er geen organisatie
+  bestaat), voor installatie zonder SSH en zonder lokale PHP.
+- `OrganizationProvisioner` (zelfde resultaat als het bootstrap-script, via prepared statements).
+- Stappenplan `docs/INSTALLATIE-ONE-COM.md` (macOS) en installatiekit (release-zip + migratie-SQL).
+
 ### Sprint 1 — organisaties, personeel, rollen, toestellen, audit
 - Datamodel goedgekeurd (B1–B9); alle tabellen met voorvoegsel `POS_`.
 - Migraties 000002–000006: organisaties, vestigingen, gebruikers, rollen, rechten, rol per
