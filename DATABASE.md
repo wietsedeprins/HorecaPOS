@@ -18,6 +18,18 @@
   - strikte `sql_mode` (`STRICT_TRANS_TABLES`, `NO_ZERO_DATE`, …) zodat foute data faalt
     in plaats van stil afgekapt te worden.
 
+## Naamgeving
+
+- **Alle tabellen hebben het voorvoegsel `POS_`** (in hoofdletters), gevolgd door de naam in
+  kleine letters met underscores: `POS_users`, `POS_user_location_roles`, …
+- Let op: MariaDB op Linux (one.com) is hoofdlettergevoelig voor tabelnamen
+  (`lower_case_table_names = 0`). Een export terugzetten op een lokale MariaDB/MySQL onder
+  **Windows of macOS** zet de namen standaard om naar kleine letters (`pos_users`), waarna de
+  applicatie ze niet meer vindt. Lokaal ontwikkelen onder Windows/macOS: zet daar
+  `lower_case_table_names = 0` (macOS) of gebruik Linux/WSL/Docker.
+- Indexen `ix_pos_<tabel>_…`, unieke sleutels `uq_pos_…`, foreign keys `fk_pos_…`,
+  CHECK-constraints `chk_pos_…`.
+
 ## Migraties
 
 ### Formaat
@@ -30,7 +42,7 @@
 - Geen "down"-migraties: MariaDB voert DDL niet transactioneel uit, dus automatische rollback
   is schijnveiligheid. Herstel = back-up terugzetten of een nieuwe voorwaartse migratie.
 
-### Registratie: `schema_migrations`
+### Registratie: `POS_schema_migrations`
 
 | Kolom | Type | Betekenis |
 |---|---|---|
@@ -64,7 +76,7 @@ hosting met SSH.)
 
 **Via phpMyAdmin**:
 1. Bepaal lokaal de laatst uitgevoerde versie in productie (phpMyAdmin:
-   `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1;`).
+   `SELECT version FROM POS_schema_migrations ORDER BY version DESC LIMIT 1;`).
    Bestaat de tabel nog niet: gebruik `--all`.
 2. Genereer lokaal het script:
    ```bash
@@ -74,7 +86,7 @@ hosting met SSH.)
    ```
 3. Lees het script na. Maak een back-up in phpMyAdmin (Exporteren → Snel → SQL).
 4. phpMyAdmin → juiste database selecteren → tabblad SQL → script plakken/importeren → Uitvoeren.
-5. Controleer: `SELECT * FROM schema_migrations ORDER BY id;` — de versies zijn geregistreerd
+5. Controleer: `SELECT * FROM POS_schema_migrations ORDER BY id;` — de versies zijn geregistreerd
    met `applied_by = 'manual'` en dezelfde checksum als het bestand.
 
 Er is bewust **geen webpagina** die migraties uitvoert: dat zou een aanvalsoppervlak zijn op een
@@ -86,22 +98,39 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 0)
+## Huidig schema (Sprint 1)
 
-Alleen `schema_migrations`. Functionele tabellen worden ontworpen in Sprint 1, na review van
-het datamodel. Voorlopige ontwerpprincipes voor die review:
+Volgens het goedgekeurde voorstel `docs/datamodel/sprint-1-voorstel.md` (B1–B9 akkoord), met
+voorvoegsel `POS_`:
 
-- Primaire sleutels: `BIGINT UNSIGNED AUTO_INCREMENT` intern; voor objecten die op apparaten
-  offline aangemaakt kunnen worden (bestellingen, regels) een extra `uuid` (`BINARY(16)` of `CHAR(36)`).
-- `organization_id` (tenant) en waar relevant `location_id` op elke functionele tabel; unieke
-  sleutels inclusief `organization_id`.
-- Bedragen: `BIGINT` in eurocent; btw-tarief als `DECIMAL(5,2)` of basispunten (`INT`), samen
-  met het toegepaste tarief **op de regel bewaard** (historische correctheid).
-- Financiële records (tickets, betalingen, kasbewegingen) zijn **append-only**: geen UPDATE/DELETE;
-  correcties via tegenboekingen. Audit-log voor alle gevoelige acties.
-- `created_at`/`updated_at` als `DATETIME(3)` in UTC; soft delete alleen voor stamdata.
-- Foreign keys met expliciete `ON DELETE`-regels (meestal `RESTRICT`).
-- Indexen op elke foreign key en op polling-cursors (`updated_at`, volgnummer).
+| Tabel | Migratie | Inhoud |
+|---|---|---|
+| `POS_schema_migrations` | 000001 | Migratieregistratie |
+| `POS_organizations`, `POS_locations` | 000002 | Uitbater en vestigingen |
+| `POS_users`, `POS_roles`, `POS_role_permissions`, `POS_user_location_roles` | 000003 | Personeel, rollen, rechten, rol per vestiging |
+| `POS_devices` | 000004 | Gekoppelde toestellen (alleen hashes van codes/tokens) |
+| `POS_audit_log` | 000005 | Append-only audit-log |
+| `POS_auth_throttle` | 000006 | Rate limiting (gehashte sleutels) |
+
+Belangrijkste garanties (afgedwongen door de database, getest):
+- samengestelde foreign keys `(organization_id, x_id)`: koppelingen tussen organisaties zijn onmogelijk;
+- CHECK-constraints op statussen, types, rolcodes en de auto-lock-tijd;
+- e-mailadres globaal uniek (meerdere gebruikers zonder e-mail toegestaan);
+- geen harde deletes van gebruikers (anonimiseren), vestigingen of toestellen.
+
+Eerste organisatie aanmaken: `php scripts/bootstrap-organization.php` (zie `DEPLOYMENT.md`).
+Wachtwoord vergeten zonder SSH: `php scripts/reset-password.php` → SQL voor phpMyAdmin.
+Alle gegenereerde scripts beginnen met `SET NAMES utf8mb4` en `SET time_zone = '+00:00'`, zodat
+de tekenset en tijdzone van de phpMyAdmin-verbinding geen rol spelen.
+
+Ontwerpprincipes voor volgende sprints:
+
+- Primaire sleutels: `BIGINT UNSIGNED AUTO_INCREMENT`; voor objecten die toestellen offline
+  aanmaken (bestellingen, regels) een extra UUID (Sprint 3).
+- Bedragen: `BIGINT` in eurocent; btw-tarief en -bedrag **op de regel bewaard**.
+- Financiële records zijn **append-only**; correcties via tegenboekingen; hashketen in het
+  financiële journaal (Sprint 4).
+- Indexen op elke foreign key en op polling-cursors.
 
 ## Back-ups
 

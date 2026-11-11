@@ -20,7 +20,7 @@ product (SaaS) voor meerdere organisaties.
 | Sprint | Inhoud | Resultaat |
 |---|---|---|
 | **0** | Architectuur, projectstructuur, technische basis, documentatie | Deze levering. Geen functionaliteit. |
-| 1 *(gestart: datamodelvoorstel in `docs/datamodel/sprint-1-voorstel.md`)* | Datamodel-review + eerste functionele migraties: organisaties, locaties, gebruikers, rollen, rechten. Authenticatie (wachtwoord voor beheer, PIN voor personeel), audit-log. Frameworkkeuze herbevestigen (ADR). | Inloggen, rollen, beheer gebruikers |
+| 1 *(afgerond, nog niet gedeployed)* | Datamodel-review + eerste functionele migraties: organisaties, locaties, gebruikers, rollen, rechten. Authenticatie (wachtwoord voor beheer, PIN voor personeel), audit-log. Frameworkkeuze herbevestigen (ADR). | Inloggen, rollen, beheer gebruikers |
 | 2 | Catalogus: categorieën, producten, varianten/modifiers, prijzen, btw-tarieven (6/12/21/0 %), allergenen | Productbeheer |
 | 3 | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
 | 4 | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |

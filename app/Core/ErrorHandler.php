@@ -61,8 +61,9 @@ final class ErrorHandler
             if ($e->status() >= 500) {
                 $this->logger->error('HTTP-fout', ['status' => $e->status(), 'exception' => $e]);
             }
+            $fields = $e instanceof Http\ValidationException ? $e->errors() : [];
             $response = $wantsJson
-                ? JsonResponse::error($e->errorCode(), $e->getMessage(), $e->status())
+                ? JsonResponse::error($e->errorCode(), $e->getMessage(), $e->status(), null, $fields)
                 : Response::html($this->htmlPage($e->status(), $e->getMessage(), null), $e->status());
             foreach ($e->headers() as $name => $value) {
                 $response->setHeader($name, $value);

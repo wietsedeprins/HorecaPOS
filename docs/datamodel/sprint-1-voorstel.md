@@ -1,6 +1,7 @@
 # Datamodelvoorstel Sprint 1 — organisaties, gebruikers, rollen, apparaten, audit
 
-- Status: **VOORSTEL — wacht op beoordeling**. Er zijn nog geen migraties gemaakt.
+- Status: **GOEDGEKEURD** (B1–B9 akkoord). Aanvulling van de opdrachtgever: alle tabellen krijgen
+  het voorvoegsel `POS_` (bv. `POS_users`). Geïmplementeerd in de migraties 000002–000006.
 - Datum: 2026-11-11
 - Doelplatform: MariaDB 10.11 (one.com Beginner), InnoDB, utf8mb4_unicode_ci
 

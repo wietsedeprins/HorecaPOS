@@ -33,7 +33,7 @@ final class SqlSplitterTest extends TestCase
         $statements = SqlSplitter::split((string) file_get_contents($files[0]));
 
         self::assertCount(1, $statements);
-        self::assertStringContainsString('CREATE TABLE IF NOT EXISTS schema_migrations', $statements[0]);
+        self::assertStringContainsString('CREATE TABLE IF NOT EXISTS POS_schema_migrations', $statements[0]);
         self::assertStringContainsString('ENGINE=InnoDB', $statements[0]);
         self::assertStringContainsString('utf8mb4', $statements[0]);
     }

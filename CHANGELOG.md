@@ -5,9 +5,18 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 1 — gestart
-- Datamodelvoorstel voor organisaties, vestigingen, gebruikers, rollen, rechten, toestellen,
-  audit-log en rate limiting (`docs/datamodel/sprint-1-voorstel.md`), ter beoordeling.
+### Sprint 1 — organisaties, personeel, rollen, toestellen, audit
+- Datamodel goedgekeurd (B1–B9); alle tabellen met voorvoegsel `POS_`.
+- Migraties 000002–000006: organisaties, vestigingen, gebruikers, rollen, rechten, rol per
+  vestiging, toestellen, audit-log, rate limiting. `schema_migrations` → `POS_schema_migrations`.
+- Back-office-login, toestel koppelen (koppelcode + token-cookie), kassa-login met naam-tegel +
+  PIN, automatische vergrendeling, rate limiting, CSRF, sessie-invalidatie via `session_version`.
+- Rollen en rechten per vestiging met bescherming tegen privilege-escalatie; personeels-,
+  rol-, toestel- en auditbeheer via `/api/v1`.
+- Sessies read-only en zonder lock (4 PHP-processen); Argon2id 19 MiB / t=2; PIN-pepper `APP_KEY`.
+- Scripts: `generate-key.php`, `bootstrap-organization.php`, `reset-password.php` (SQL voor phpMyAdmin).
+- Schermen: `/beheer`, `/koppelen`, `/kassa` (vanilla JS, CSP-conform, responsive).
+- Gegenereerde SQL-scripts zetten `SET NAMES utf8mb4` (fout met latin1-clients opgelost).
 - CI-pipeline (GitHub Actions): lint, composer validate, PHPUnit op PHP 8.3 en 8.5 met MariaDB 10.11.
 - ADR 0001 herbevestigd.
 

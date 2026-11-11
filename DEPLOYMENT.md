@@ -113,11 +113,17 @@ Er is geen SSH: alles gebeurt via het controlepaneel, SFTP en phpMyAdmin.
 4. `build/release/` via **SFTP** uploaden naar bv. `horecapos/`.
 5. Controlepaneel: document root van `pos.omewiet.be` → `horecapos/public`.
 6. Via SFTP `horecapos/.env` aanmaken op basis van `.env.example`:
-   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://pos.omewiet.be`, `DB_*`.
+   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://pos.omewiet.be`, `DB_*` en `APP_KEY`.
+   `APP_KEY` maak je lokaal met `php scripts/generate-key.php`; bewaar een kopie in een
+   wachtwoordmanager (verlies = alle kassa-PIN's opnieuw instellen; wachtwoorden blijven werken).
    Indien de SFTP-client het toelaat: rechten van `.env` op 600 (of 640).
 7. Controleren dat `storage/logs` schrijfbaar is (het eerste gelogde voorval maakt er een
    bestand aan; zichtbaar via SFTP).
 8. Migraties via phpMyAdmin volgens `DATABASE.md` ("Procedure — productie").
+8b. Eerste organisatie en eigenaar: lokaal `php scripts/bootstrap-organization.php > bootstrap.sql`
+   (wachtwoord wordt verborgen gevraagd en lokaal gehasht), het bestand uitvoeren in phpMyAdmin
+   en daarna lokaal verwijderen. Aanmelden op `https://pos.omewiet.be/beheer`, eigen kassa-PIN
+   instellen, personeel en toestellen toevoegen.
 9. Rooktest volgens `TEST_PLAN.md`, inclusief de HTTPS-detectie:
    `https://pos.omewiet.be/` moet de header `Strict-Transport-Security` bevatten.
    Ontbreekt die, dan ziet PHP de verbinding niet als HTTPS (SSL wordt dan vóór de server
@@ -125,7 +131,13 @@ Er is geen SSH: alles gebeurt via het controlepaneel, SFTP en phpMyAdmin.
    pas nadat vastgesteld is dat one.com de header `X-Forwarded-Proto` zelf zet en een client
    die niet kan vervalsen.
 
+10. IP-detectie controleren (rate limiting per IP): na een mislukte aanmelding moet de audit-log
+   een `auth.login.failed` tonen, en mag niet iedereen tegelijk geblokkeerd raken. Als one.com
+   alle verzoeken via een proxy laat binnenkomen (`REMOTE_ADDR` = proxy-adres), dan delen alle
+   clients één IP-limiet. Zie "Nog te verifiëren".
+
 Logbestanden lezen: via SFTP in `storage/logs/` (JSON, één regel per gebeurtenis).
+Sessies staan in `storage/sessions/` (afgeschermd; PHP ruimt ze zelf op).
 
 ## Updates
 
@@ -160,3 +172,6 @@ niet-compatibel was. Daarom: migraties bij voorkeur **achterwaarts compatibel** 
 4. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
 5. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
 6. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy? → controleren bij de eerste installatie.
+7. Is `REMOTE_ADDR` het echte IP van de client of dat van een proxy? Bepaalt of rate limiting per
+   IP zinvol is en of `APP_TRUST_PROXY` nodig is.
+8. Kan PHP `mail()` versturen vanaf het Beginner-pakket? (Nodig voor wachtwoordherstel per e-mail, later.)

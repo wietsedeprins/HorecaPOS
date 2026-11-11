@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Access;
+
+/**
+ * Permissiecatalogus. Rechten leven in de code (ze hebben pas betekenis als de code ze
+ * controleert); rollen en welke rechten ze bundelen zijn data (POS_roles, POS_role_permissions).
+ */
+final class Permission
+{
+    public const ORGANIZATION_MANAGE = 'organization.manage';
+    public const USERS_VIEW = 'users.view';
+    public const USERS_MANAGE = 'users.manage';
+    public const ROLES_MANAGE = 'roles.manage';
+    public const DEVICES_MANAGE = 'devices.manage';
+    public const AUDIT_VIEW = 'audit.view';
+    public const BACKOFFICE_ACCESS = 'backoffice.access';
+    public const POS_ACCESS = 'pos.access';
+    public const KDS_ACCESS = 'kds.access';
+
+    /** @return array<string, string> code => omschrijving */
+    public static function catalog(): array
+    {
+        return [
+            self::ORGANIZATION_MANAGE => 'Gegevens uitbater en vestigingen beheren',
+            self::USERS_VIEW => 'Personeel bekijken',
+            self::USERS_MANAGE => 'Personeel aanmaken, wijzigen, PIN instellen, uitschakelen',
+            self::ROLES_MANAGE => 'Rollen en rechten beheren',
+            self::DEVICES_MANAGE => 'Toestellen koppelen en intrekken',
+            self::AUDIT_VIEW => 'Audit-log bekijken',
+            self::BACKOFFICE_ACCESS => 'Aanmelden in de back-office',
+            self::POS_ACCESS => 'Aanmelden op de kassa',
+            self::KDS_ACCESS => 'Aanmelden op een keuken-/barscherm',
+        ];
+    }
+
+    public static function exists(string $permission): bool
+    {
+        return array_key_exists($permission, self::catalog());
+    }
+
+    /**
+     * Standaardrollen voor een nieuwe organisatie (goedgekeurd in het datamodelvoorstel § 5).
+     *
+     * @return array<string, array{name: string, permissions: list<string>}>
+     */
+    public static function roleTemplates(): array
+    {
+        return [
+            'owner' => ['name' => 'Eigenaar', 'permissions' => array_keys(self::catalog())],
+            'manager' => ['name' => 'Manager', 'permissions' => [
+                self::USERS_VIEW, self::USERS_MANAGE, self::DEVICES_MANAGE, self::AUDIT_VIEW,
+                self::BACKOFFICE_ACCESS, self::POS_ACCESS, self::KDS_ACCESS,
+            ]],
+            'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS]],
+            'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS]],
+            'kitchen' => ['name' => 'Keuken', 'permissions' => [self::KDS_ACCESS]],
+        ];
+    }
+}

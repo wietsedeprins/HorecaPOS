@@ -44,6 +44,18 @@ class HttpException extends RuntimeException
         return new self(401, 'unauthenticated', 'Authenticatie vereist.');
     }
 
+    public static function tooManyAttempts(int $retryAfterSeconds): self
+    {
+        $minutes = max(1, (int) ceil($retryAfterSeconds / 60));
+
+        return new self(429, 'too_many_attempts', "Te veel pogingen. Probeer opnieuw over $minutes minuut/minuten.", ['Retry-After' => (string) max(1, $retryAfterSeconds)]);
+    }
+
+    public static function conflict(string $code, string $message): self
+    {
+        return new self(409, $code, $message);
+    }
+
     public function status(): int
     {
         return $this->status;

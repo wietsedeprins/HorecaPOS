@@ -5,9 +5,13 @@ declare(strict_types=1);
 use App\Core\Router;
 use App\Modules\System\HealthController;
 use App\Modules\System\HomeController;
+use App\Modules\System\PagesController;
 
 return static function (Router $router): void {
     $router->get('/', [HomeController::class, '__invoke']);
+    $router->get('/beheer', [PagesController::class, 'beheer']);
+    $router->get('/koppelen', [PagesController::class, 'koppelen']);
+    $router->get('/kassa', [PagesController::class, 'kassa']);
 
     // Healthcheck staat bewust buiten /api/v1: stabiel adres voor monitoring.
     $router->get('/api/health', [HealthController::class, '__invoke']);

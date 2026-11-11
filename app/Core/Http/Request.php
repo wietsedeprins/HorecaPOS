@@ -146,6 +146,22 @@ final class Request
         return $trustProxy && strtolower($this->header('x-forwarded-proto', '') ?? '') === 'https';
     }
 
+    /**
+     * IP-adres van de client. X-Forwarded-For wordt alleen gebruikt als de proxy vertrouwd is.
+     */
+    public function ip(bool $trustProxy = false): string
+    {
+        if ($trustProxy) {
+            $forwarded = trim(explode(',', (string) $this->header('x-forwarded-for', ''))[0]);
+            if (filter_var($forwarded, FILTER_VALIDATE_IP) !== false) {
+                return $forwarded;
+            }
+        }
+        $remote = (string) ($this->server['REMOTE_ADDR'] ?? '');
+
+        return filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '0.0.0.0';
+    }
+
     public function withAttribute(string $name, mixed $value): self
     {
         $clone = clone $this;

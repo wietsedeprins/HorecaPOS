@@ -10,8 +10,8 @@ return [
     'secure' => Env::bool('SESSION_SECURE', true),
     'same_site' => Env::get('SESSION_SAME_SITE', 'Lax'),
     'path' => Env::get('SESSION_PATH', '/'),
-    // Leeg = PHP-standaard. Aanbevolen: map buiten de webroot, bv. storage/sessions.
-    'save_path' => Env::get('SESSION_SAVE_PATH', ''),
+    // Map buiten de webroot (storage/ is afgeschermd). Leeg in .env = deze standaard.
+    'save_path' => Env::get('SESSION_SAVE_PATH', '') ?: dirname(__DIR__) . '/storage/sessions',
     'idle_timeout' => Env::int('SESSION_IDLE_TIMEOUT', 1800),
     'absolute_timeout' => Env::int('SESSION_ABSOLUTE_TIMEOUT', 43200),
 ];

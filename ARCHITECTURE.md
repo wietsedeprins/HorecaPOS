@@ -37,7 +37,13 @@ app/
                    Http/ (Request, Response, JsonResponse, HttpException),
                    Database/ (Database, Migrator, SqlSplitter), Logging/, Session/
   Modules/         Functionele modules; elk met routes.php, controllers, services, repositories
-    System/        Startpagina en healthcheck (Sprint 0)
+    System/        Startpagina, healthcheck, schermen /beheer, /koppelen, /kassa
+    Auth/          Back-office-login, toestel koppelen, PIN-login (Sprint 1)
+    Access/        Permissiecatalogus, rollen, Authorizer (Sprint 1)
+    Users/         Personeelsbeheer (Sprint 1)
+    Devices/       Toestelbeheer (Sprint 1)
+    Organization/  Organisatie, vestigingen, bootstrap-SQL (Sprint 1)
+    Audit/         Audit-log (Sprint 1)
   Middleware/      HTTP-middleware (security headers, sessie, CSRF; later auth/rollen)
   Services/        Gedeelde services die niet bij één module horen (health, security)
   Views/           PHP-templates (server-side gerenderde pagina's)
