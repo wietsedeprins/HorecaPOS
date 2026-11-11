@@ -5,6 +5,12 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 1 — gestart
+- Datamodelvoorstel voor organisaties, vestigingen, gebruikers, rollen, rechten, toestellen,
+  audit-log en rate limiting (`docs/datamodel/sprint-1-voorstel.md`), ter beoordeling.
+- CI-pipeline (GitHub Actions): lint, composer validate, PHPUnit op PHP 8.3 en 8.5 met MariaDB 10.11.
+- ADR 0001 herbevestigd.
+
 ### Gewijzigd — hostingprofiel one.com Beginner vastgelegd
 - Minimum PHP-versie naar 8.3 (productie draait 8.5); PHPUnit 10 → 12.
 - Logbestanden worden automatisch opgeruimd na `LOG_RETENTION_DAYS` (standaard 30), omdat
