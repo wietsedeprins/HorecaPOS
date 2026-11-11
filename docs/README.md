@@ -7,4 +7,4 @@
 - `../PRINTERS.md` — printers
 - `../COMPLIANCE.md` — Belgische wettelijke aandachtspunten
 - `../TEST_PLAN.md` — testen
-- `adr/` — Architecture Decision Records
+- `adr/` — Architecture Decision Records (0001 architectuur, 0002 hostingprofiel one.com)

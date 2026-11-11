@@ -30,6 +30,7 @@ final class Logger
         private string $directory,
         private string $minLevel = 'info',
         private string $channel = 'app',
+        private int $retentionDays = 30,
     ) {
     }
 
@@ -64,9 +65,35 @@ final class Logger
             @mkdir($this->directory, 0750, true);
         }
         $file = $this->directory . '/' . $this->channel . '-' . date('Y-m-d') . '.log';
+        $isNewFile = !is_file($file);
         if (@file_put_contents($file, $line, FILE_APPEND | LOCK_EX) === false) {
             error_log('[horecapos] logbestand niet schrijfbaar; ' . $level . ': ' . $entry['message']);
+            return;
         }
+        if ($isNewFile) {
+            // Geen cron op de hosting: opruimen gebeurt bij de eerste logregel van de dag.
+            $this->prune();
+        }
+    }
+
+    /**
+     * Verwijdert logbestanden van dit kanaal die ouder zijn dan de bewaartermijn
+     * (dataminimalisatie: logs kunnen IP-adressen bevatten). 0 = nooit verwijderen.
+     */
+    public function prune(?int $now = null): int
+    {
+        if ($this->retentionDays <= 0) {
+            return 0;
+        }
+        $cutoff = date('Y-m-d', ($now ?? time()) - $this->retentionDays * 86400);
+        $deleted = 0;
+        foreach (glob($this->directory . '/' . $this->channel . '-*.log') ?: [] as $path) {
+            if (preg_match('/-(\d{4}-\d{2}-\d{2})\.log$/', $path, $m) && strcmp($m[1], $cutoff) < 0 && @unlink($path)) {
+                $deleted++;
+            }
+        }
+
+        return $deleted;
     }
 
     /**

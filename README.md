@@ -7,10 +7,10 @@ Horeca Point of Sale System — modulair kassasysteem voor de Belgische horeca.
 
 ## Technologie
 
-- PHP 8.1+ (modulaire monoliet, geen runtime-afhankelijkheden), Composer-autoloading (PSR-4, `App\` → `app/`)
+- PHP 8.3+ (productie: 8.5; modulaire monoliet, geen runtime-afhankelijkheden), Composer-autoloading (PSR-4, `App\` → `app/`)
 - MariaDB/MySQL via PDO (InnoDB, utf8mb4)
 - REST API (JSON) + responsive webfrontend zonder build-stap
-- PHPUnit 10
+- PHPUnit 12
 
 ## Snel starten (lokaal)
 
@@ -34,6 +34,11 @@ vendor/bin/phpunit
 ```
 
 Integratietests draaien alleen met een testdatabase (`TEST_DB_*`), zie `TEST_PLAN.md`.
+
+## Productie
+
+one.com Beginner op `pos.omewiet.be` (geen SSH, geen cron, 4 PHP-processen). Er is nog niets
+gedeployed; zie [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Documentatie
 

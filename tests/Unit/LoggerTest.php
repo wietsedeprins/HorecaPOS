@@ -68,4 +68,26 @@ final class LoggerTest extends TestCase
         array_map('unlink', $files);
         rmdir($dir);
     }
+
+    public function testPrunesFilesOlderThanRetention(): void
+    {
+        $dir = sys_get_temp_dir() . '/horecapos-prune-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $now = strtotime('2026-11-11 12:00:00');
+        foreach (['2026-10-01', '2026-10-11', '2026-10-12', '2026-11-11'] as $day) {
+            touch($dir . '/app-' . $day . '.log');
+        }
+        touch($dir . '/other-2020-01-01.log'); // ander kanaal: niet aanraken
+
+        $deleted = (new Logger($dir, 'info', 'app', 30))->prune($now);
+
+        self::assertSame(2, $deleted);
+        $left = array_map('basename', glob($dir . '/*.log') ?: []);
+        sort($left);
+        self::assertSame(['app-2026-10-12.log', 'app-2026-11-11.log', 'other-2020-01-01.log'], $left);
+        self::assertSame(0, (new Logger($dir, 'info', 'app', 0))->prune($now));
+
+        array_map('unlink', glob($dir . '/*') ?: []);
+        rmdir($dir);
+    }
 }

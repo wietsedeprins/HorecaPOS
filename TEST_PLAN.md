@@ -22,7 +22,9 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_DATABASE=horecapos_test \
 TEST_DB_USERNAME=horecapos_test TEST_DB_PASSWORD=... vendor/bin/phpunit
 ```
 
-Een testdatabase lokaal aanmaken (MariaDB):
+Het one.com-pakket heeft maar **één** database (productie): integratietests draaien **altijd lokaal**.
+
+Een testdatabase lokaal aanmaken (MariaDB 10.11, zelfde reeks als productie):
 
 ```sql
 CREATE DATABASE horecapos_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -30,7 +32,7 @@ CREATE USER 'horecapos_test'@'localhost' IDENTIFIED BY '<kies-een-lokaal-wachtwo
 GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 ```
 
-## Rooktest na deployment (productie of staging)
+## Rooktest na deployment (https://pos.omewiet.be)
 
 1. `GET /` → 200, HTML, pagina toont "Systeem online" na enkele seconden.
 2. `GET /api/health` → 200 en `{"status":"ok","checks":{"app":"ok","database":"ok"},...}`.
@@ -39,8 +41,12 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 4. Toegang geweigerd (403/404) voor: `/.env`, `/.git/config`, `/composer.json`,
    `/config/app.php`, `/storage/logs/`, `/vendor/autoload.php`, `/database/migrations/…`.
 5. Response-headers bevatten `Content-Security-Policy`, `X-Frame-Options: DENY`,
-   `Strict-Transport-Security` (via HTTPS) en **geen** `X-Powered-By`.
-6. `php scripts/migrate.php status` (of `SELECT * FROM schema_migrations`) → alle migraties `applied`.
+   `Strict-Transport-Security` (via HTTPS) en **geen** `X-Powered-By`. Ontbreekt HSTS, dan
+   herkent PHP HTTPS niet: zie `DEPLOYMENT.md`, installatie stap 9.
+6. `http://pos.omewiet.be/` wordt doorgestuurd naar `https://`.
+7. Staat het project in de webroot van omewiet.be: punt 4 ook via `https://omewiet.be/<projectmap>/…`.
+8. phpMyAdmin: `SELECT version, checksum, applied_by FROM schema_migrations ORDER BY id;` → alle
+   migraties aanwezig, checksums gelijk aan die in het gegenereerde script (geen SSH, dus geen CLI).
 
 ## Toekomstige testlagen
 
@@ -50,14 +56,18 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 - Browser-tests (Playwright) voor kassaflows op tablet- en smartphone-viewport — lokaal/CI
   uitgevoerd, geen runtime-afhankelijkheid in productie.
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
-- CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB-service, op PHP 8.1 en 8.3.
+- CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
 
 ## Resultaten Sprint 0
 
-Zie `CHANGELOG.md` en het sprintrapport. Samengevat (lokale container, PHP 8.3.6, MariaDB 10.11.14):
-- `php scripts/lint.php`: 54 bestanden, 0 fouten.
-- `composer validate --strict`: geldig.
-- PHPUnit zonder DB: 40 tests, 32 geslaagd, 8 overgeslagen (integratie).
-- PHPUnit met lokale testdatabase: 40 tests, 136 asserties, alle geslaagd.
-- Smoke: ingebouwde PHP-server en Apache 2.4 (beide document-root-opstellingen) — zie rapport.
-- Niet getest: PHP 8.1/8.2 (enkel 8.3 lokaal), de echte one.com-omgeving, MySQL 8.
+Lokale container met MariaDB 10.11.14 (productie: 10.11.19):
+
+| Controle | PHP 8.3.6 | PHP 8.5.12 (productieversie) |
+|---|---|---|
+| `php scripts/lint.php` | 0 fouten | 0 fouten |
+| PHPUnit 12.5 zonder DB | 41 tests, 8 overgeslagen (integratie) | — |
+| PHPUnit 12.5 met lokale testdatabase | 41 tests, alle geslaagd | 41 tests, alle geslaagd, geen deprecations |
+
+Daarnaast: `composer validate --strict` geldig; smoke-tests op de ingebouwde PHP-server en op
+Apache 2.4 (beide document-root-opstellingen). Niet getest: de echte one.com-omgeving
+(HTTPS-detectie, procesgrens, `.htaccess` op hun Apache) en MySQL 8.

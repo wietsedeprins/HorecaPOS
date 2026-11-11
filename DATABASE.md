@@ -2,12 +2,14 @@
 
 ## Platform
 
-- MariaDB (one.com) — compatibel met MySQL 5.7+/8.0. Lokaal getest met MariaDB 10.11.
+- MariaDB **10.11.19** (one.com Beginner, **1 database**). Lokaal getest met MariaDB 10.11.14
+  (zelfde reeks). Code blijft compatibel met MySQL 8.0.
 - Engine: **InnoDB** (transacties, foreign keys, row-level locking).
 - Tekenset: **utf8mb4**, collatie **utf8mb4_unicode_ci** (volledige Unicode incl. emoji;
   correcte sortering voor Nederlands/Frans).
-  - Als de one.com-server een recente MariaDB heeft, kan later `utf8mb4_uca1400_ai_ci`
-    overwogen worden; dat beslissen we pas na verificatie van de versie.
+  - MariaDB 10.11 kent ook `utf8mb4_uca1400_ai_ci` (nieuwere Unicode-sortering). We houden
+    `utf8mb4_unicode_ci` aan voor compatibiliteit met MySQL en oudere servers; heroverwegen
+    bij de datamodelreview in Sprint 1.
 - Verbinding (zie `app/Core/Database/Database.php`):
   - PDO met `ATTR_EMULATE_PREPARES=false` (echte prepared statements);
   - `ERRMODE_EXCEPTION`, `FETCH_ASSOC`;
@@ -56,13 +58,11 @@ php scripts/migrate.php up  # vraagt bevestiging ("ja")
 
 ### Procedure — productie (gecontroleerd)
 
-Variant A — **met SSH** (indien het one.com-pakket SSH biedt):
-1. Back-up maken (phpMyAdmin → Exporteren, of `mysqldump`).
-2. `php scripts/migrate.php status` — controleer welke migraties openstaan.
-3. `php scripts/migrate.php up` — bevestig met `ja` na controle van omgeving en databasenaam.
-4. `php scripts/migrate.php status` — alles `applied`.
+Het one.com Beginner-pakket heeft **geen SSH**: productie wordt uitsluitend via phpMyAdmin
+gemigreerd. (`php scripts/migrate.php up` is alleen voor lokaal gebruik, of voor een latere
+hosting met SSH.)
 
-Variant B — **zonder SSH, via phpMyAdmin**:
+**Via phpMyAdmin**:
 1. Bepaal lokaal de laatst uitgevoerde versie in productie (phpMyAdmin:
    `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1;`).
    Bestaat de tabel nog niet: gebruik `--all`.
@@ -79,6 +79,12 @@ Variant B — **zonder SSH, via phpMyAdmin**:
 
 Er is bewust **geen webpagina** die migraties uitvoert: dat zou een aanvalsoppervlak zijn op een
 publieke server.
+
+### Eén database
+
+Het pakket laat één database toe: die is voor **productie**. Integratietests en proefmigraties
+draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
+(`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
 ## Huidig schema (Sprint 0)
 
@@ -99,7 +105,8 @@ het datamodel. Voorlopige ontwerpprincipes voor die review:
 
 ## Back-ups
 
-- Te verifiëren: welke automatische back-ups one.com voorziet (frequentie, bewaartermijn,
-  terugzetprocedure). Daarnaast eigen periodieke export aanbevolen.
+- one.com maakt **dagelijks** back-ups; bewaartermijn en zelf terugzetten nog te verifiëren.
+- Daarnaast verplicht: eigen export via phpMyAdmin vóór elke migratie of update, en
+  periodiek (bv. wekelijks) een export die buiten one.com bewaard wordt.
 - Fiscale bewaarplicht (7 jaar voor boekhoudkundige stukken; GKS-gegevens volgens de regels
   van de FOD Financiën) — zie `COMPLIANCE.md`.
