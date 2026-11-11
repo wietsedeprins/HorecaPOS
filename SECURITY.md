@@ -32,27 +32,28 @@
 | Migraties alleen via CLI of handmatig; geen webinstallateur | `scripts/migrate.php` (weigert niet-CLI) |
 | Geen standaardaccounts of -wachtwoorden | — |
 
-## Gepland: authenticatie en autorisatie (Sprint 1)
+## Authenticatie en autorisatie (Sprint 1, geïmplementeerd)
 
-- **Beheerders**: e-mail + sterk wachtwoord (min. 12 tekens, check tegen gelekte wachtwoorden
-  waar mogelijk), optioneel TOTP-2FA; verplicht voor eigenaars.
-- **Personeel op de kassa**: persoonlijke PIN (4–6 cijfers) op een **geregistreerd toestel**.
-  PIN alleen geldig in combinatie met een apparaattoken; rate limiting en tijdelijke lockout.
-- **Apparaten** (kassa, tablet, KDS): koppeling via eenmalige code door een beheerder;
-  apparaat krijgt een intrekbaar token (opgeslagen als hash).
-- **Eerste beheerdersaccount**: aangemaakt via een CLI-commando (`scripts/create-admin.php`)
-  dat het wachtwoord interactief vraagt, of via een eenmalige setup-token uit `.env` die na
-  gebruik vervalt. **Nooit** via een publieke installatiepagina.
-- **Autorisatie**: rollen (eigenaar, manager, kelner, bar, keuken) → permissies
-  (bv. `orders.void`, `reports.view`). Gecontroleerd in middleware én in de use case.
-  Gevoelige acties (annuleren na versturen, korting > x %, lade openen zonder verkoop)
-  vereisen managerrechten en komen in de audit-log.
-- **Tenant-isolatie**: elke query filtert op `organization_id` uit de sessie/het token, nooit
-  uit client-invoer.
-- **Rate limiting**: in de database (geen Redis beschikbaar), op login en PIN. Ook nodig om
-  de 4 gelijktijdige PHP-processen te beschermen tegen misbruik (brute force bezet capaciteit).
-- **Sessies**: `session.save_path` naar `storage/sessions` (buiten webroot) of database-sessies,
-  te beslissen na verificatie van one.com.
+| Onderdeel | Uitwerking | Code |
+|---|---|---|
+| Back-office-login | E-mail + wachtwoord (min. 12 tekens); gelijke foutmelding en responstijd voor onbekend account en fout wachtwoord; vereist `backoffice.access` | `BackofficeAuth` |
+| Hashing | Argon2id 19 MiB / t=2 / p=1 (afgestemd op 128 MB en 4 processen); automatische herhashing bij gewijzigde parameters | `PasswordHasher` |
+| Kassa-PIN | 4–6 cijfers, triviale PIN's geweigerd; HMAC-SHA256 met `APP_KEY` (pepper, alleen in `.env`) vóór Argon2id; alleen geldig op een gekoppeld toestel | `PinHasher`, `StaffAuth` |
+| Toestellen | Eenmalige koppelcode (8 tekens, 10 min geldig, alleen SHA-256 opgeslagen); 256-bit token in cookie `HttpOnly; Secure; SameSite=Strict`; intrekken werkt onmiddellijk | `DeviceAuth`, `DeviceAdminService` |
+| Sessies | PHP-bestandssessies in `storage/sessions`; read-only geopend en direct gesloten (geen sessielock); ID vernieuwd bij login/PIN/logout; idle 30 min, absoluut 12 u; `session_version` per gebruiker maakt alle sessies ongeldig bij uitschakelen of wachtwoord-/PIN-wijziging | `SessionManager`, `NativeSessionStore` |
+| Kassa-vergrendeling | Na 60 s inactiviteit (instelbaar per vestiging), server- én clientzijdig | `StaffAuth::current()` |
+| CSRF | Token per sessie op alle state-wijzigende API-routes, ook login en koppelen | `CsrfMiddleware` |
+| Rate limiting | Login 5/15 min per e-mail en 30/15 min per IP; PIN 5/5 min per gebruiker per toestel; koppelen 10/15 min per IP; sleutels gehasht; opruimen zonder cron | `RateLimiter` |
+| Autorisatie | Rechten per vestiging via rol; controle in middleware (aangemeld + `backoffice.access`) én in elke use case | `Authorizer`, `AuthContext` |
+| Geen privilege-escalatie | Rol toekennen alleen als alle rechten ervan ook rechten van de beheerder op die vestiging zijn; gebruikers met meer rechten (bv. eigenaar) niet wijzigbaar door een manager; eigenaarsrol niet wijzigbaar; laatste eigenaar niet te verwijderen; jezelf niet uitschakelen | `Authorizer`, `UserService`, `RoleService` |
+| Tenant-isolatie | Elke query filtert op `organization_id` uit de sessie/het toestel; samengestelde FK's in de database; objecten van een andere organisatie geven 404 | repositories, migraties |
+| Audit | Alle aanmeldingen (ook mislukte), blokkeringen, gebruikers-, rol- en toestelwijzigingen; details gesanitized (nooit wachtwoorden, PIN's, tokens of e-mail) | `AuditLogger` |
+| Eerste eigenaar / herstel | Geen installatiepagina: lokaal script genereert SQL met alleen een hash, uit te voeren in phpMyAdmin | `scripts/bootstrap-organization.php`, `scripts/reset-password.php` |
+| GDPR | Anonimiseren i.p.v. verwijderen (naam, e-mail, hashes gewist; id blijft voor historiek) | `UserService::anonymize()` |
+
+Nog open (volgende sprints): TOTP-tweestapsverificatie voor eigenaars (B7, verplicht vóór
+ingebruikname), wachtwoordherstel per e-mail (B8, hangt af van mailmogelijkheden), rotatie
+van apparaattokens.
 
 ## Checklist productie
 
@@ -63,6 +64,8 @@
       `https://omewiet.be/<projectmap>/.env`, `/config/app.php`, enz.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`.
 - [ ] `.env` niet bereikbaar: `https://<domein>/.env` geeft 403/404.
+- [ ] `APP_KEY` ingesteld en een kopie veilig bewaard buiten de server.
+- [ ] `storage/sessions/` niet bereikbaar via HTTP (403/404).
 - [ ] `https://<domein>/config/app.php`, `/storage/logs/`, `/vendor/autoload.php`, `/composer.json` geven 403/404.
 - [ ] Databasegebruiker heeft alleen rechten op de eigen database.
 - [ ] phpMyAdmin-toegang beschermd met sterk wachtwoord (one.com-account met 2FA).

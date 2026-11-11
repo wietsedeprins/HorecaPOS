@@ -78,7 +78,11 @@ final class Application
 
         // HEAD: zelfde headers, geen body.
         if ($request->method() === 'HEAD') {
-            $response = new Response('', $response->status(), $response->headers());
+            $head = new Response('', $response->status(), $response->headers());
+            foreach ($response->cookies() as $name => $cookie) {
+                $head->setCookie($name, $cookie['value'], $cookie['options']);
+            }
+            $response = $head;
         }
 
         return $response;

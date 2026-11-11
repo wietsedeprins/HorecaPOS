@@ -2,8 +2,8 @@
 
 Horeca Point of Sale System — modulair kassasysteem voor de Belgische horeca.
 
-> **Status: Sprint 0 — technische basis.** Er is nog geen kassa-, bestel-, betaal- of
-> printerfunctionaliteit. Niet gebruiken als wettelijke kassa (zie `COMPLIANCE.md`).
+> **Status: Sprint 1 — personeel, rollen, toestellen en aanmelden.** Er is nog geen kassa-,
+> bestel-, betaal- of printerfunctionaliteit. Niet gebruiken als wettelijke kassa (zie `COMPLIANCE.md`).
 
 ## Technologie
 
@@ -19,11 +19,14 @@ composer install
 cp .env.example .env          # zet APP_ENV=local, APP_DEBUG=true, SESSION_SECURE=false en je lokale DB_*
 php scripts/publish-assets.php
 php scripts/migrate.php status
+php scripts/generate-key.php   # zet de uitvoer (APP_KEY=...) in .env
 php scripts/migrate.php up
+php scripts/bootstrap-organization.php > bootstrap.sql   # eerste zaak + eigenaar
+mysql -u <gebruiker> -p <database> < bootstrap.sql        # of via phpMyAdmin
 php -S 127.0.0.1:8000 -t public
 ```
 
-Open http://127.0.0.1:8000 en http://127.0.0.1:8000/api/health.
+Open http://127.0.0.1:8000/beheer (beheer), /koppelen (toestel koppelen) en /kassa (PIN-scherm).
 
 ## Tests
 

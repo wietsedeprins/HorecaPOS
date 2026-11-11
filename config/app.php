@@ -16,6 +16,10 @@ return [
 
     'url' => Env::get('APP_URL', ''),
 
+    // Geheime sleutel (pepper voor PIN's). Genereer met: php scripts/generate-key.php
+    // Alleen in .env op de server; nooit in Git of in de database.
+    'key' => Env::get('APP_KEY', ''),
+
     // Indien de applicatie in een submap draait (bv. /kassa), anders leeg laten.
     'base_path' => Env::get('APP_BASE_PATH', ''),
 

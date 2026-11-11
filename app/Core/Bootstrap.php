@@ -6,7 +6,11 @@ namespace App\Core;
 
 use App\Core\Database\Database;
 use App\Core\Logging\Logger;
+use App\Core\Clock\ClockInterface;
+use App\Core\Clock\SystemClock;
+use App\Core\Session\NativeSessionStore;
 use App\Core\Session\SessionManager;
+use App\Core\Session\SessionStore;
 use RuntimeException;
 
 /**
@@ -60,7 +64,13 @@ final class Bootstrap
 
             return new Database((array) ($connections['mysql'] ?? throw new RuntimeException('Databaseconfiguratie ontbreekt.')));
         });
-        $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager($c->get(Config::class)));
+        $container->set(ClockInterface::class, static fn (): ClockInterface => new SystemClock());
+        $container->set(SessionStore::class, static fn (Container $c): SessionStore => new NativeSessionStore($c->get(Config::class)));
+        $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager(
+            $c->get(SessionStore::class),
+            $c->get(Config::class),
+            $c->get(ClockInterface::class),
+        ));
         $container->set(View::class, static fn (): View => new View($basePath . '/app/Views'));
 
         $router = new Router();

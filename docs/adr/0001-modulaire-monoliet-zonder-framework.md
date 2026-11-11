@@ -1,6 +1,8 @@
 # ADR 0001 — Modulaire PHP-monoliet zonder full-stack framework (Sprint 0)
 
-- Status: aanvaard (te herbevestigen in Sprint 1)
+- Status: aanvaard; **herbevestigd bij de start van Sprint 1** (2026-11-11) na vaststelling van het
+  hostingprofiel (ADR 0002): 4 PHP-processen, 128 MB, geen SSH/CLI op de server. Een full-stack
+  framework levert daar vooral overhead en aannames (queues, CLI, cache) op die niet passen.
 - Datum: 2026-11-11
 
 ## Context

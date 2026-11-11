@@ -29,11 +29,15 @@ final class JsonResponse extends Response
         return new self(['data' => $data], $status);
     }
 
-    public static function error(string $code, string $message, int $status, ?string $reference = null): self
+    /** @param array<string, string> $fields */
+    public static function error(string $code, string $message, int $status, ?string $reference = null, array $fields = []): self
     {
         $error = ['code' => $code, 'message' => $message];
         if ($reference !== null) {
             $error['reference'] = $reference;
+        }
+        if ($fields !== []) {
+            $error['fields'] = $fields;
         }
 
         return new self(['error' => $error], $status);

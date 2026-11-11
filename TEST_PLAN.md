@@ -45,7 +45,7 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
    herkent PHP HTTPS niet: zie `DEPLOYMENT.md`, installatie stap 9.
 6. `http://pos.omewiet.be/` wordt doorgestuurd naar `https://`.
 7. Staat het project in de webroot van omewiet.be: punt 4 ook via `https://omewiet.be/<projectmap>/…`.
-8. phpMyAdmin: `SELECT version, checksum, applied_by FROM schema_migrations ORDER BY id;` → alle
+8. phpMyAdmin: `SELECT version, checksum, applied_by FROM POS_schema_migrations ORDER BY id;` → alle
    migraties aanwezig, checksums gelijk aan die in het gegenereerde script (geen SSH, dus geen CLI).
 
 ## Toekomstige testlagen
@@ -57,6 +57,36 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
   uitgevoerd, geen runtime-afhankelijkheid in productie.
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
 - CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
+
+## Resultaten Sprint 1
+
+Lokale container, MariaDB 10.11.14 (productie: 10.11.19):
+
+| Controle | PHP 8.3.6 | PHP 8.5.12 |
+|---|---|---|
+| `php scripts/lint.php` | 111 bestanden, 0 fouten | 0 fouten |
+| PHPUnit met testdatabase | 92 tests, 369 asserties, alle geslaagd | idem, geen deprecations |
+| PHPUnit zonder database | 92 tests, 41 overgeslagen (databasetests) | — |
+
+Wat de tests afdekken: login (succes, fout, onbekend, CSRF, blokkering na 5 pogingen, idle
+time-out, opgeschorte organisatie), sessie-invalidatie (uitschakelen, wachtwoordwijziging),
+privilege-escalatie door een manager, laatste eigenaar, anonimiseren, tenant-isolatie
+(gebruikers, rollen, vestigingen, toestellen, PIN), koppelen (eenmalig, vervalt, throttling,
+cookie-vlaggen), tegels per toesteltype, PIN (fout, blokkering, auto-lock na 60 s, vergrendelen),
+intrekken, geen geheimen in audit-log of logbestanden, alle migraties (prefix `POS_`, InnoDB,
+utf8mb4) via CLI én via het phpMyAdmin-script.
+
+Controle van de tests zelf: de sessieversie-controle en de anti-escalatieregel zijn tijdelijk
+uitgeschakeld; de tests faalden daarop zoals verwacht (daarna hersteld).
+
+End-to-end in Chromium (Playwright) tegen de ingebouwde PHP-server met echte bestandssessies:
+bootstrap-SQL via de MariaDB-client → aanmelden in /beheer → medewerker + PIN → eigen PIN →
+toestel aanmaken → koppelen op een tweede "toestel" → tegels → foute en juiste PIN → herladen →
+vergrendelen → audit → intrekken → afmelden. Geen CSP-schendingen of JavaScript-fouten; geen
+horizontale scroll op 375 px. Gevonden en opgelost: verminkte "é" als het SQL-script met een
+latin1-client wordt uitgevoerd (scripts zetten nu zelf `SET NAMES utf8mb4`).
+
+Niet getest: de echte one.com-omgeving (HTTPS-/IP-detectie, procesgrens) en MySQL 8.
 
 ## Resultaten Sprint 0
 

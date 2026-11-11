@@ -9,7 +9,8 @@ use App\Core\Http\Response;
 use App\Core\Session\SessionManager;
 
 /**
- * Start de sessie alleen voor routes die ze nodig hebben (niet voor de healthcheck of stateless API).
+ * Laadt de sessie read-only en sluit ze meteen (geen sessielock tijdens het request).
+ * Voor de meeste API-routes volstaat dit.
  */
 final class StartSessionMiddleware implements MiddlewareInterface
 {
@@ -19,7 +20,7 @@ final class StartSessionMiddleware implements MiddlewareInterface
 
     public function process(Request $request, callable $next): Response
     {
-        $this->session->start($request);
+        $this->session->start($request, false);
 
         return $next($request);
     }

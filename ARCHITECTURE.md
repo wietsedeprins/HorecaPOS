@@ -37,7 +37,13 @@ app/
                    Http/ (Request, Response, JsonResponse, HttpException),
                    Database/ (Database, Migrator, SqlSplitter), Logging/, Session/
   Modules/         Functionele modules; elk met routes.php, controllers, services, repositories
-    System/        Startpagina en healthcheck (Sprint 0)
+    System/        Startpagina, healthcheck, schermen /beheer, /koppelen, /kassa
+    Auth/          Back-office-login, toestel koppelen, PIN-login (Sprint 1)
+    Access/        Permissiecatalogus, rollen, Authorizer (Sprint 1)
+    Users/         Personeelsbeheer (Sprint 1)
+    Devices/       Toestelbeheer (Sprint 1)
+    Organization/  Organisatie, vestigingen, bootstrap-SQL (Sprint 1)
+    Audit/         Audit-log (Sprint 1)
   Middleware/      HTTP-middleware (security headers, sessie, CSRF; later auth/rollen)
   Services/        Gedeelde services die niet bij één module horen (health, security)
   Views/           PHP-templates (server-side gerenderde pagina's)
@@ -142,7 +148,7 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
 - API-requests < 100 ms serverzijde; geen requests die wachten of lang rekenen.
 - Sessie direct na lezen sluiten (`session_write_close()`), zodat een toestel zichzelf niet blokkeert.
 - Statische assets via Apache (geen PHP); clients herproberen bij 503/508 met backoff.
-- Zware rapporten gepagineerd; exports in stukken.
+- Zware rapporten gepagineerd; exports gestreamd of in stukken (128 MB geheugen, 30 s per request).
 
 ## 9. Configuratie
 
@@ -159,8 +165,9 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
 
 ## 11. Bekende beperkingen
 
-- Gedeelde hosting: 4 gelijktijdige PHP-processen, geen SSH, geen cron, 1 database;
-  `memory_limit`/`max_execution_time` nog te verifiëren.
+- Gedeelde hosting: 4 gelijktijdige PHP-processen, geen SSH, geen cron, 1 database,
+  `memory_limit` 128 MB en `max_execution_time` 30 s per request.
+- Back-ups van one.com: 7 dagen bewaard → eigen export en archivering nodig.
 - Geen transactionele DDL in MariaDB: migraties zijn voorwaarts; back-up vóór elke migratie.
 - Printen vanaf de webserver naar een printer in het restaurant is niet mogelijk (geen
   netwerkpad); vereist een lokale component (zie `PRINTERS.md`).

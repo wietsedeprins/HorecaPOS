@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Core\Application;
+use App\Core\Clock\ClockInterface;
+use App\Core\Clock\FixedClock;
+use App\Core\Database\Database;
+use App\Core\Database\SqlSplitter;
+use App\Core\Session\ArraySessionStore;
+use App\Core\Session\SessionStore;
+use App\Modules\Access\AccessRepository;
+use App\Modules\Organization\OrganizationBootstrapSql;
+use App\Services\Security\PasswordHasher;
+use App\Core\Config;
+use App\Services\Security\PinHasher;
+use Tests\Support\TestClient;
+
+/**
+ * Basis voor API-tests tegen een echte (lokale) testdatabase.
+ * Schema één keer per testklasse; data wordt per test leeggemaakt.
+ */
+abstract class ApiTestCase extends DatabaseTestCase
+{
+    protected const PASSWORD = 'Correct-Horse-Battery-9';
+    protected const APP_KEY = 'base64:dGVzdC1zbGV1dGVsLXZvb3ItcGluLXBlcHBlci0zMmI=';
+
+    private static bool $migrated = false;
+
+    protected FixedClock $clock;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (!self::$migrated) {
+            $this->migrateFresh();
+            self::$migrated = true;
+        }
+        $this->truncateData();
+        $this->clock = new FixedClock('2026-11-11 12:00:00');
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::$migrated = false; // volgende klasse begint met een vers schema
+        parent::tearDownAfterClass();
+    }
+
+    protected function truncateData(): void
+    {
+        $pdo = $this->db->pdo();
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        foreach (['POS_audit_log', 'POS_auth_throttle', 'POS_devices', 'POS_user_location_roles', 'POS_role_permissions', 'POS_roles', 'POS_users', 'POS_locations', 'POS_organizations'] as $table) {
+            $pdo->exec("TRUNCATE TABLE $table");
+        }
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+    }
+
+    protected function app(SessionStore $session): Application
+    {
+        $app = $this->createApp(['app.key' => self::APP_KEY]);
+        $app->container()->instance(Database::class, $this->db);
+        $app->container()->instance(ClockInterface::class, $this->clock);
+        $app->container()->instance(SessionStore::class, $session);
+
+        return $app;
+    }
+
+    protected function client(string $ip = '198.51.100.10'): TestClient
+    {
+        return new TestClient(fn (ArraySessionStore $s): Application => $this->app($s), $ip);
+    }
+
+    /**
+     * Maakt een organisatie aan via het bootstrap-script (zoals in productie via phpMyAdmin).
+     *
+     * @return array{org: int, location: int, owner: int}
+     */
+    protected function bootstrapOrganization(string $name = 'Café De Hoek', string $ownerEmail = 'eigenaar@example.test'): array
+    {
+        $sql = OrganizationBootstrapSql::build($name, $name, 'Eigenaar ' . $name, $ownerEmail, (new PasswordHasher())->hash(self::PASSWORD));
+        foreach (SqlSplitter::split($sql) as $statement) {
+            $this->db->pdo()->exec($statement);
+        }
+        $org = (int) $this->db->query('SELECT id FROM POS_organizations WHERE name = ?', [$name])->fetchColumn();
+
+        return [
+            'org' => $org,
+            'location' => (int) $this->db->query('SELECT id FROM POS_locations WHERE organization_id = ?', [$org])->fetchColumn(),
+            'owner' => (int) $this->db->query('SELECT id FROM POS_users WHERE email = ?', [$ownerEmail])->fetchColumn(),
+        ];
+    }
+
+    protected function roleId(int $org, string $code): int
+    {
+        return (int) (new AccessRepository($this->db))->findRoleIdByCode($org, $code);
+    }
+
+    /** Maakt rechtstreeks een gebruiker aan (testdata), met optioneel wachtwoord/PIN. */
+    protected function createUser(int $org, int $location, string $roleCode, string $name, ?string $email = null, ?string $pin = null, bool $withPassword = false): int
+    {
+        $pinHash = $pin !== null ? (new PinHasher(new PasswordHasher(), new Config(['app' => ['key' => self::APP_KEY]])))->hash($pin) : null;
+        $this->db->query(
+            'INSERT INTO POS_users (organization_id, display_name, email, password_hash, pin_hash) VALUES (?, ?, ?, ?, ?)',
+            [$org, $name, $email, $withPassword ? (new PasswordHasher())->hash(self::PASSWORD) : null, $pinHash],
+        );
+        $id = (int) $this->db->pdo()->lastInsertId();
+        $this->db->query(
+            'INSERT INTO POS_user_location_roles (organization_id, user_id, location_id, role_id) VALUES (?, ?, ?, ?)',
+            [$org, $id, $location, $this->roleId($org, $roleCode)],
+        );
+
+        return $id;
+    }
+
+    protected function login(string $email, string $password = self::PASSWORD, string $ip = '198.51.100.10'): TestClient
+    {
+        $client = $this->client($ip);
+        $client->json('POST', '/api/v1/auth/login', ['email' => $email, 'password' => $password]);
+
+        return $client;
+    }
+
+    /** @return list<string> acties in de audit-log van een organisatie */
+    protected function auditActions(int $org): array
+    {
+        return array_map('strval', $this->db->query('SELECT action FROM POS_audit_log WHERE organization_id = ? ORDER BY id', [$org])->fetchAll(\PDO::FETCH_COLUMN));
+    }
+}

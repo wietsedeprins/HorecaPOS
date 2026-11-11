@@ -9,6 +9,9 @@ class Response
     /** @var array<string, string> */
     protected array $headers = [];
 
+    /** @var array<string, array{value: string, options: array<string, mixed>}> */
+    protected array $cookies = [];
+
     /** @param array<string, string> $headers */
     public function __construct(
         protected string $content = '',
@@ -62,6 +65,30 @@ class Response
         return $this->headers;
     }
 
+    /**
+     * @param array{expires?: int, path?: string, secure?: bool, httponly?: bool, samesite?: string} $options
+     */
+    public function setCookie(string $name, string $value, array $options = []): static
+    {
+        $this->cookies[$name] = [
+            'value' => $value,
+            'options' => $options + ['expires' => 0, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax'],
+        ];
+
+        return $this;
+    }
+
+    public function forgetCookie(string $name, bool $secure = true): static
+    {
+        return $this->setCookie($name, '', ['expires' => 1, 'secure' => $secure]);
+    }
+
+    /** @return array<string, array{value: string, options: array<string, mixed>}> */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
     public function send(): void
     {
         if (!headers_sent()) {
@@ -69,6 +96,9 @@ class Response
             http_response_code($this->status);
             foreach ($this->headers as $name => $value) {
                 header($name . ': ' . $value, true);
+            }
+            foreach ($this->cookies as $name => $cookie) {
+                setcookie($name, $cookie['value'], $cookie['options']);
             }
         }
         echo $this->content;

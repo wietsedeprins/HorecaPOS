@@ -3,6 +3,8 @@
 /** @var string $appName */
 /** @var string $basePath */
 /** @var string $content */
+/** @var list<string> $scripts */
+$scripts = $scripts ?? ['app.js'];
 ?>
 <!doctype html>
 <html lang="nl-BE">
@@ -14,8 +16,10 @@
     <title><?= $e($appName) ?></title>
     <link rel="stylesheet" href="<?= $e($basePath) ?>/assets/css/app.css">
 </head>
-<body>
+<body data-base-path="<?= $e($basePath) ?>">
 <?= $content ?>
-<script src="<?= $e($basePath) ?>/assets/js/app.js" defer></script>
+<?php foreach ($scripts as $script): ?>
+<script src="<?= $e($basePath) ?>/assets/js/<?= $e($script) ?>" defer></script>
+<?php endforeach; ?>
 </body>
 </html>

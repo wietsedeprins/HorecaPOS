@@ -76,6 +76,10 @@ final class Database
     public function transaction(callable $callback): mixed
     {
         $pdo = $this->pdo();
+        if ($pdo->inTransaction()) {
+            // Geneste aanroep: maakt deel uit van de buitenste transactie.
+            return $callback($pdo);
+        }
         $pdo->beginTransaction();
         try {
             $result = $callback($pdo);

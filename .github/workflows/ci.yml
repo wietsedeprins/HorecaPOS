@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} / MariaDB 10.11
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.5']
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: horecapos_test
+          MARIADB_USER: horecapos_test
+          # Wegwerpwachtwoord voor een tijdelijke CI-container, geen geheim.
+          MARIADB_PASSWORD: ci-only
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 3306
+      TEST_DB_DATABASE: horecapos_test
+      TEST_DB_USERNAME: horecapos_test
+      TEST_DB_PASSWORD: ci-only
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_mysql, mbstring, json
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer valideren
+        run: composer validate --strict
+
+      - name: Afhankelijkheden installeren
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP-syntaxcontrole
+        run: php scripts/lint.php
+
+      - name: PHPUnit (unit, feature, integratie)
+        run: vendor/bin/phpunit --display-deprecations --fail-on-deprecation
+
+      - name: Migraties tegen lege database (CLI)
+        run: |
+          printf 'APP_ENV=testing\nDB_HOST=127.0.0.1\nDB_DATABASE=horecapos_test\nDB_USERNAME=horecapos_test\nDB_PASSWORD=ci-only\n' > .env
+          php scripts/migrate.php up --force
+          php scripts/migrate.php status

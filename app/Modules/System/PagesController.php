@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\System;
+
+use App\Core\Config;
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\View;
+
+/** Server-gerenderde schermen; de gegevens komen via de API (JavaScript). */
+final class PagesController
+{
+    public function __construct(
+        private View $view,
+        private Config $config,
+    ) {
+    }
+
+    public function beheer(Request $request): Response
+    {
+        return $this->page('pages/beheer', ['api.js', 'beheer.js']);
+    }
+
+    public function koppelen(Request $request): Response
+    {
+        return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);
+    }
+
+    public function kassa(Request $request): Response
+    {
+        return $this->page('pages/kassa', ['api.js', 'kassa.js']);
+    }
+
+    /** @param list<string> $scripts */
+    private function page(string $template, array $scripts): Response
+    {
+        $response = Response::html($this->view->render($template, [
+            'appName' => (string) $this->config->get('app.name', 'HorecaPOS'),
+            'basePath' => rtrim('/' . trim((string) $this->config->get('app.base_path', ''), '/'), '/'),
+            'scripts' => $scripts,
+        ]));
+        $response->setHeader('Cache-Control', 'no-store');
+
+        return $response;
+    }
+}

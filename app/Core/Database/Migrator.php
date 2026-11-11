@@ -14,7 +14,7 @@ use RuntimeException;
  * dezelfde migraties ook via phpMyAdmin uitvoerbaar zijn. Eén bron van waarheid.
  *
  * - Versie = bestandsnaam zonder .sql, bv. "2026_11_11_000001_create_schema_migrations".
- * - Elke uitgevoerde migratie wordt geregistreerd in `schema_migrations` met SHA-256-checksum.
+ * - Elke uitgevoerde migratie wordt geregistreerd in `POS_schema_migrations` met SHA-256-checksum.
  * - Gewijzigde, reeds uitgevoerde migraties worden gedetecteerd en blokkeren verdere uitvoering.
  * - Een named lock (GET_LOCK) voorkomt dat twee processen tegelijk migreren.
  * - Er is geen automatische rollback: MySQL/MariaDB voert DDL niet transactioneel uit.
@@ -22,7 +22,7 @@ use RuntimeException;
  */
 final class Migrator
 {
-    public const TABLE = 'schema_migrations';
+    public const TABLE = 'POS_schema_migrations';
     private const LOCK = 'horecapos_migrations';
 
     public function __construct(
@@ -174,7 +174,10 @@ final class Migrator
         $out = "-- HorecaPOS migratiescript voor handmatige uitvoering (phpMyAdmin)\n"
             . '-- Gegenereerd: ' . gmdate('Y-m-d H:i:s') . " UTC\n"
             . "-- Maak VOOR uitvoering een back-up (phpMyAdmin > Exporteren).\n"
-            . "-- Voer het script uit in de juiste database. Stop bij de eerste fout.\n\n";
+            . "-- Voer het script uit in de juiste database. Stop bij de eerste fout.\n\n"
+            // Tekenset en tijdzone vastleggen, ongeacht de instellingen van de client.
+            . "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;\n"
+            . "SET time_zone = '+00:00';\n\n";
 
         foreach ($migrations as $version => $file) {
             $out .= "-- ---------------------------------------------------------------\n"
