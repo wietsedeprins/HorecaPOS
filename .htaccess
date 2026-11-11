@@ -1,0 +1,28 @@
+# HorecaPOS - projectroot
+#
+# Aanbevolen: laat het domein rechtstreeks naar de map public/ wijzen (document root).
+# Kan dat niet op de hosting (bv. one.com waar de webroot vastligt), upload dan het
+# volledige project in de webroot: deze regels sturen alles door naar public/ en
+# blokkeren rechtstreekse toegang tot app/, config/, storage/, vendor/, .env, ...
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Verborgen bestanden en mappen (.env, .git, ...) blokkeren
+    RewriteRule (^|/)\. - [F,L]
+
+    # Interne mappen blokkeren
+    RewriteRule ^(app|config|database|docs|resources|scripts|storage|tests|vendor)(/|$) - [F,L]
+
+    # Root-bestanden zoals composer.json, README.md, phpunit.xml.dist blokkeren
+    RewriteRule ^[^/]+\.(json|lock|md|xml|dist|sh|php|sql|log|env|example)$ - [F,L]
+
+    # Alles naar public/ (behalve wat er al naartoe gaat)
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

@@ -1,0 +1,93 @@
+/* HorecaPOS - basisstijl (mobile-first, geen build-stap nodig) */
+:root {
+    --color-bg: #f6f7f5;
+    --color-surface: #ffffff;
+    --color-text: #1c1f1d;
+    --color-muted: #5b625d;
+    --color-primary: #14532d;
+    --color-primary-contrast: #ffffff;
+    --color-border: #dfe3df;
+    --color-ok: #15803d;
+    --color-fail: #b91c1c;
+    --radius: 12px;
+    --space: 1rem;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --color-bg: #121513;
+        --color-surface: #1b1f1c;
+        --color-text: #eef1ee;
+        --color-muted: #a3aba5;
+        --color-border: #2c322e;
+        --color-primary: #22c55e;
+        --color-primary-contrast: #0b130e;
+    }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font);
+    font-size: 1rem;
+    line-height: 1.5;
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space);
+    padding: .75rem max(var(--space), env(safe-area-inset-left));
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+}
+
+.brand { font-weight: 700; font-size: 1.125rem; letter-spacing: .02em; }
+
+.status { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; }
+.status .dot { width: .625rem; height: .625rem; border-radius: 50%; background: currentColor; opacity: .5; }
+.status.is-ok .dot { background: #4ade80; opacity: 1; }
+.status.is-fail .dot { background: #f87171; opacity: 1; }
+
+.container { width: 100%; max-width: 72rem; margin: 0 auto; padding: calc(var(--space) * 1.5) var(--space); flex: 1; }
+
+.hero h1 { margin: 0 0 .5rem; font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.2; }
+.hero p { margin: 0 0 1.5rem; color: var(--color-muted); max-width: 48rem; }
+
+.grid { display: grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+
+.card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: calc(var(--space) * 1.25);
+    min-height: 8rem;
+}
+.card h2 { margin: 0 0 .25rem; font-size: 1.125rem; }
+.card p { margin: 0 0 .75rem; color: var(--color-muted); }
+
+.badge {
+    display: inline-block;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    font-size: .75rem;
+    color: var(--color-muted);
+}
+
+.footer { padding: var(--space); text-align: center; color: var(--color-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}

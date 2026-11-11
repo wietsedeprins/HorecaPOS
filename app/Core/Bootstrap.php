@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Core\Database\Database;
+use App\Core\Logging\Logger;
+use App\Core\Session\SessionManager;
+use RuntimeException;
+
+/**
+ * Bouwt de applicatie op. Gedeeld door public/index.php, CLI-scripts en tests.
+ */
+final class Bootstrap
+{
+    /**
+     * @param array<string, mixed> $overrides config-sleutels in "bestand.sleutel"-notatie (voor tests)
+     */
+    public static function createApplication(string $basePath, array $overrides = [], bool $registerGlobalHandlers = false): Application
+    {
+        $basePath = rtrim($basePath, '/');
+        Env::load($basePath . '/.env');
+
+        $config = Config::fromDirectory($basePath . '/config');
+        foreach ($overrides as $key => $value) {
+            $config->set($key, $value);
+        }
+
+        $env = (string) $config->get('app.env', 'production');
+        $debug = (bool) $config->get('app.debug', false);
+        if ($env === 'production' && $debug) {
+            // Faalveilig: nooit debugoutput in productie, ook niet bij een configuratiefout.
+            $debug = false;
+            $config->set('app.debug', false);
+        }
+
+        date_default_timezone_set((string) $config->get('app.timezone', 'Europe/Brussels'));
+
+        $container = new Container();
+        $container->instance(Config::class, $config);
+        $container->instance('path.base', $basePath);
+
+        $logger = new Logger(
+            (string) $config->get('logging.path', $basePath . '/storage/logs'),
+            (string) $config->get('logging.level', 'info'),
+        );
+        $container->instance(Logger::class, $logger);
+
+        $errorHandler = new ErrorHandler($logger, $debug);
+        if ($registerGlobalHandlers) {
+            $errorHandler->register();
+        }
+        $container->instance(ErrorHandler::class, $errorHandler);
+
+        $container->set(Database::class, static function (Container $c): Database {
+            $connections = (array) $c->get(Config::class)->get('database', []);
+
+            return new Database((array) ($connections['mysql'] ?? throw new RuntimeException('Databaseconfiguratie ontbreekt.')));
+        });
+        $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager($c->get(Config::class)));
+        $container->set(View::class, static fn (): View => new View($basePath . '/app/Views'));
+
+        $router = new Router();
+        $container->instance(Router::class, $router);
+
+        $app = new Application($container, $router, $errorHandler);
+        $container->instance(Application::class, $app);
+        $app->setGlobalMiddleware((array) $config->get('app.middleware', []));
+        $app->loadModules($basePath . '/app/Modules', (array) $config->get('modules', []));
+
+        return $app;
+    }
+}

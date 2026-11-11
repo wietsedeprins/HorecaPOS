@@ -1,0 +1,100 @@
+# Compliance — HorecaPOS (België)
+
+> Dit document is een **technische inventaris van aandachtspunten**, geen juridisch advies.
+> Regels en drempels wijzigen; alles hieronder moet vóór productiegebruik worden geverifieerd
+> bij de FOD Financiën, een boekhouder/fiscalist en de officiële documentatie.
+> **Status per punt: "te verifiëren"** tenzij anders vermeld.
+
+## 1. Geregistreerd kassasysteem (GKS / SCE — "witte kassa")
+
+Belangrijkste punt voor een Belgische horeca-kassa.
+
+- Horecazaken die boven een omzetdrempel voor restaurant- en cateringdiensten zitten
+  (historisch: > € 25.000 excl. btw per jaar, exclusief dranken) zijn verplicht een
+  geregistreerd kassasysteem te gebruiken. **Drempel en uitzonderingen te verifiëren.**
+- Het klassieke GKS bestaat uit: gecertificeerde kassasoftware, een **FDM** (Fiscal Data
+  Module / "blackbox") die tickets ondertekent, en een **VSC** (BTW-signeerkaart) per uitbater.
+  Er zijn aangekondigde/lopende hervormingen van het systeem; **de actuele technische
+  vereisten (en of een nieuwe versie zonder fysieke blackbox van toepassing is) moeten
+  worden opgevraagd**.
+- Gevolgen voor de architectuur (vanaf nu meegenomen in ontwerp):
+  - Software moet mogelijk **gecertificeerd/geregistreerd** worden door de leverancier vóór
+    gebruik. Zonder certificering mag het systeem **niet als wettelijke kassa** gebruikt worden
+    in een GKS-plichtige zaak.
+  - Tickets, pro-forma's, trainingsmodus, terugbetalingen en annuleringen hebben strikte regels
+    (o.a. elke handeling registreren; geen stille verwijderingen).
+  - **Append-only** opslag van financiële gebeurtenissen; volgnummering zonder gaten; journaal.
+  - Mogelijk een **lokale component** voor de FDM-koppeling (zelfde lokale bridge als printers,
+    zie `PRINTERS.md`).
+  - Registratie van werktijden van personeel kan gekoppeld zijn aan het GKS in de horeca.
+  - Offline-werking moet voldoen aan de GKS-regels (wat mag zonder FDM-verbinding?).
+- **Actie**: vóór Sprint 4 (afrekenen) juridisch/fiscaal advies inwinnen en de officiële
+  technische specificaties van de FOD Financiën bekomen.
+
+## 2. Btw
+
+- Tarieven horeca (historisch): **12 %** maaltijden ter plaatse, **21 %** dranken,
+  **6 %** meeneemvoeding (take-away). Wijzigingen zijn mogelijk en aangekondigd geweest.
+- Ontwerp: btw-tarieven zijn **data** (tabel met geldigheidsperiode), geen code. Het toegepaste
+  tarief en het btw-bedrag worden per ticketregel bewaard.
+- Ter plaatse vs. meenemen kan per product én per bestelling verschillen.
+- Afronding: per regel of per ticket — te verifiëren met de GKS-specificatie.
+- Bedragen intern als gehele eurocenten.
+
+## 3. Facturatie
+
+- Klanten kunnen een factuur vragen (B2B). **Verplichte B2B e-facturatie via Peppol** in België
+  vanaf 2026 — te verifiëren hoe dit van toepassing is op horeca-facturen en of een koppeling
+  met boekhoudsoftware volstaat.
+- Factuurnummering doorlopend; verplichte vermeldingen volgens het btw-wetboek.
+
+## 4. Betalingen
+
+- Consumenten moeten (sinds 2022) elektronisch kunnen betalen — te verifiëren voor het concrete
+  geval. Integratie met betaalterminals verloopt via een PSP; kaartgegevens worden **nooit**
+  door HorecaPOS verwerkt of opgeslagen (PCI DSS buiten scope houden).
+- Fooien: aparte registratie (fiscale/sociale behandeling te verifiëren).
+
+## 5. Gegevensbescherming (GDPR/AVG)
+
+- Persoonsgegevens: personeel (naam, PIN-hash, werktijden), klanten (reservaties, facturen),
+  logs (IP-adressen).
+- Maatregelen: dataminimalisatie, geen persoonsgegevens in logs (redactie geïmplementeerd),
+  bewaartermijnen per gegevenssoort, verwerkingsregister, recht op inzage/verwijdering
+  (behalve waar fiscale bewaarplicht primeert).
+- Hosting in de EU; **verwerkersovereenkomst met one.com** (en later met klanten als SaaS-leverancier).
+- Datalekprocedure (melding GBA binnen 72 u).
+
+## 6. Bewaarplicht
+
+- Boekhoudkundige stukken en kassagegevens: in principe **7 jaar** (te verifiëren, inclusief
+  specifieke GKS-bewaarregels en het formaat waarin gegevens aan de fiscus voorgelegd moeten
+  kunnen worden).
+- Gevolg: geen fysieke verwijdering van financiële data; archivering en exportfunctie.
+
+## 7. Voedselinformatie
+
+- Allergeneninformatie (EU-verordening 1169/2011) moet beschikbaar zijn voor klanten.
+  Ontwerp: allergenen als gestructureerde productdata (Sprint 2).
+
+## 8. Toegankelijkheid en taal
+
+- Interface in het Nederlands; Frans (en eventueel Engels/Duits) voorzien via vertaalbestanden
+  — relevant voor commerciële uitrol in heel België.
+- Toegankelijkheid: WCAG 2.1 AA als richtlijn voor beheerschermen.
+
+## 9. Commercieel product (later)
+
+- Algemene voorwaarden, SLA, verwerkersovereenkomst met klanten.
+- Certificering van de software per versie (indien GKS-plicht) → releasebeleid moet daarop
+  afgestemd zijn (gecertificeerde versies, wijzigingsbeheer).
+
+## Openstaande verificaties
+
+| # | Vraag | Bij wie |
+|---|---|---|
+| 1 | Is de zaak GKS-plichtig? Welke versie/specificatie van het GKS is momenteel van toepassing? | Boekhouder / FOD Financiën |
+| 2 | Welke certificeringsprocedure geldt voor eigen kassasoftware en wat kost ze? | FOD Financiën |
+| 3 | Actuele btw-tarieven horeca en afrondingsregels | Boekhouder |
+| 4 | Peppol-verplichting voor horeca-facturen | Boekhouder |
+| 5 | Verwerkersovereenkomst en datacenterlocatie one.com | one.com |
