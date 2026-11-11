@@ -62,7 +62,8 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - Maatregelen: dataminimalisatie, geen persoonsgegevens in logs (redactie geïmplementeerd),
   bewaartermijnen per gegevenssoort, verwerkingsregister, recht op inzage/verwijdering
   (behalve waar fiscale bewaarplicht primeert).
-- Hosting in de EU; **verwerkersovereenkomst met one.com** (en later met klanten als SaaS-leverancier).
+- Hosting in de EU (one.com, bevestigd); **verwerkersovereenkomst met one.com nog op te vragen**
+  (en later met klanten als SaaS-leverancier).
 - Datalekprocedure (melding GBA binnen 72 u).
 
 ## 6. Bewaarplicht
@@ -97,4 +98,4 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 | 2 | Welke certificeringsprocedure geldt voor eigen kassasoftware en wat kost ze? | FOD Financiën |
 | 3 | Actuele btw-tarieven horeca en afrondingsregels | Boekhouder |
 | 4 | Peppol-verplichting voor horeca-facturen | Boekhouder |
-| 5 | Verwerkersovereenkomst en datacenterlocatie one.com | one.com |
+| 5 | Verwerkersovereenkomst one.com (datacenter EU: bevestigd) | one.com |

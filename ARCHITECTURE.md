@@ -8,8 +8,8 @@ Record) toegevoegd onder `docs/adr/`.
 
 | Randvoorwaarde | Gevolg voor de architectuur |
 |---|---|
-| Productie op one.com-webhosting (gedeelde hosting, PHP + MariaDB) | Geen eigen daemons, geen Node.js-runtime, geen eigen WebSocket-server, geen Redis/queue-workers. Alles moet binnen een HTTP-request (PHP-FPM/CGI) of via cron werken. |
-| Beheer database via phpMyAdmin | Migraties als gewone `.sql`-bestanden die ook handmatig uitvoerbaar zijn. |
+| Productie op one.com **Beginner** (PHP 8.5, MariaDB 10.11.19, 1 database, geen SSH, geen cron, 4 gelijktijdige PHP-processen) | Geen eigen daemons, geen Node.js-runtime, geen WebSocket-server, geen Redis/queue-workers, geen cron. Alles gebeurt binnen korte HTTP-requests. Zie `DEPLOYMENT.md` voor het volledige hostingprofiel. |
+| Beheer database via phpMyAdmin (geen SSH) | Migraties als gewone `.sql`-bestanden; in productie uitgevoerd via phpMyAdmin. |
 | Clients: tablets, vaste kassa's, smartphones, keuken-/bardisplays, printers | Eén responsive webfrontend + REST API. Printers via netwerk (ESC/POS) vanaf een lokaal apparaat, niet vanaf de webserver (zie `PRINTERS.md`). |
 | Eerst één zaak, later meerdere organisaties (SaaS) | Datamodel krijgt vanaf Sprint 1 een `organization_id` (tenant) en `location_id` op alle functionele tabellen. |
 | België: btw, GKS/SCE (geregistreerd kassasysteem), GDPR | Wettelijke eisen zijn ontwerpinput, geen latere toevoeging (zie `COMPLIANCE.md`). |
@@ -108,12 +108,14 @@ Response / JsonResponse  ─►  ErrorHandler zet exceptions om (JSON voor /api,
 
 Keukendisplays en tablets moeten nieuwe bestellingen snel zien. Zonder permanente processen:
 
-1. **Short polling** (Sprint 1–2): `GET /api/v1/kds/tickets?since=<cursor>` elke 2–5 s;
-   goedkoop dankzij index op `updated_at`/volgnummer en kleine payloads. Werkt overal.
-2. **Long polling** (optioneel): request blijft max. ~20 s open. Alleen als one.com-limieten
-   (max_execution_time, aantal PHP-processen) dit toelaten — eerst meten.
-3. **Server-Sent Events / externe push-dienst** (later, optioneel): enkel als hosting dit
-   ondersteunt of een externe dienst wordt toegelaten; nooit verplicht.
+1. **Short polling** (gekozen): `GET /api/v1/kds/tickets?since=<cursor>` met adaptief
+   interval (KDS 3–5 s, inactieve toestellen 15–30 s); goedkoop dankzij index op
+   cursor/volgnummer, kleine payloads en `304 Not Modified` als er niets nieuws is.
+2. **Long polling en Server-Sent Events: uitgesloten** op het huidige pakket. Elk open request
+   bezet één van de slechts **4** gelijktijdige PHP-processen; enkele wachtende toestellen
+   zouden de hele kassa blokkeren.
+3. **Externe push-dienst** (later, optioneel): alleen na akkoord over een derde partij en
+   alleen als aanvulling; de kassa moet zonder werken.
 
 De frontend abstraheert dit achter één "sync"-module zodat de transportlaag later kan wisselen.
 
@@ -128,10 +130,19 @@ De frontend abstraheert dit achter één "sync"-module zodat de transportlaag la
 
 ## 8. Achtergrondtaken
 
-Geen workers. Mogelijke mechanismen, in volgorde van voorkeur:
+Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:
 1. Synchroon binnen het request als het snel is.
-2. **Cron** via het one.com-controlepaneel (indien beschikbaar in het pakket) → `scripts/*.php`.
-3. "Poor man's cron": een taak die opportunistisch door een request wordt uitgevoerd, met DB-lock.
+2. Opportunistisch: een taak die tijdens een gewoon request wordt uitgevoerd, met DB-lock en
+   tijdstempel van de laatste uitvoering (voorbeeld: opruimen van logs, al geïmplementeerd).
+3. Gebruikersactie (bv. dagafsluiting/Z-rapport door de manager).
+4. Optioneel later: externe cron-dienst die een beveiligd endpoint aanroept (na akkoord).
+
+### Capaciteitsregels (4 gelijktijdige PHP-processen)
+
+- API-requests < 100 ms serverzijde; geen requests die wachten of lang rekenen.
+- Sessie direct na lezen sluiten (`session_write_close()`), zodat een toestel zichzelf niet blokkeert.
+- Statische assets via Apache (geen PHP); clients herproberen bij 503/508 met backoff.
+- Zware rapporten gepagineerd; exports in stukken.
 
 ## 9. Configuratie
 
@@ -148,7 +159,8 @@ Geen workers. Mogelijke mechanismen, in volgorde van voorkeur:
 
 ## 11. Bekende beperkingen
 
-- Gedeelde hosting: beperkte CPU/geheugen/processen, mogelijk geen SSH of cron → te verifiëren.
+- Gedeelde hosting: 4 gelijktijdige PHP-processen, geen SSH, geen cron, 1 database;
+  `memory_limit`/`max_execution_time` nog te verifiëren.
 - Geen transactionele DDL in MariaDB: migraties zijn voorwaarts; back-up vóór elke migratie.
 - Printen vanaf de webserver naar een printer in het restaurant is niet mogelijk (geen
   netwerkpad); vereist een lokale component (zie `PRINTERS.md`).

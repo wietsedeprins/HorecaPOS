@@ -44,6 +44,8 @@ final class Bootstrap
         $logger = new Logger(
             (string) $config->get('logging.path', $basePath . '/storage/logs'),
             (string) $config->get('logging.level', 'info'),
+            'app',
+            (int) $config->get('logging.retention_days', 30),
         );
         $container->instance(Logger::class, $logger);
 

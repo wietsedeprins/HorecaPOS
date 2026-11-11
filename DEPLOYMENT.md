@@ -3,37 +3,89 @@
 > Sprint 0 voert **geen** deployment uit. Dit document beschrijft de beoogde procedure.
 > Productie wordt pas aangeraakt na expliciete toestemming van de opdrachtgever.
 
-## Doelomgeving: one.com-webhosting
+## Doelomgeving: one.com Beginner (vastgesteld 2026-11-11)
 
-Kenmerken (algemeen; **te verifiëren voor het concrete pakket**):
-- Apache met `.htaccess`/mod_rewrite, PHP (versie kiesbaar in het controlepaneel), MariaDB.
-- Beheer via controlepaneel, (S)FTP en phpMyAdmin; SSH en cron afhankelijk van het pakket.
-- Geen permanente processen, geen Node.js-runtime, geen root-toegang.
+| Kenmerk | Waarde | Gevolg |
+|---|---|---|
+| Pakket | one.com **Beginner** | Krapste pakket: limieten hieronder zijn harde grenzen |
+| PHP | **8.5** actief; pdo_mysql, mbstring, intl, sodium, openssl, curl aanwezig | Applicatie vereist PHP ≥ 8.3; getest op 8.3 en 8.5 |
+| MariaDB | **10.11.19**, **1 database** | Alleen productie op one.com; geen staging-/testdatabase daar (zie hieronder) |
+| SSH | **Nee** (SFTP wel) | Geen `composer`/`php` op de server: release lokaal bouwen incl. `vendor/`; migraties via phpMyAdmin |
+| Cron | **Nee** | Geen geplande taken; zie "Taken zonder cron" |
+| Document root naar submap | **Ja** | Opstelling A (aanbevolen): `pos.omewiet.be` → `…/public` |
+| `.htaccess`, mod_rewrite, mod_headers, AllowOverride | **Ja** | Beveiligingsregels uit de repository werken |
+| Gelijktijdige PHP-processen (entry processes) | **4** | Geen long polling/SSE; korte requests; zie "Capaciteit" |
+| `memory_limit`, `max_execution_time`, `post_max_size` | **Nog onbekend** | Aflezen in het one.com-controlepaneel (PHP-instellingen); geen publieke `phpinfo()` |
+| Opslag | 25 GB | Ruim voldoende; logs worden automatisch na 30 dagen opgeruimd |
+| SSL / HTTPS-redirect | **Ja** | HTTPS-redirect via het controlepaneel inschakelen; HTTPS-detectie verifiëren (zie installatie stap 9) |
+| Uitgaande verbindingen / vaste IP | **Onbekend** | Pas nodig voor betaal-/GKS-integraties; testen in de betreffende sprint |
+| Back-ups one.com | **Dagelijks** (bewaartermijn/zelf terugzetten onbekend) | Daarnaast eigen export vóór elke migratie/update |
+| Datacenter | **EU** | Verwerkersovereenkomst nog op te vragen (zie `COMPLIANCE.md`) |
+| Domein | **pos.omewiet.be** | `APP_URL=https://pos.omewiet.be`, `APP_BASE_PATH` leeg |
+
+### Gevolgen van één database
+
+- De one.com-database is **uitsluitend productie**. Integratietests, experimenten en
+  staging gebeuren **lokaal** (eigen MariaDB 10.11). Tests nooit tegen one.com draaien: ze
+  verwijderen tabellen.
+- Een echte staging-omgeving vereist later een tweede pakket/database of andere hosting.
+- De database niet delen met andere toepassingen (bv. een website/WordPress op omewiet.be).
+
+### Capaciteit: 4 gelijktijdige PHP-processen
+
+Dit is de krapste beperking. Elk lopend PHP-request bezet één proces; een vijfde gelijktijdig
+request wordt door de hosting geweigerd of moet wachten (meestal HTTP 503/508).
+Mogelijk deelt elke website in hetzelfde pakket (bv. omewiet.be) deze limiet — te verifiëren.
+
+Ontwerpregels die hieruit volgen (bindend voor volgende sprints):
+1. **Geen long polling en geen Server-Sent Events** (die houden een proces vast). Realtime via
+   korte polling.
+2. API-requests streefduur **< 100 ms** aan serverzijde; zware rapporten gepagineerd en geïndexeerd.
+3. Sessies zo kort mogelijk open (`session_write_close()` zodra de sessie gelezen is), zodat
+   parallelle requests van hetzelfde toestel elkaar niet blokkeren.
+4. Polling met **adaptief interval** (bv. KDS 3–5 s, inactieve toestellen 15–30 s) en goedkope
+   "niets nieuws"-antwoorden (cursor/`ETag` → `304 Not Modified`).
+5. Clients herproberen bij 503/508 met backoff; schrijfacties zijn idempotent (`Idempotency-Key`).
+6. Statische bestanden (CSS/JS) worden door Apache geserveerd en kosten geen PHP-proces.
+
+Ruwe schatting: bij ~50 ms per request en 10 toestellen die elke 3 s pollen (≈ 3,3 req/s) is
+gemiddeld ~0,2 proces bezet. Pieken (drukte, rapporten) moeten gemeten worden: belastingstest
+gepland vóór de kassamodule in gebruik gaat.
+
+### Taken zonder cron
+
+1. Synchroon in het request als het snel is.
+2. **Opportunistisch**: uitgevoerd tijdens een gewoon request, beschermd met een DB-lock
+   (`GET_LOCK`) en een "laatst uitgevoerd"-tijdstempel. Eerste voorbeeld, al geïmplementeerd:
+   het opruimen van oude logbestanden bij de eerste logregel van de dag.
+3. Dagafsluiting (Z-rapport) is een **gebruikersactie**, geen geplande taak.
+4. Optioneel later: een externe cron-dienst die een beveiligd endpoint aanroept — alleen na
+   akkoord (derde partij).
 
 ## Vereisten van de applicatie
 
 | Vereiste | Minimum |
 |---|---|
-| PHP | 8.1 (aanbevolen 8.3) — Composer is vergrendeld op platform 8.1 |
+| PHP | 8.3 of hoger (productie: 8.5) — Composer is vergrendeld op platform 8.3 |
 | PHP-extensies | pdo, pdo_mysql, json, mbstring (standaard aanwezig bij one.com, te verifiëren) |
 | Database | MariaDB 10.4+ of MySQL 5.7+ met InnoDB en utf8mb4 |
 | Webserver | Apache met mod_rewrite (mod_headers aanbevolen) |
 | HTTPS | Verplicht in productie |
 
-## Twee opstellingen voor de document root
+## Document root
 
-**A. Aanbevolen — domein/subdomein wijst naar `public/`**
-Indien one.com toelaat de document root van een (sub)domein te kiezen: upload het project
-in een map buiten de webroot (of in een submap) en laat het domein naar `.../public` wijzen.
-Dan is niets buiten `public/` via HTTP bereikbaar.
+**Gekozen: opstelling A** — het subdomein `pos.omewiet.be` wijst naar de map `public/` van
+het project. Voorbeeld: upload het project naar een map `horecapos/` en stel in het
+controlepaneel de document root van `pos.omewiet.be` in op `horecapos/public`.
 
-**B. Fallback — vaste webroot**
-Upload het volledige project in de webroot. Het `.htaccess`-bestand in de projectroot stuurt
-alles door naar `public/` en blokkeert `app/`, `config/`, `storage/`, `vendor/`, `.env`,
-dotfiles en root-bestanden. Elke interne map heeft bovendien een eigen `Require all denied`.
-Controleer na upload expliciet de checklist in `SECURITY.md`.
+Let op: ligt `horecapos/` binnen de webroot van het hoofddomein, dan is het project ook
+bereikbaar als `https://omewiet.be/horecapos/…`. Het `.htaccess`-bestand in de projectroot
+blokkeert daar alle interne mappen en bestanden en stuurt de rest naar `public/`
+(opstelling B blijft dus als tweede verdedigingslinie actief). Controleer de checklist in
+`SECURITY.md` op **beide** adressen.
 
-Draait de applicatie in een submap (bv. `https://domein.be/kassa`), zet `APP_BASE_PATH=/kassa`.
+Opstelling B (volledig project in een vaste webroot, met `APP_BASE_PATH` indien in een
+submap) blijft ondersteund, maar is hier niet nodig.
 
 ## Release bouwen (lokaal)
 
@@ -49,27 +101,36 @@ bash scripts/build-release.sh    # maakt build/release/ zonder tests en dev-afha
 
 ## Eerste installatie (wanneer toegestaan)
 
-1. In het one.com-controlepaneel: database aanmaken; noteer host, databasenaam, gebruiker.
-   (Wachtwoord nooit via chat of e-mail delen; rechtstreeks in `.env` op de server zetten.)
-2. PHP-versie op 8.3 (of minstens 8.1) zetten.
-3. `build/release/` uploaden via **SFTP** (niet plain FTP).
-4. Op de server `.env` aanmaken op basis van `.env.example` (via SFTP-editor of SSH):
-   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `DB_*`.
-5. Controleer dat `storage/logs` schrijfbaar is voor PHP.
-6. Migraties uitvoeren volgens `DATABASE.md` (SSH: `php scripts/migrate.php up`;
-   anders phpMyAdmin met gegenereerd script).
-7. Controleren:
-   - `https://<domein>/` toont de startpagina;
-   - `https://<domein>/api/health` geeft `{"status":"ok",...}`;
-   - checklist in `SECURITY.md` (o.a. `.env` niet bereikbaar).
+Er is geen SSH: alles gebeurt via het controlepaneel, SFTP en phpMyAdmin.
+
+1. Controlepaneel: PHP 8.5 actief laten; HTTPS-redirect voor `pos.omewiet.be` inschakelen.
+2. Controlepaneel: de (enige) database noteren: host, databasenaam, gebruiker.
+   Het wachtwoord nooit via chat of e-mail delen; het komt alleen in `.env` op de server.
+3. Lokaal: `bash scripts/build-release.sh` → `build/release/` (bevat `vendor/` en `public/assets/`).
+4. `build/release/` via **SFTP** uploaden naar bv. `horecapos/`.
+5. Controlepaneel: document root van `pos.omewiet.be` → `horecapos/public`.
+6. Via SFTP `horecapos/.env` aanmaken op basis van `.env.example`:
+   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://pos.omewiet.be`, `DB_*`.
+   Indien de SFTP-client het toelaat: rechten van `.env` op 600 (of 640).
+7. Controleren dat `storage/logs` schrijfbaar is (het eerste gelogde voorval maakt er een
+   bestand aan; zichtbaar via SFTP).
+8. Migraties via phpMyAdmin volgens `DATABASE.md` ("Procedure — productie").
+9. Rooktest volgens `TEST_PLAN.md`, inclusief de HTTPS-detectie:
+   `https://pos.omewiet.be/` moet de header `Strict-Transport-Security` bevatten.
+   Ontbreekt die, dan ziet PHP de verbinding niet als HTTPS (SSL wordt dan vóór de server
+   afgehandeld) en krijgen sessiecookies later geen `Secure`-vlag. Zet `APP_TRUST_PROXY=true`
+   pas nadat vastgesteld is dat one.com de header `X-Forwarded-Proto` zelf zet en een client
+   die niet kan vervalsen.
+
+Logbestanden lezen: via SFTP in `storage/logs/` (JSON, één regel per gebeurtenis).
 
 ## Updates
 
 1. Back-up van database én bestanden.
 2. Nieuwe release bouwen en testen.
 3. Onderhoudsmodus (later te implementeren: bestand `storage/maintenance` → 503).
-4. Bestanden uploaden (overschrijven; `.env` en `storage/` niet overschrijven).
-5. Migraties uitvoeren.
+4. Bestanden uploaden via SFTP (overschrijven; `.env` en `storage/` niet overschrijven).
+5. Migraties uitvoeren via phpMyAdmin (`DATABASE.md`).
 6. Healthcheck + rooktest; onderhoudsmodus uit.
 
 Rollback: vorige release opnieuw uploaden + database-back-up terugzetten als een migratie
@@ -78,30 +139,21 @@ niet-compatibel was. Daarom: migraties bij voorkeur **achterwaarts compatibel** 
 ## Beperkingen en aandachtspunten
 
 - Geen WebSocket-server en geen workers: realtime via polling (zie `ARCHITECTURE.md` § 6).
-- Cron-beschikbaarheid bepaalt hoe periodieke taken (rapporten, opschoning) lopen.
-- `max_execution_time`, `memory_limit`, `upload_max_filesize` en het maximum aantal
-  gelijktijdige PHP-processen bepalen hoeveel apparaten tegelijk kunnen pollen → meten.
+- Geen cron en geen SSH: periodieke taken opportunistisch of via gebruikersactie; beheer
+  via SFTP en phpMyAdmin.
+- 4 gelijktijdige PHP-processen: harde bovengrens voor gelijktijdige requests → meten
+  vóór ingebruikname (zie "Capaciteit").
+- Eén database: geen staging op one.com.
 - Printers in het restaurant zijn niet bereikbaar vanaf one.com (zie `PRINTERS.md`).
 - Bij groei naar SaaS met veel klanten is een VPS/managed platform waarschijnlijk nodig;
   de architectuur (geen hostingspecifieke code) houdt die migratie eenvoudig.
 
-## Benodigde gegevens over het one.com-pakket
+## Nog te verifiëren bij one.com
 
-Geen wachtwoorden of sleutels delen — alleen deze kenmerken:
-
-1. Exacte pakketnaam (bv. Beginner/Professional/Business).
-2. Beschikbare PHP-versies en welke actief is; lijst van extensies (`phpinfo()` tijdelijk,
-   daarna verwijderen) — vooral pdo_mysql, mbstring, intl, sodium, openssl, curl.
-3. MariaDB-versie (`SELECT VERSION();` in phpMyAdmin) en aantal toegelaten databases.
-4. SSH-toegang ja/nee; SFTP ja/nee.
-5. Cronjobs (geplande taken) beschikbaar ja/nee, minimale frequentie.
-6. Kan de document root van een (sub)domein naar een submap (`public/`) wijzen?
-7. Wordt `.htaccess` met mod_rewrite en mod_headers ondersteund? `AllowOverride` volledig?
-8. Limieten: `memory_limit`, `max_execution_time`, `post_max_size`, max. gelijktijdige
-   PHP-processen/entry processes, CPU-limieten, opslag.
-9. SSL-certificaat (Let's Encrypt) actief en HTTPS-redirect mogelijk?
-10. Uitgaande verbindingen vanaf PHP toegestaan (nodig voor latere betaal-/GKS-integraties)?
-    Vaste uitgaande IP-adressen?
-11. Back-upbeleid van one.com (frequentie, bewaartermijn, zelf terugzetten?).
-12. Locatie van de datacenters (EU) en beschikbaarheid van een verwerkersovereenkomst (GDPR).
-13. Domeinnaam/subdomein dat voor de kassa gebruikt wordt.
+1. `memory_limit`, `max_execution_time`, `post_max_size` (controlepaneel → PHP-instellingen).
+2. Delen andere websites in het Beginner-pakket de limiet van 4 processen?
+3. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)?
+4. Uitgaande HTTPS-verbindingen vanaf PHP toegestaan? Vaste uitgaande IP-adressen?
+5. Bewaartermijn van de dagelijkse back-ups en of je zelf kunt terugzetten.
+6. Verwerkersovereenkomst (GDPR).
+7. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy (`X-Forwarded-Proto`)?

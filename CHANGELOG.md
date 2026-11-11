@@ -5,6 +5,15 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Gewijzigd — hostingprofiel one.com Beginner vastgelegd
+- Minimum PHP-versie naar 8.3 (productie draait 8.5); PHPUnit 10 → 12.
+- Logbestanden worden automatisch opgeruimd na `LOG_RETENTION_DAYS` (standaard 30), omdat
+  er geen cron is.
+- Documentatie bijgewerkt: one.com Beginner (PHP 8.5, MariaDB 10.11.19, 1 database, geen SSH,
+  geen cron, 4 gelijktijdige PHP-processen), document root `pos.omewiet.be` → `public/`,
+  migraties uitsluitend via phpMyAdmin, geen long polling/SSE, ADR 0002.
+- `.env.example`: `APP_URL=https://pos.omewiet.be`, `LOG_RETENTION_DAYS`.
+
 ### Toegevoegd — Sprint 0 (technische basis)
 - Architectuur- en projectdocumentatie: PROJECT_PLAN, ARCHITECTURE, DATABASE, SECURITY,
   DEPLOYMENT, PRINTERS, COMPLIANCE, TEST_PLAN, ADR 0001.

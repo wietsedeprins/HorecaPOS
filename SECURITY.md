@@ -26,6 +26,8 @@
 | CSRF-token per sessie, constant-time vergelijking | `SessionManager`, `CsrfMiddleware` |
 | Wachtwoord-/PIN-hashing via Argon2id (fallback bcrypt) | `app/Services/Security/PasswordHasher.php` |
 | Healthcheck lekt geen versie, paden, hosts of foutdetails | `HealthController`, `HealthService` |
+| Logs automatisch verwijderd na 30 dagen (`LOG_RETENTION_DAYS`), zonder cron | `Logger::prune()` |
+| Geen `X-Powered-By`-header (PHP-versie) | `Response::send()` |
 | Template-escaping (`$e()`), template-namen gevalideerd | `app/Core/View.php` |
 | Migraties alleen via CLI of handmatig; geen webinstallateur | `scripts/migrate.php` (weigert niet-CLI) |
 | Geen standaardaccounts of -wachtwoorden | — |
@@ -47,13 +49,18 @@
   vereisen managerrechten en komen in de audit-log.
 - **Tenant-isolatie**: elke query filtert op `organization_id` uit de sessie/het token, nooit
   uit client-invoer.
-- **Rate limiting**: in de database (geen Redis beschikbaar), op login en PIN.
+- **Rate limiting**: in de database (geen Redis beschikbaar), op login en PIN. Ook nodig om
+  de 4 gelijktijdige PHP-processen te beschermen tegen misbruik (brute force bezet capaciteit).
 - **Sessies**: `session.save_path` naar `storage/sessions` (buiten webroot) of database-sessies,
   te beslissen na verificatie van one.com.
 
 ## Checklist productie
 
-- [ ] HTTPS actief (one.com biedt doorgaans gratis SSL) en HTTP → HTTPS-redirect.
+- [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.
+- [ ] PHP herkent HTTPS: response op `https://pos.omewiet.be/` bevat `Strict-Transport-Security`
+      (zo niet: zie `DEPLOYMENT.md`, installatie stap 9, vóór `APP_TRUST_PROXY` aan te zetten).
+- [ ] Indien het project binnen de webroot van omewiet.be staat: de blokkades ook testen via
+      `https://omewiet.be/<projectmap>/.env`, `/config/app.php`, enz.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`.
 - [ ] `.env` niet bereikbaar: `https://<domein>/.env` geeft 403/404.
 - [ ] `https://<domein>/config/app.php`, `/storage/logs/`, `/vendor/autoload.php`, `/composer.json` geven 403/404.
