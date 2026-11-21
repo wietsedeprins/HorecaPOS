@@ -67,6 +67,27 @@ final class OrganizationBootstrapSql
         ]) . "\n";
     }
 
+    /** SQL om tweestapsverificatie van één gebruiker te wissen (telefoon én herstelcodes kwijt). */
+    public static function resetMfa(string $email): string
+    {
+        $email = self::literal(mb_strtolower($email));
+
+        return implode("\n", [
+            '-- HorecaPOS: tweestapsverificatie opnieuw instellen (telefoon en herstelcodes kwijt).',
+            '-- Uitvoeren in phpMyAdmin. Bij de volgende aanmelding moet MFA opnieuw ingesteld worden.',
+            'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;',
+            "SET time_zone = '+00:00';",
+            'START TRANSACTION;',
+            "DELETE c FROM POS_user_recovery_codes c JOIN POS_users u ON u.id = c.user_id WHERE u.email = $email;",
+            "DELETE m FROM POS_user_mfa m JOIN POS_users u ON u.id = m.user_id WHERE u.email = $email;",
+            "UPDATE POS_users SET session_version = session_version + 1 WHERE email = $email;",
+            "INSERT INTO POS_audit_log (organization_id, action, subject_type, subject_id, details) SELECT organization_id, 'mfa.reset_offline', 'user', id, '{\"via\":\"reset-mfa-script\"}' FROM POS_users WHERE email = $email;",
+            'COMMIT;',
+            '-- Controle: moet 1 rij tonen met mfa = 0.',
+            "SELECT u.id, u.display_name, (SELECT COUNT(*) FROM POS_user_mfa m WHERE m.user_id = u.id) AS mfa FROM POS_users u WHERE u.email = $email;",
+        ]) . "\n";
+    }
+
     /**
      * Veilige SQL-stringliteral. Backslashes en stuurtekens worden geweigerd (werkt daardoor
      * ongeacht NO_BACKSLASH_ESCAPES); enkele quotes worden verdubbeld.

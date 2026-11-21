@@ -22,5 +22,6 @@ return static function (Router $router): void {
         $r->post('/{id:\d+}/disable', [U::class, 'disable'], $write);
         $r->post('/{id:\d+}/enable', [U::class, 'enable'], $write);
         $r->post('/{id:\d+}/anonymize', [U::class, 'anonymize'], $write);
+        $r->post('/{id:\d+}/mfa/reset', [U::class, 'resetMfa'], $write);
     });
 };

@@ -6,7 +6,6 @@ namespace App\Services\Security;
 
 use App\Core\Config;
 use App\Core\Http\ValidationException;
-use RuntimeException;
 
 /**
  * PIN-hashing met pepper.
@@ -67,12 +66,6 @@ final class PinHasher
 
     private function key(): string
     {
-        $raw = (string) $this->config->get('app.key', '');
-        $key = str_starts_with($raw, 'base64:') ? base64_decode(substr($raw, 7), true) : false;
-        if ($key === false || strlen($key) < 32) {
-            throw new RuntimeException('APP_KEY ontbreekt of is ongeldig. Genereer er een met scripts/generate-key.php.');
-        }
-
-        return $key;
+        return (new AppKey($this->config))->raw();
     }
 }

@@ -18,6 +18,10 @@ return static function (Router $router): void {
         $r->post('/auth/login', [AuthController::class, 'login'], [WriteSession::class, CsrfMiddleware::class]);
         $r->post('/auth/logout', [AuthController::class, 'logout'], [WriteSession::class, CsrfMiddleware::class]);
         $r->get('/auth/me', [AuthController::class, 'me'], [ReadSession::class, User::class]);
+        $r->post('/auth/mfa/verify', [AuthController::class, 'mfaVerify'], [WriteSession::class, CsrfMiddleware::class]);
+        $r->post('/auth/mfa/enroll', [AuthController::class, 'mfaEnrollStart'], [WriteSession::class, CsrfMiddleware::class]);
+        $r->post('/auth/mfa/enroll/confirm', [AuthController::class, 'mfaEnrollConfirm'], [WriteSession::class, CsrfMiddleware::class]);
+        $r->post('/auth/mfa/recovery-codes', [AuthController::class, 'mfaRecoveryCodes'], [ReadSession::class, CsrfMiddleware::class, User::class]);
         $r->put('/auth/password', [AuthController::class, 'changePassword'], [WriteSession::class, CsrfMiddleware::class, User::class]);
         $r->put('/auth/pin', [AuthController::class, 'changePin'], [WriteSession::class, CsrfMiddleware::class, User::class]);
 

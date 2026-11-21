@@ -52,7 +52,7 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $pdo = $this->db->pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['POS_modifier_allergens', 'POS_product_allergens', 'POS_product_modifier_groups', 'POS_modifiers', 'POS_modifier_groups',
+        foreach (['POS_user_recovery_codes', 'POS_user_mfa', 'POS_modifier_allergens', 'POS_product_allergens', 'POS_product_modifier_groups', 'POS_modifiers', 'POS_modifier_groups',
             'POS_variant_location_settings', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas',
             'POS_audit_log', 'POS_auth_throttle', 'POS_devices', 'POS_user_location_roles', 'POS_role_permissions', 'POS_roles', 'POS_users', 'POS_locations', 'POS_organizations'] as $table) {
             $pdo->exec("TRUNCATE TABLE $table");
@@ -117,12 +117,36 @@ abstract class ApiTestCase extends DatabaseTestCase
         return $id;
     }
 
+    /** @var array<string, string> e-mail => TOTP-geheim (ruwe bytes), per test */
+    protected array $mfaSecrets = [];
+
+    /**
+     * Volledige aanmelding zoals een echte gebruiker: wachtwoord, daarna tweestapsverificatie
+     * instellen (eerste keer) of een code ingeven. Bij een fout (401/403/429) stopt de helper.
+     */
     protected function login(string $email, string $password = self::PASSWORD, string $ip = '198.51.100.10'): TestClient
     {
         $client = $this->client($ip);
-        $client->json('POST', '/api/v1/auth/login', ['email' => $email, 'password' => $password]);
+        $body = $client->json('POST', '/api/v1/auth/login', ['email' => $email, 'password' => $password]);
+        if ($client->status() !== 200) {
+            return $client;
+        }
+        $key = mb_strtolower($email);
+        if (($body['data']['next'] ?? null) === 'mfa_enrollment_required') {
+            $setup = $client->json('POST', '/api/v1/auth/mfa/enroll')['data'];
+            $this->mfaSecrets[$key] = (string) \App\Services\Security\Base32::decode($setup['secret']);
+            $client->json('POST', '/api/v1/auth/mfa/enroll/confirm', ['code' => $this->totpNow($key)]);
+        } elseif (($body['data']['next'] ?? null) === 'mfa_required') {
+            $this->clock->advance(30); // elke code mag maar één keer gebruikt worden
+            $client->json('POST', '/api/v1/auth/mfa/verify', ['code' => $this->totpNow($key)]);
+        }
 
         return $client;
+    }
+
+    protected function totpNow(string $email): string
+    {
+        return \App\Services\Security\Totp::code($this->mfaSecrets[mb_strtolower($email)], \App\Services\Security\Totp::step($this->clock->now()->getTimestamp()));
     }
 
     /** @return list<string> acties in de audit-log van een organisatie */

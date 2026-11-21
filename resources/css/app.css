@@ -187,3 +187,7 @@ h4 { margin: 1rem 0 .5rem; }
 .availability-list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); margin-bottom: var(--space); }
 .tile-small { min-height: 4rem; font-size: 1rem; }
 .tile-soldout { background: var(--color-fail); color: #fff; border-color: var(--color-fail); text-decoration: line-through; }
+
+/* ---- Sprint 3: tweestapsverificatie ---- */
+.qr { width: 220px; height: 220px; background: #fff; padding: 8px; border-radius: 8px; }
+.recovery-codes { font-family: ui-monospace, monospace; font-size: 1.1rem; columns: 2; }
