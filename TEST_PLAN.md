@@ -60,7 +60,7 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 
 ## Resultaten Sprint 3 (bestellen, keukenscherm, MFA)
 
-141 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11 (PHP 8.5: zie rapport). Nieuw:
+141 tests, 6498 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:
 - **MFA**: RFC 6238-testvectoren, klokspeling, geen hergebruik (ook op een tweede toestel),
   verplicht instellen, half aangemelde sessie kan niets, verloopt na 5 min, oude sessies vervallen,
   herstelcodes eenmalig en hernieuwbaar, blokkade na 5 fouten, reset door eigenaar (niet door
