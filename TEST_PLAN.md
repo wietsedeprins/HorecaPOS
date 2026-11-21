@@ -63,6 +63,12 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 | Datum | Profiel | Verzoeken | Resultaat |
 |---|---|---|---|
 | 2026-11-21 | stresstest (6 schermen × 3/s, ±11/s, één IP) | 1371 | 200=98, 304=378, **429=895** (65%); mediaan 148 ms, 95% 231 ms, max 2473 ms |
+| 2026-11-21 | **realistisch** (5 schermen, elke 3 s, 180 s, ±1,6/s) | 295 | 200=10, 304=285, **0 fouten**; mediaan 135 ms, 95% 219 ms, max 414 ms |
+
+Conclusie: een realistische belasting (5 schermen, iets meer dan een drukke dienst met 3 tablets
+en 2 keukenschermen) verloopt foutloos op one.com Beginner. 97% van de antwoorden is `304 Not
+Modified` (ETag werkt). De exacte grens per IP ligt tussen ±1,6 en ±11 verzoeken/s; de
+stappentest kan die nog preciseren.
 
 Analyse: de 429-antwoorden komen van de hosting (HorecaPOS geeft geen 429 op `/api/v1/kds`,
 `/api/v1/catalog` of `/api/health`). Gevolg: tablet en KDS wachten bij 429 (getest in Chromium met

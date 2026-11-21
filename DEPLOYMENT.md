@@ -57,7 +57,9 @@ Ontwerpregels die hieruit volgen (bindend voor volgende sprints):
 vanaf één IP):** 65% van de verzoeken kreeg `429 Too Many Requests`, mediaan 148 ms. HorecaPOS
 stuurt op deze endpoints nooit 429: het is een **limiet van de hosting per IP-adres**. Alle
 toestellen in de zaak delen één publiek IP, dus die limiet geldt voor de hele zaak. Een drukke
-dienst vraagt ±1,3 verzoeken/s; de exacte grens wordt bepaald met `scripts/loadtest.sh … stappen`.
+dienst vraagt ±1,3 verzoeken/s. **Realistische test (5 schermen, elke 3 s, ±1,6 verzoeken/s):
+0 fouten**, mediaan 135 ms, 95% 219 ms, max 414 ms; 97% van de antwoorden `304`. De exacte grens
+ligt tussen ±1,6 en ±11 verzoeken/s (te preciseren met `scripts/loadtest.sh … stappen`).
 Tablet en keukenscherm wachten bij een 429 rustig (met `Retry-After`) en versturen blijft
 idempotent.
 
