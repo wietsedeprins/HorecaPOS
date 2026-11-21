@@ -5,6 +5,11 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 2 — gestart
+- Datamodelvoorstel catalogus (`docs/datamodel/sprint-2-voorstel.md`): btw-labels A–D met
+  geldigheidsperiode, categorieën, afdelingen, producten met varianten, prijs per vestiging en
+  uitverkocht, extra's, 14 EU-allergenen, catalogusversie voor toestellen. Beslispunten C1–C9.
+
 ### Productie
 - 2026-11-21: eerste installatie op `https://pos.omewiet.be` (release `42ac9d6`). Healthcheck ok,
   HSTS actief, interne bestanden afgeschermd, PHP ziet HTTPS en het echte client-IP rechtstreeks.
