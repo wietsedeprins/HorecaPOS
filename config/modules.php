@@ -13,4 +13,6 @@ return [
     'Organization',
     'Audit',
     'Catalog',
+    'Floor',
+    'Orders',
 ];

@@ -116,7 +116,8 @@ final class StaffAuth
             return null;
         }
         $now = $this->clock->now()->getTimestamp();
-        if ($now - (int) $staff['last_activity'] > $device['staff_auto_lock_seconds']) {
+        // Keukenschermen hangen vast in de keuken: geen automatische vergrendeling (wel sessie-time-outs).
+        if ($device['type'] !== 'kds' && $now - (int) $staff['last_activity'] > $device['staff_auto_lock_seconds']) {
             return null; // automatisch vergrendeld
         }
         $user = $this->users->find($device['organization_id'], (int) $staff['user_id']);
