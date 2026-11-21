@@ -29,7 +29,12 @@ phpMyAdmin → je database → **Exporteren** → *Snel*, *SQL* → **Starten**.
    SELECT COUNT(*) FROM POS_schema_migrations;
    ```
 
-   Verwacht: **20**.
+   Verwacht: **21**.
+
+   > **Had je `04-migraties-sprint-4.sql` al eerder geïmporteerd** (vorige kit, toen was de
+   > verwachte uitkomst 20)? Importeer dan **alleen** `04c-tafels-samenvoegen.sql`. Daarna is de
+   > uitkomst ook **21**. Importeer `04-migraties-sprint-4.sql` niet nog eens: dan krijg je
+   > een foutmelding en verandert er niets.
 
 ## Stap 3: Alle producten op btw 0 % (jouw keuze "voorlopig alles op 0 %")
 
@@ -63,7 +68,7 @@ Zoals vorige keer: pak de zip uit en upload met Cyberduck **alleen** de mappen
    `cash.drawer`.
 3. Neem een proefbestelling op een tafel → open de tafel → **Afrekenen**.
    - **Splitsen**: met − en + kies je wat deze persoon betaalt. De rest blijft open op de tafel.
-   - **Samenvoegen**: **+ Tafel samenvoegen** zet de bestelling van een andere tafel op hetzelfde ticket.
+   - **Mee afrekenen**: **+ Tafel mee afrekenen** zet de bestelling van een andere tafel op hetzelfde ticket.
    - **Korting**: % per regel of **Korting op ticket**. Een reden is verplicht. Wie geen manager
      is, vraagt de PIN van een manager.
    - **Betalen**: **Kaart** (eerst op de terminal, daarna hier bevestigen, fooi apart),
@@ -72,6 +77,17 @@ Zoals vorige keer: pak de zip uit en upload met Cyberduck **alleen** de mappen
 4. Het ticket verschijnt op het scherm → **Afdrukken** (printvenster van de browser,
    bonbreedte 58 mm) → **Klaar**. De tafel is weer vrij.
 5. **Rekening** (op de bestelling) maakt een genummerde pro-formarekening. Die telt niet als betaling.
+
+## Stap 6b: Tafels samenvoegen zonder af te rekenen
+
+Open een tafel → **Tafel samenvoegen** → kies de andere tafel → bevestig. Alles van die tafel
+(ook wat al naar de keuken ging) komt bij de geopende tafel, en de andere tafel komt vrij. Er
+wordt nog niets afgerekend. Bediening, bar, manager en eigenaar mogen dit. Wat aan die tafel al
+apart betaald was, blijft betaald. Een meeneembestelling kan je niet bij een tafel voegen
+(andere prijs en btw).
+
+Dit is iets anders dan **+ Tafel mee afrekenen** in het afrekenscherm. Daarmee reken je twee
+tafels op één ticket af, zonder ze eerst samen te voegen.
 
 ## Stap 7: Terugbetalen
 
@@ -93,6 +109,15 @@ komt een **creditticket** met een eigen nummerreeks dat verwijst naar het oorspr
 In **Beheer → Kassa & rapporten** vind je alle Z-rapporten (afdrukken of **CSV** voor Excel en
 je boekhouder), alle tickets per dag en de knop **Journaal controleren**. Die controleert of er
 achteraf niets aan tickets, lades of rapporten veranderd is, ook niet rechtstreeks in phpMyAdmin.
+
+## iPhone en iPad
+
+- Tik je op een invulveld, dan zoomt het scherm niet meer in. Vroeger bleef de pagina daarna
+  verschoven staan.
+- Op een iPhone staat onderaan een vaste balk met het totaal, **Bestelling** en **Versturen**.
+- Houd rekening met de inkeping en de balk onderaan van nieuwere iPhones.
+- Herlaad de kassa na de update. Komen de wijzigingen er niet door, sluit dan het tabblad in
+  Safari en open het opnieuw.
 
 ## Als er iets misgaat
 

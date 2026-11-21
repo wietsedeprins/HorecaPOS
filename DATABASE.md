@@ -126,6 +126,7 @@ met voorvoegsel `POS_`:
 | `POS_cash_sessions`, `POS_cash_movements` | 2026_11_21_000011 | Kassalade per toestel (max. 1 open, gegenereerde kolom + unieke sleutel), append-only bewegingen |
 | `POS_ticket_counters`, `POS_tickets`, `POS_ticket_lines`, `POS_ticket_vat`, `POS_ticket_payments` | 2026_11_21_000012 | Tickets (verkoop, terugbetaling, pro forma) met nummering zonder gaten per vestiging en type; regel = (deel van) een bestelregel; btw per label op ticketniveau; betalingen met wisselgeld en fooi |
 | `POS_journal_heads`, `POS_fiscal_journal`, `POS_z_reports`, `POS_locations.fiscal_mode` | 2026_11_21_000013 | Financieel journaal met SHA-256-hashketen, Z-rapporten (onveranderlijke momentopname), fiscale modus (`none`) |
+| `POS_orders.merged_into_order_id`, status `merged` | 2026_11_21_000015 | Tafels samenvoegen zonder afrekenen |
 | rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):

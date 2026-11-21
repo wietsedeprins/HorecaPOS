@@ -353,6 +353,7 @@
         $('[data-bind="order-actions"]').hidden = !view;
         $('[data-bind="pay-actions"]').hidden = !view || view.status !== 'open' || !can('payments.take') || o.draft.length > 0;
         $('[data-action="move"]').hidden = !view || view.order_type !== 'table';
+        $('[data-action="merge"]').hidden = !view || view.status !== 'open' || !can('orders.create');
 
         var sent = $('[data-bind="sent-lines"]');
         sent.textContent = '';
@@ -405,6 +406,9 @@
         });
         $('[data-bind="order-total"]').textContent = api.euro(total) + (view && view.outstanding_cents !== view.total_cents ? ' · open ' + api.euro(view.outstanding_cents) : '');
         $('[data-action="send"]').disabled = o.draft.length === 0;
+        var newCount = o.draft.reduce(function (s, d) { return s + d.quantity; }, 0);
+        $('[data-bind="order-bar-total"]').textContent = api.euro(total) + (newCount ? ' · ' + newCount + ' nieuw' : '');
+        $('[data-action="order-bar-send"]').disabled = o.draft.length === 0;
     }
 
     function send() {
@@ -420,11 +424,13 @@
         };
         if (!o.view) { payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null }; }
         $('[data-action="send"]').disabled = true;
+        $('[data-action="order-bar-send"]').disabled = true;
         api.post('/api/v1/pos/orders/' + o.uuid + '/sends', payload).then(function (view) {
             ok('Verstuurd: bestelling #' + view.number + '.');
             showFloor();
         }, function (err) {
             $('[data-action="send"]').disabled = false;
+            $('[data-action="order-bar-send"]').disabled = false;
             if (api.isTransient(err)) {
                 api.message(msg, (err.status === 0 ? 'Geen verbinding.' : 'De server is even druk bezet.') + ' Tik zo opnieuw op Versturen (er wordt niets dubbel besteld).');
                 return;
@@ -1007,6 +1013,38 @@
         api.post('/api/v1/pos/reports/z').then(function (z) { ok('Dag afgesloten: Z-rapport #' + z.number + '.'); showReport(z); }, fail);
     }
 
+    // ---------------------------------------------------------------- tafels samenvoegen (zonder afrekenen)
+
+    function where(o) { return o.table ? 'tafel ' + o.table.name : (o.order_type === 'take_away' ? 'meenemen' : 'toog') + ' #' + o.number; }
+
+    function mergeOrder() {
+        var view = state.order.view;
+        api.get('/api/v1/pos/floor').then(function (floor) {
+            state.floor = floor;
+            var others = floor.tables.filter(function (t) { return t.order && t.order.uuid !== view.uuid; })
+                .map(function (t) { return { label: 'Tafel ' + t.name, uuid: t.order.uuid, total: t.order.total_cents, type: 'table' }; })
+                .concat(floor.counter_orders.filter(function (o) { return o.uuid !== view.uuid; })
+                    .map(function (o) { return { label: (o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, uuid: o.uuid, total: o.total_cents, type: o.order_type }; }));
+            openModal('Welke tafel bij ' + where(view) + ' voegen?', function (body) {
+                body.appendChild(el('p', 'Alles van die tafel komt bij ' + where(view) + '. Die tafel komt vrij. Er wordt nog niets afgerekend.', 'muted small'));
+                var grid = el('div', null, 'choice-grid');
+                others.forEach(function (o) {
+                    grid.appendChild(button(o.label + ' · ' + api.euro(o.total), 'tile tile-small', function () {
+                        if (!window.confirm(o.label + ' samenvoegen bij ' + where(view) + '?')) { return; }
+                        api.post('/api/v1/pos/orders/' + view.uuid + '/merge', { source_uuid: o.uuid }).then(function (merged) {
+                            closeModal();
+                            state.order.view = merged;
+                            ok(o.label + ' is samengevoegd bij ' + where(merged) + '.');
+                            renderTicket();
+                        }, function (e) { modalError(api.errorText(e)); });
+                    }));
+                });
+                if (!others.length) { body.appendChild(el('p', 'Er is geen andere open tafel.', 'muted')); }
+                body.appendChild(grid);
+            }, function () { return true; }, 'Sluiten');
+        }, fail);
+    }
+
     // ---------------------------------------------------------------- uitverkocht
 
     function renderAvailability() {
@@ -1049,11 +1087,14 @@
     $('[data-action="new-counter"]').addEventListener('click', function () { openNew('counter'); });
     $('[data-action="new-takeaway"]').addEventListener('click', function () { openNew('take_away'); });
     $('[data-action="send"]').addEventListener('click', send);
+    $('[data-action="order-bar-send"]').addEventListener('click', send);
+    $('[data-action="order-bar-view"]').addEventListener('click', function () { $('.order-ticket').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $('[data-action="order-back"]').addEventListener('click', function () {
         if (state.order.draft.length && !window.confirm('Niet-verstuurde regels verwijderen?')) { return; }
         showFloor();
     });
     $('[data-action="move"]').addEventListener('click', moveOrder);
+    $('[data-action="merge"]').addEventListener('click', mergeOrder);
     $('[data-action="cancel-order"]').addEventListener('click', cancelOrder);
     $('[data-action="availability"]').addEventListener('click', function () { renderAvailability(); });
     $('[data-action="availability-close"]').addEventListener('click', function () { loadCatalog().then(showFloor); });

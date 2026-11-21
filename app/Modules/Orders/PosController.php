@@ -61,6 +61,16 @@ final class PosController
         return JsonResponse::data($this->orders->moveOrder($this->posDevice($request), $request->attribute('staff'), $uuid, (int) $tableId));
     }
 
+    /** Tafels samenvoegen zonder af te rekenen: de bestelling {uuid} krijgt alles van source_uuid. */
+    public function merge(Request $request, string $uuid): JsonResponse
+    {
+        $in = new Input($request->all());
+        $source = $in->string('source_uuid', true, 36);
+        $in->validate();
+
+        return JsonResponse::data($this->orders->mergeOrder($this->posDevice($request), $request->attribute('staff'), $uuid, (string) $source));
+    }
+
     /** Status van een verzending wijzigen (opgediend vanaf de tablet, of keuken). */
     public function sendStatus(Request $request, string $id): JsonResponse
     {

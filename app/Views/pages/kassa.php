@@ -75,9 +75,15 @@
                 </div>
                 <div class="toolbar" hidden data-bind="order-actions">
                     <button type="button" class="btn btn-secondary btn-small" data-action="move">Andere tafel</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-action="merge">Tafel samenvoegen</button>
                     <button type="button" class="btn btn-danger btn-small" data-action="cancel-order">Bestelling annuleren</button>
                 </div>
             </aside>
+        </div>
+        <div class="order-bar" data-bind="order-bar">
+            <span class="grow" data-bind="order-bar-total"></span>
+            <button type="button" class="btn btn-secondary" data-action="order-bar-view">Bestelling</button>
+            <button type="button" class="btn" data-action="order-bar-send" disabled>Versturen</button>
         </div>
     </section>
 
@@ -89,7 +95,7 @@
                 <div class="toolbar">
                     <button type="button" class="btn btn-secondary btn-small" data-action="select-all">Alles</button>
                     <button type="button" class="btn btn-secondary btn-small" data-action="select-none">Niets</button>
-                    <button type="button" class="btn btn-secondary btn-small" data-action="add-order">+ Tafel samenvoegen</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-action="add-order">+ Tafel mee afrekenen</button>
                     <button type="button" class="btn btn-secondary btn-small" data-action="ticket-discount">Korting op ticket</button>
                 </div>
                 <div data-bind="checkout-lines"></div>

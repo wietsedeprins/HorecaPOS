@@ -34,7 +34,7 @@ final class UpgradePathTest extends DatabaseTestCase
         $sprint2 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_1) > 0 && strcmp($v, self::LAST_SPRINT_2) <= 0, ARRAY_FILTER_USE_KEY);
         $sprint3 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_2) > 0 && strcmp($v, self::LAST_SPRINT_3) <= 0, ARRAY_FILTER_USE_KEY);
         $sprint4 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_3) > 0, ARRAY_FILTER_USE_KEY);
-        self::assertCount(4, $sprint4);
+        self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
 
@@ -102,6 +102,7 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertSame(['catalog.availability', 'kds.access', 'kds.bump'], $perms['kitchen']);
         self::assertSame(['pos.access'], $perms['runner'], 'Eigen rol blijft onaangeroerd');
         self::assertSame('none', $pdo->query('SELECT fiscal_mode FROM POS_locations WHERE id = 1')->fetchColumn());
+        self::assertNull($pdo->query('SELECT merged_into_order_id FROM POS_orders LIMIT 1')->fetchColumn() ?: null, 'Kolom voor samenvoegen bestaat');
         self::assertSame('Dranken', $pdo->query('SELECT name FROM POS_categories WHERE id = 1')->fetchColumn());
     }
 

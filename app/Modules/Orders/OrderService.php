@@ -103,6 +103,8 @@ final class OrderService
                     $order = $this->openOrder($device, $staff, $orderUuid, is_array($payload['order'] ?? null) ? $payload['order'] : [], $businessDate);
                 } elseif ($order['location_id'] !== $device['location_id']) {
                     throw HttpException::notFound();
+                } elseif ($order['status'] === 'merged') {
+                    throw HttpException::conflict('order_merged', 'Deze tafel is samengevoegd met een andere tafel. Open die tafel.');
                 } elseif ($order['status'] !== 'open') {
                     throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
                 }
@@ -391,6 +393,46 @@ final class OrderService
         }
 
         return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Tafels samenvoegen zonder af te rekenen: alle regels van de bronbestelling (bv. tafel 3) gaan
+     * naar deze bestelling (bv. tafel 2). De bron krijgt status 'merged'; de tafel komt vrij.
+     * Ook al (deels) betaalde regels verhuizen mee: wat betaald is, blijft betaald.
+     *
+     * @return array<string, mixed> de doelbestelling
+     */
+    public function mergeOrder(array $device, array $staff, string $targetUuid, string $sourceUuid): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $target = $this->orderAtDevice($device, $targetUuid);
+        $source = $this->orderAtDevice($device, $sourceUuid);
+        $org = $device['organization_id'];
+        if ($target['id'] === $source['id']) {
+            throw ValidationException::field('source_uuid', 'Kies een andere bestelling.');
+        }
+        if ($target['service_mode'] !== $source['service_mode']) {
+            throw HttpException::conflict('mode_mismatch', 'Een meeneembestelling en een bestelling ter plaatse kunnen niet samengevoegd worden (andere prijs en btw).');
+        }
+
+        $this->db->transaction(function () use ($org, $device, $staff, $target, $source): void {
+            // Vaste volgorde van vergrendelen: geen deadlock als twee toestellen tegelijk samenvoegen.
+            $locked = [];
+            foreach ($target['id'] < $source['id'] ? [$target['id'], $source['id']] : [$source['id'], $target['id']] as $id) {
+                $locked[$id] = $this->orders->findOrder($org, $id, true);
+            }
+            if ($locked[$target['id']]['status'] !== 'open' || $locked[$source['id']]['status'] !== 'open') {
+                throw HttpException::conflict('order_closed', 'Een van beide bestellingen is intussen afgesloten.');
+            }
+            $covers = $target['covers'] !== null || $source['covers'] !== null ? min(99, (int) $target['covers'] + (int) $source['covers']) : null;
+            $moved = $this->orders->mergeInto($org, $source['id'], $target['id'], $covers);
+            $payload = ['from_order' => $source['order_number'], 'from_table' => $source['table_id'], 'into_order' => $target['order_number'], 'into_table' => $target['table_id'], 'lines' => $moved];
+            $this->orders->event($org, $device['location_id'], 'order.merged', $source['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->orders->event($org, $device['location_id'], 'order.merged_in', $target['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->audit->record($org, 'order.merged', $device['location_id'], $staff['id'], $device['id'], 'order', $target['id'], $payload);
+        });
+
+        return $this->orders->orderView($org, $target['id']);
     }
 
     /**

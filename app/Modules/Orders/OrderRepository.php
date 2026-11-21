@@ -79,6 +79,23 @@ final class OrderRepository
         $this->db->query('UPDATE POS_orders SET table_id = ? WHERE organization_id = ? AND id = ?', [$tableId, $org, $orderId]);
     }
 
+    /**
+     * Verplaatst alle regels en keukenbonnen van $sourceId naar $targetId en markeert de bron als
+     * samengevoegd. Geeft het aantal verplaatste regels terug.
+     */
+    public function mergeInto(int $org, int $sourceId, int $targetId, ?int $covers): int
+    {
+        $moved = $this->db->query('UPDATE POS_order_lines SET order_id = ? WHERE organization_id = ? AND order_id = ?', [$targetId, $org, $sourceId])->rowCount();
+        $this->db->query('UPDATE POS_order_sends SET order_id = ? WHERE organization_id = ? AND order_id = ?', [$targetId, $org, $sourceId]);
+        $this->db->query('UPDATE POS_orders SET covers = ? WHERE organization_id = ? AND id = ?', [$covers, $org, $targetId]);
+        $this->db->query(
+            "UPDATE POS_orders SET status = 'merged', merged_into_order_id = ?, closed_at = ? WHERE organization_id = ? AND id = ? AND status = 'open'",
+            [$targetId, $this->now(), $org, $sourceId],
+        );
+
+        return $moved;
+    }
+
     public function setOrderStatus(int $org, int $orderId, string $status): void
     {
         $this->db->query('UPDATE POS_orders SET status = ?, closed_at = ? WHERE organization_id = ? AND id = ?', [$status, $this->now(), $org, $orderId]);

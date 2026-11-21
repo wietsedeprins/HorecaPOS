@@ -78,6 +78,34 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 4b (tafels samenvoegen, iOS-layout)
+
+175 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.
+
+**Samenvoegen (integratie):**
+- bediening voegt tafel 3 (deels betaald) bij tafel 2;
+- totaal en openstaand bedrag kloppen;
+- keukenbonnen verhuizen mee;
+- de bron verwijst naar het doel en de tafel is vrij;
+- verder bestellen op de oude bestelling geeft 409 `order_merged`;
+- twee keer samenvoegen geeft 409;
+- alles in één keer afrekenen sluit de bestelling;
+- meenemen bij een tafel geeft 409;
+- met zichzelf samenvoegen geeft 422;
+- toog bij een tafel kan, ook voor een manager;
+- zonder aangemelde medewerker geeft het 401.
+
+**Layout:** iPhone 13 en iPad landscape, geëmuleerd in Chromium. Er is hier geen Safari/WebKit
+beschikbaar. Op 15 kassaschermen en alle beheertabbladen gecontroleerd:
+- geen horizontale overloop;
+- geen elementen buiten beeld;
+- geen invulvelden kleiner dan 16 px.
+
+Vóór de correctie zoomden select- en invulvelden in (13,6–14,4 px), en liep het ticketzoekveld
+op de iPhone 35 px buiten beeld.
+
+**Niet getest:** echte Safari op een iPhone of iPad.
+
 ## Resultaten Sprint 4 (afrekenen, kassalade, rapporten, journaal)
 
 173 tests, 16 175 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:

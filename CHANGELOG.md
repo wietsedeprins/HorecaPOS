@@ -25,6 +25,21 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
   `reports.view`, `reports.close_day`.
 - `docs/UPDATE-SPRINT-4.md` en optioneel script om alle producten op btw 0 % te zetten.
 
+### Sprint 4b: tafels samenvoegen, iOS-layout
+- **Tafels samenvoegen zonder af te rekenen** (bediening, bar, manager, eigenaar: recht `orders.create`).
+  Regels en keukenbonnen van de andere tafel verhuizen, de bron krijgt status `merged` met
+  verwijzing (`merged_into_order_id`), de tafel komt vrij, en er komt een gebeurtenis en een audit.
+  Al betaalde regels blijven betaald. Ter plaatse en meenemen kunnen niet samen.
+  Migratie `2026_11_21_000015`.
+- **iPhone/iPad**:
+  - invulvelden minstens 16 px, zodat Safari niet meer inzoomt;
+  - veilige zones (inkeping, thuisbalk);
+  - `100dvh` voor de schermhoogte;
+  - geen grijze tikmarkering of binnenschaduw;
+  - kleuren voor de tafels ook op oudere iOS (zonder `color-mix`);
+  - zoekveld voor tickets past op een iPhone;
+  - vaste balk onderaan met totaal en Versturen op de telefoon.
+
 ### Sprint 3b — drukte op de hosting
 - Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s;
   realistische belasting (±1,6 verzoeken/s) **zonder fouten**, mediaan 135 ms; stappentest: foutloos

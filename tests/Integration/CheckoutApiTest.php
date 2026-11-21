@@ -246,6 +246,85 @@ final class CheckoutApiTest extends ApiTestCase
         self::assertSame([400, 2000, 0], [$t2['discount_cents'], $t2['total_cents'], $t2['payments'][0]['change_cents']]);
     }
 
+    public function testWaiterMergesTablesWithoutPayingAndPaysLaterOnOneTable(): void
+    {
+        $this->setUpShop();
+        $tablet = $this->device();
+        $this->as($tablet, 'manager');
+        $this->openDrawer($tablet);
+        $this->as($tablet, 'waiter');
+        $two = $this->order($tablet, 't2', 1, 0);
+        $three = $this->order($tablet, 't3', 2, 1);
+        // Aan tafel 3 is al één pils apart afgerekend; dat blijft betaald na het samenvoegen.
+        $this->pay($tablet, [['order_line_id' => $this->lines($three)['Pils']['id'], 'quantity' => 1]], [['method' => 'card', 'amount_cents' => 333]]);
+
+        $merged = $tablet->json('POST', "/api/v1/pos/orders/{$two['uuid']}/merge", ['source_uuid' => $three['uuid']])['data'];
+        self::assertSame(200, $tablet->status(), 'Bediening mag samenvoegen');
+        self::assertSame(['open', $two['number'], 333 + 666 + 2400, 333 + 333 + 2400], [$merged['status'], $merged['number'], $merged['total_cents'], $merged['outstanding_cents']]);
+        self::assertCount(3, $merged['sends'], 'Keukenbonnen van tafel 3 verhuizen mee');
+        self::assertSame(['merged', (int) $this->db->query('SELECT id FROM POS_orders WHERE order_number = ?', [$two['number']])->fetchColumn()],
+            array_values($this->db->query('SELECT status, merged_into_order_id FROM POS_orders WHERE order_number = ?', [$three['number']])->fetch(\PDO::FETCH_NUM)), 'Bron verwijst naar het doel');
+        $floor = $tablet->json('GET', '/api/v1/pos/floor')['data']['tables'];
+        $byId = array_column($floor, 'order', 'id');
+        self::assertNull($byId[$this->ids['t3']], 'Tafel 3 is vrij');
+        self::assertSame(3399, $byId[$this->ids['t2']]['total_cents']);
+        self::assertContains('order.merged', $this->auditActions($this->o['org']));
+
+        // Verder bestellen op de oude bestelling kan niet meer; wel op de samengevoegde.
+        $body = $tablet->json('POST', "/api/v1/pos/orders/{$three['uuid']}/sends", ['batch_uuid' => Uuid::v7(), 'lines' => [['variant_id' => $this->ids['pils'], 'quantity' => 1]]]);
+        self::assertSame([409, 'order_merged'], [$tablet->status(), $body['error']['code']]);
+        $tablet->json('POST', "/api/v1/pos/orders/{$two['uuid']}/merge", ['source_uuid' => $three['uuid']]);
+        self::assertSame(409, $tablet->status(), 'Twee keer samenvoegen kan niet');
+
+        // Alles in één keer afrekenen sluit de samengevoegde bestelling.
+        $view = $tablet->json('GET', "/api/v1/pos/orders/{$two['uuid']}")['data'];
+        $lines = [];
+        foreach ($view['sends'] as $send) {
+            foreach ($send['lines'] as $l) {
+                if ($l['quantity'] > $l['paid_quantity']) {
+                    $lines[] = ['order_line_id' => $l['id'], 'quantity' => $l['quantity'] - $l['paid_quantity']];
+                }
+            }
+        }
+        $ticket = $this->pay($tablet, $lines, [['method' => 'card', 'amount_cents' => 3066]])['data'];
+        self::assertSame([201, 3066], [$tablet->status(), $ticket['total_cents']]);
+        self::assertSame('closed', $tablet->json('GET', "/api/v1/pos/orders/{$two['uuid']}")['data']['status']);
+        self::assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM POS_orders WHERE status = 'open'")->fetchColumn(), 'Geen open bestelling meer: Z-rapport kan');
+    }
+
+    public function testMergeRulesTakeAwayKitchenAndRights(): void
+    {
+        $this->setUpShop();
+        $tablet = $this->device();
+        $this->as($tablet, 'waiter');
+        $one = $this->order($tablet, 't1', 1, 0);
+        $away = $tablet->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'take_away'],
+            'lines' => [['variant_id' => $this->ids['pils'], 'quantity' => 1]]])['data'];
+        $body = $tablet->json('POST', "/api/v1/pos/orders/{$one['uuid']}/merge", ['source_uuid' => $away['uuid']]);
+        self::assertSame([409, 'mode_mismatch'], [$tablet->status(), $body['error']['code']]);
+        $tablet->json('POST', "/api/v1/pos/orders/{$one['uuid']}/merge", ['source_uuid' => $one['uuid']]);
+        self::assertSame(422, $tablet->status());
+
+        // Toogbestelling bij een tafel voegen kan wel (zelfde btw ter plaatse).
+        $counter = $tablet->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'],
+            'lines' => [['variant_id' => $this->ids['steak'], 'quantity' => 1]]])['data'];
+        $tablet->json('POST', "/api/v1/pos/orders/{$one['uuid']}/merge", ['source_uuid' => $counter['uuid']]);
+        self::assertSame(200, $tablet->status());
+
+        // Manager en eigenaar kunnen het ook; de keuken (geen orders.create) niet.
+        $this->as($tablet, 'manager');
+        $two = $this->order($tablet, 't2', 1, 0);
+        $tablet->json('POST', "/api/v1/pos/orders/{$one['uuid']}/merge", ['source_uuid' => $two['uuid']]);
+        self::assertSame(200, $tablet->status());
+        $cook = $this->createUser($this->o['org'], $this->o['location'], 'kitchen', 'Kok', null, '6148');
+        $three = $this->order($tablet, 't3', 1, 0);
+        $tablet->json('POST', '/api/v1/device/staff/lock');
+        $tablet->json('POST', '/api/v1/device/staff/login', ['user_id' => $cook, 'pin' => '6148']);
+        self::assertContains($tablet->status(), [401, 403], 'Keuken kan zich niet aanmelden op een kassa');
+        $tablet->json('POST', "/api/v1/pos/orders/{$one['uuid']}/merge", ['source_uuid' => $three['uuid']]);
+        self::assertSame(401, $tablet->status(), 'Zonder aangemelde medewerker geen samenvoeging');
+    }
+
     public function testProformaIsNumberedButDoesNotCountAsPayment(): void
     {
         $this->setUpShop();
