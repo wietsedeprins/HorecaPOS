@@ -10,14 +10,10 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Input;
 use App\Core\Http\ValidationException;
 use App\Core\Uuid;
-use App\Modules\Access\AccessRepository;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Catalog\TaxRateRepository;
 use App\Modules\Organization\OrganizationRepository;
-use App\Modules\Users\UserRepository;
-use App\Services\Security\PinHasher;
-use App\Services\Security\RateLimiter;
 use DateTimeZone;
 use PDOException;
 use RuntimeException;
@@ -37,10 +33,7 @@ final class OrderService
         private OrderRepository $orders,
         private OrganizationRepository $organizations,
         private TaxRateRepository $taxRates,
-        private UserRepository $users,
-        private AccessRepository $access,
-        private PinHasher $pins,
-        private RateLimiter $limiter,
+        private ManagerApproval $approval,
         private AuditLogger $audit,
         private ClockInterface $clock,
     ) {
@@ -322,6 +315,10 @@ final class OrderService
         $approverId = $this->approver($device, $staff, $data);
 
         $this->db->transaction(function () use ($org, $device, $staff, $line, $lineId, $reason, $approverId): void {
+            $this->orders->findOrder($org, (int) $line['order_id'], true); // vergrendelt t.o.v. gelijktijdig afrekenen
+            if (($this->orders->paidQuantities($org, [$lineId])[$lineId] ?? 0) > 0) {
+                throw HttpException::conflict('line_paid', 'Deze regel is al (deels) afgerekend en kan niet meer geannuleerd worden.');
+            }
             if (!$this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
                 throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
             }
@@ -348,6 +345,9 @@ final class OrderService
             $locked = $this->orders->findOrder($org, $order['id'], true);
             if ($locked === null || $locked['status'] !== 'open') {
                 throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+            }
+            if (array_sum($this->orders->paidQuantities($org, $this->orders->activeLineIds($org, $order['id']))) > 0) {
+                throw HttpException::conflict('order_partly_paid', 'Deze bestelling is al deels afgerekend; annuleer alleen de onbetaalde regels.');
             }
             $voided = 0;
             foreach ($this->orders->activeLineIds($org, $order['id']) as $lineId) {
@@ -435,46 +435,10 @@ final class OrderService
         return (string) $reason;
     }
 
-    /**
-     * Wie keurt de annulering goed: de medewerker zelf (met orders.void), anders een manager
-     * met PIN op hetzelfde toestel.
-     *
-     * @param array<string, mixed> $data
-     */
+    /** @param array<string, mixed> $data */
     private function approver(array $device, array $staff, array $data): int
     {
-        if (in_array(Permission::ORDERS_VOID, $staff['permissions'], true)) {
-            return $staff['id'];
-        }
-        $in = new Input($data);
-        $approverId = $in->int('approver_user_id', false, 1);
-        $pin = $in->secret('approver_pin', false, 6);
-        $in->validate();
-        if ($approverId === null || $pin === null) {
-            throw new HttpException(403, 'approval_required', 'Annuleren vraagt goedkeuring van een manager (PIN).');
-        }
-        $key = 'pin:' . $device['id'] . ':' . $approverId;
-        $locked = $this->limiter->lockedFor($key);
-        if ($locked > 0) {
-            throw HttpException::tooManyAttempts($locked);
-        }
-        $org = $device['organization_id'];
-        $user = $this->users->find($org, $approverId);
-        $permissions = $user !== null ? ($this->access->locationsForUser($org, $approverId)[$device['location_id']]['permissions'] ?? []) : [];
-        $ok = false;
-        if ($user !== null && $user['status'] === 'active' && $user['pin_hash'] !== null && in_array(Permission::ORDERS_VOID, $permissions, true)) {
-            $ok = $this->pins->verify($pin, (string) $user['pin_hash']);
-        } else {
-            $this->pins->verifyDummy($pin);
-        }
-        if (!$ok) {
-            $this->limiter->hit($key, 5, 300, 300);
-            $this->audit->record($org, 'order.void_approval.failed', $device['location_id'], $staff['id'], $device['id'], 'user', $user !== null ? $approverId : null);
-            throw new HttpException(403, 'approval_failed', 'Goedkeuring mislukt: onjuiste PIN of geen recht om te annuleren.');
-        }
-        $this->limiter->clear($key);
-
-        return $approverId;
+        return $this->approval->approve($device, $staff, $data, Permission::ORDERS_VOID, 'annuleren');
     }
 
     /** @return array<string, mixed> */

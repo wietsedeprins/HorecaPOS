@@ -190,6 +190,32 @@ final class OrderRepository
         return array_map('intval', $this->db->query('SELECT id FROM POS_order_lines WHERE organization_id = ? AND order_id = ? AND voided_at IS NULL', [$org, $orderId])->fetchAll(\PDO::FETCH_COLUMN));
     }
 
+    /**
+     * Afgerekende hoeveelheid per bestelregel (verkooptickets; pro forma telt niet).
+     *
+     * @param list<int> $lineIds
+     * @return array<int, int>
+     */
+    public function paidQuantities(int $org, array $lineIds): array
+    {
+        if ($lineIds === []) {
+            return [];
+        }
+        $rows = $this->db->query(
+            "SELECT tl.order_line_id, SUM(tl.quantity) FROM POS_ticket_lines tl
+               JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+              WHERE tl.organization_id = ? AND tl.order_line_id IN (" . implode(',', array_fill(0, count($lineIds), '?')) . ')
+              GROUP BY tl.order_line_id',
+            array_merge([$org], $lineIds),
+        )->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $out = [];
+        foreach ($rows as $id => $qty) {
+            $out[(int) $id] = (int) $qty;
+        }
+
+        return $out;
+    }
+
     // ---------------------------------------------------------------- gebeurtenissen
 
     /** @param array<string, mixed> $payload */
@@ -220,15 +246,19 @@ final class OrderRepository
             [$org, $orderId],
         )->fetchAll();
         $lines = $this->linesFor($org, 'l.order_id = ?', [$orderId]);
+        $total = 0;
+        $outstanding = 0;
+        $paid = $this->paidQuantities($org, array_column($lines, 'id'));
+        foreach ($lines as $i => $line) {
+            $lines[$i]['paid_quantity'] = $paid[$line['id']] ?? 0;
+            if ($line['voided_at'] === null) {
+                $total += $line['line_total_cents'];
+                $outstanding += intdiv($line['line_total_cents'], $line['quantity']) * ($line['quantity'] - $lines[$i]['paid_quantity']);
+            }
+        }
         $bySend = [];
         foreach ($lines as $line) {
             $bySend[$line['send_id']][] = $line;
-        }
-        $total = 0;
-        foreach ($lines as $line) {
-            if ($line['voided_at'] === null) {
-                $total += $line['line_total_cents'];
-            }
         }
         $table = $order['table_id'] !== null ? $this->db->query('SELECT name FROM POS_tables WHERE organization_id = ? AND id = ?', [$org, $order['table_id']])->fetchColumn() : null;
 
@@ -244,6 +274,7 @@ final class OrderRepository
             'note' => $order['note'],
             'opened_at' => $order['opened_at'],
             'total_cents' => $total,
+            'outstanding_cents' => $outstanding,
             'sends' => array_map(static fn (array $s): array => [
                 'id' => (int) $s['id'],
                 'sequence' => (int) $s['sequence'],
