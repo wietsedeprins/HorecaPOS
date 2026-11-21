@@ -17,9 +17,11 @@
 | Gelijktijdige PHP-processen (entry processes) | **4**, volledig voor de kassa (pos.omewiet.be is de enige website in het pakket) | Geen long polling/SSE; korte requests; zie "Capaciteit" |
 | `memory_limit` | **128 MB** per request | Grote rapporten/exports streamen of pagineren; geen volledige datasets in geheugen laden |
 | `max_execution_time` | **30 s** | Harde grens per request; streefduur blijft < 100 ms voor de API, < 5 s voor rapporten |
-| `post_max_size` / `upload_max_filesize` | **Nog onbekend** | Pas nodig voor uploads (productfoto's, CSV-import, Sprint 2); dan controleren |
+| `post_max_size` | **256 MB** (vastgesteld bij installatie) | Ruim voor uploads; de applicatie legt zelf strengere limieten op per uploadtype |
 | Opslag | 25 GB | Ruim voldoende; logs worden automatisch na 30 dagen opgeruimd |
-| SSL / HTTPS-redirect | **Ja** | HTTPS-redirect via het controlepaneel inschakelen; HTTPS-detectie verifiëren (zie installatie stap 9) |
+| SSL / HTTPS-redirect | **Ja**, actief; PHP ziet `HTTPS=on` rechtstreeks | `APP_TRUST_PROXY=false` blijft correct; HSTS en Secure-cookies werken (geverifieerd) |
+| Client-IP | `REMOTE_ADDR` = echte IP van de bezoeker (geverifieerd) | Rate limiting per IP werkt zoals bedoeld; geen proxyconfiguratie nodig |
+| Argon2id / `mail()` | Beide beschikbaar | Wachtwoordhashing zoals ontworpen; `mail()` bestaat, of verzenden echt aankomt is nog niet getest |
 | Uitgaande verbindingen | **Toegestaan** (vast uitgaand IP-adres onbekend) | Betaal-/GKS-integraties mogelijk; IP-whitelisting bij derden kan problematisch zijn → verifiëren als een integratie het vereist |
 | Back-ups one.com | **Dagelijks, 7 dagen bewaard** | Onvoldoende als enige back-up en voor de fiscale bewaarplicht: eigen exports en archivering verplicht (zie `DATABASE.md` § Back-ups) |
 | Datacenter | **EU** | Verwerkersovereenkomst nog op te vragen (zie `COMPLIANCE.md`) |
@@ -151,15 +153,27 @@ niet-compatibel was. Daarom: migraties bij voorkeur **achterwaarts compatibel** 
 - Bij groei naar SaaS met veel klanten is een VPS/managed platform waarschijnlijk nodig;
   de architectuur (geen hostingspecifieke code) houdt die migratie eenvoudig.
 
+## Productie-installatie (2026-11-21)
+
+Eerste installatie op `https://pos.omewiet.be` uitgevoerd door de opdrachtgever volgens
+`docs/INSTALLATIE-ONE-COM.md`, release `42ac9d6`. Resultaten van stap 10:
+
+| Controle | Resultaat |
+|---|---|
+| `/api/health` | `ok` (app en database) |
+| `Strict-Transport-Security`-header | aanwezig |
+| Interne bestanden (`.env`, config, logs, vendor, …) | allemaal 403/404 |
+| `REMOTE_ADDR` | komt overeen met het IP van de bezoeker |
+| `HTTPS` | `on` |
+| `post_max_size` | 256M |
+| `mail()` / Argon2id | beschikbaar / beschikbaar |
+
 ## Nog te verifiëren bij one.com
 
-1. `post_max_size` / `upload_max_filesize` (vóór Sprint 2: uploads).
-2. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)? → vast te
+1. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)? → vast te
    stellen tijdens de belastingstest.
-3. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
-4. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
-5. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
-6. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy? → controleren bij de eerste installatie.
-7. Is `REMOTE_ADDR` het echte IP van de client of dat van een proxy? Bepaalt of rate limiting per
-   IP zinvol is en of `APP_TRUST_PROXY` nodig is.
-8. Kan PHP `mail()` versturen vanaf het Beginner-pakket? (Nodig voor wachtwoordherstel per e-mail, later.)
+2. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
+3. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
+4. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
+5. Komen e-mails via `mail()` werkelijk aan (SPF/DKIM voor omewiet.be)? → testen bij de
+   functie wachtwoordherstel per e-mail.

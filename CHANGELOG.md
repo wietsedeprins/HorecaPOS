@@ -5,6 +5,10 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Productie
+- 2026-11-21: eerste installatie op `https://pos.omewiet.be` (release `42ac9d6`). Healthcheck ok,
+  HSTS actief, interne bestanden afgeschermd, PHP ziet HTTPS en het echte client-IP rechtstreeks.
+
 ### Eerste installatie op one.com voorbereid
 - Eenmalige, beveiligde setup-pagina `/setup` (SETUP_TOKEN + alleen zolang er geen organisatie
   bestaat), voor installatie zonder SSH en zonder lokale PHP.
