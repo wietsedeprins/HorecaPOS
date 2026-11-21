@@ -5,6 +5,11 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 5: printen (voorstel)
+- Datamodelvoorstel `docs/datamodel/sprint-5-voorstel.md` (F1–F13): printjobs met drivers (lokale
+  print-bridge voor ESC/POS, Star CloudPRNT, Epson Server Direct Print, browser), keukenbonnen per
+  afdeling, kastickets, kassalade, herdruk, offline-melding. Wacht op printerinventaris. Nog geen migraties.
+
 ### Sprint 4 — afrekenen, kassalade, rapporten, financieel journaal
 - Datamodel goedgekeurd (E1–E14, E13 gewijzigd naar **58 mm**). Migraties `2026_11_21_000011`–`000014`.
 - **Afrekenen** op de kassa: rekening (pro forma, genummerd), splitsen per product, samenvoegen van
