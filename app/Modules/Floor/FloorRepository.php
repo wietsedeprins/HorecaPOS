@@ -110,6 +110,13 @@ final class FloorRepository
         }
     }
 
+    /** @return list<array{id: int, name: string}> */
+    public function productionAreas(int $org): array
+    {
+        return array_map(static fn (array $a): array => ['id' => (int) $a['id'], 'name' => $a['name']],
+            $this->db->query('SELECT id, name FROM POS_production_areas WHERE organization_id = ? AND is_active = 1 ORDER BY sort_order, name', [$org])->fetchAll());
+    }
+
     /** @return list<int> */
     public function deviceAreas(int $org, int $deviceId): array
     {

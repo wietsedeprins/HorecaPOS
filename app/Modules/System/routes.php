@@ -12,6 +12,7 @@ return static function (Router $router): void {
     $router->get('/beheer', [PagesController::class, 'beheer']);
     $router->get('/koppelen', [PagesController::class, 'koppelen']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
+    $router->get('/kds', [PagesController::class, 'kds']);
 
     // Healthcheck staat bewust buiten /api/v1: stabiel adres voor monitoring.
     $router->get('/api/health', [HealthController::class, '__invoke']);

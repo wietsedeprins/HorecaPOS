@@ -87,6 +87,9 @@
                 tr.appendChild(api.el('td', labels[dev.status] || dev.status));
                 tr.appendChild(api.el('td', dev.last_seen_at || '—'));
                 var actions = document.createElement('td');
+                if (dev.type === 'kds') {
+                    actions.appendChild(button('Afdelingen', function () { editDeviceAreas(dev, actions); }));
+                }
                 if (dev.status === 'active') {
                     actions.appendChild(button('Intrekken', function () {
                         if (window.confirm('Toestel "' + dev.name + '" intrekken?')) { api.post('/api/v1/devices/' + dev.id + '/revoke').then(loadDevices, fail); }
@@ -97,6 +100,30 @@
                 tr.appendChild(actions);
                 body.appendChild(tr);
             });
+        }, fail);
+    }
+
+    function editDeviceAreas(dev, container) {
+        api.get('/api/v1/devices/' + dev.id + '/production-areas').then(function (d) {
+            var box = api.el('div', null, 'checks');
+            var boxes = d.areas.map(function (a) {
+                var c = document.createElement('input');
+                c.type = 'checkbox';
+                c.value = a.id;
+                c.checked = d.area_ids.indexOf(a.id) !== -1;
+                var l = api.el('label', ' ' + a.name, 'inline');
+                l.insertBefore(c, l.firstChild);
+                box.appendChild(l);
+                return c;
+            });
+            box.appendChild(button('Bewaren', function () {
+                var ids = boxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); });
+                api.put('/api/v1/devices/' + dev.id + '/production-areas', { area_ids: ids }).then(function () {
+                    ok(ids.length ? 'Afdelingen bewaard.' : 'Geen keuze: dit scherm toont alle afdelingen.');
+                    box.remove();
+                }, fail);
+            }));
+            container.appendChild(box);
         }, fail);
     }
 
@@ -145,7 +172,8 @@
         $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
         api.message(msg, '');
         ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {},
-            catalog: function () { if (window.HorecaCatalog) { window.HorecaCatalog.open(state.me, msg); } } })[name]();
+            catalog: function () { if (window.HorecaCatalog) { window.HorecaCatalog.open(state.me, msg); } },
+            floor: function () { if (window.HorecaFloor) { window.HorecaFloor.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -184,6 +212,7 @@
         $$('[data-bind="location-options"]').forEach(function (s) { fillSelect(s, state.locations, function (l) { return l.name; }); });
         $('[data-tab="devices"]').hidden = !can('devices.manage');
         $('[data-tab="catalog"]').hidden = !can('catalog.manage');
+        $('[data-tab="floor"]').hidden = !can('floor.manage');
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');

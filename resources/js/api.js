@@ -50,6 +50,38 @@
         return request('GET', '/api/v1/auth/csrf').then(function (d) { csrf = d.csrf_token; return csrf; });
     }
 
+    /** GET met ETag: {notModified: true} bij 304, anders {data, etag}. Bespaart de server bij polling. */
+    function getConditional(path, etag) {
+        var headers = { Accept: 'application/json' };
+        if (etag) { headers['If-None-Match'] = etag; }
+        return fetch(base + path, { headers: headers, credentials: 'same-origin', cache: 'no-store' }).then(function (res) {
+            if (res.status === 304) { return { notModified: true, etag: etag }; }
+            return res.text().then(function (text) {
+                var body = null;
+                try { body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
+                if (!res.ok) { throw new ApiError(res.status, body); }
+                return { notModified: false, data: body ? body.data : null, etag: res.headers.get('ETag') };
+            });
+        }, function () { throw new ApiError(0, null); });
+    }
+
+    /** UUID versie 7 (tijdgeordend), voor bestellingen en verzendingen. */
+    function uuid() {
+        var b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        var ms = Date.now();
+        for (var i = 5; i >= 0; i--) { b[i] = ms % 256; ms = Math.floor(ms / 256); }
+        b[6] = (b[6] & 0x0f) | 0x70;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    }
+
+    function euro(cents) {
+        var abs = Math.abs(cents);
+        return (cents < 0 ? '-' : '') + '€ ' + Math.floor(abs / 100) + ',' + String(abs % 100).padStart(2, '0');
+    }
+
     function formData(form) {
         var out = {};
         Array.prototype.forEach.call(form.elements, function (el) {
@@ -84,6 +116,10 @@
         put: function (p, d) { return request('PUT', p, d || {}); },
         patch: function (p, d) { return request('PATCH', p, d || {}); },
         resetCsrf: function () { csrf = null; },
+        getConditional: getConditional,
+        uuid: uuid,
+        euro: euro,
+        ApiError: ApiError,
         formData: formData,
         message: message,
         errorText: errorText,

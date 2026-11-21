@@ -53,6 +53,7 @@
         <nav class="tabs" aria-label="Beheer">
             <button type="button" class="tab" data-tab="users">Personeel</button>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
+            <button type="button" class="tab" data-tab="floor">Zaalplan</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
@@ -88,6 +89,11 @@
                 <button type="button" class="tab" data-cat-tab="import">Importeren</button>
             </nav>
             <div data-cat-body></div>
+        </section>
+
+        <section class="panel" data-panel="floor" hidden>
+            <h2>Zaalplan</h2>
+            <div data-floor-body></div>
         </section>
 
         <section class="panel" data-panel="devices" hidden>

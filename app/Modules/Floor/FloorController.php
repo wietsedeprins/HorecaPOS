@@ -67,6 +67,9 @@ final class FloorController
             $this->floor->setDeviceAreas($ctx, (int) $id, $ids);
         }
 
-        return JsonResponse::data(['area_ids' => $this->repository->deviceAreas($ctx->organizationId, (int) $id)]);
+        return JsonResponse::data([
+            'area_ids' => $this->repository->deviceAreas($ctx->organizationId, (int) $id),
+            'areas' => $this->repository->productionAreas($ctx->organizationId),
+        ]);
     }
 }
