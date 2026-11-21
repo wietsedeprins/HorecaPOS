@@ -8,7 +8,7 @@
     var msg = $('[data-bind="message"]');
     var state = {
         info: null, staff: null, selected: null, pin: '', lockTimer: null,
-        catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null,
+        catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null, floorPauseUntil: 0,
         order: null, category: null
     };
 
@@ -160,13 +160,19 @@
     function stopFloorPolling() { if (state.floorTimer) { clearInterval(state.floorTimer); state.floorTimer = null; } }
 
     function refreshFloor(force) {
+        if (!force && Date.now() < state.floorPauseUntil) { return Promise.resolve(); } // hosting vroeg om te wachten
         return api.getConditional('/api/v1/pos/floor', force ? null : state.floorEtag).then(function (r) {
+            state.floorPauseUntil = 0;
             if (r.notModified) { return; }
             state.floor = r.data;
             state.floorEtag = r.etag;
             renderFloor();
         }, function (err) {
-            if (err.status === 0 || err.status === 503 || err.status === 508) { return; } // tijdelijk: volgende ronde opnieuw
+            if (api.isTransient(err)) {
+                // Stil opnieuw proberen; bij een hostinglimiet minstens de gevraagde tijd wachten.
+                state.floorPauseUntil = Date.now() + Math.max(err.retryAfter * 1000, 10000);
+                return;
+            }
             fail(err);
         });
     }
@@ -415,7 +421,10 @@
             showFloor();
         }, function (err) {
             $('[data-action="send"]').disabled = false;
-            if (err.status === 0) { api.message(msg, 'Geen verbinding. Tik opnieuw op Versturen (er wordt niets dubbel besteld).'); return; }
+            if (api.isTransient(err)) {
+                api.message(msg, (err.status === 0 ? 'Geen verbinding.' : 'De server is even druk bezet.') + ' Tik zo opnieuw op Versturen (er wordt niets dubbel besteld).');
+                return;
+            }
             if (err.code === 'table_occupied') { o.batch = null; }
             fail(err);
         });

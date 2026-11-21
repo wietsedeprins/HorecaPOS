@@ -5,6 +5,13 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 3b — drukte op de hosting
+- Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s.
+- Tablet en keukenscherm wachten bij 429/503/508 (met `Retry-After`) zonder foutmelding; duidelijke
+  melding "server even druk bezet"; versturen blijft veilig herhaalbaar.
+- `scripts/loadtest.sh`: profielen `realistisch` (standaard), `stappen` (vindt de grens) en `zwaar`;
+  overzicht per endpoint en de eerste geweigerde response (wie weigert).
+
 ### Sprint 3 — bestellen, keukenscherm, tweestapsverificatie
 - Datamodel goedgekeurd (D1–D12). Migraties `2026_11_21_000007`–`000010`.
 - **Tweestapsverificatie (TOTP)** verplicht voor de back-office: QR-code (lokaal,
