@@ -58,6 +58,26 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
 - CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
 
+## Resultaten Sprint 2 (catalogus)
+
+119 tests, 6280 asserties (waarvan ~6000 in de btw-afrondingscontrole), alle geslaagd op PHP 8.3.6
+en 8.5.12 met MariaDB 10.11. Nieuw: btw-berekening (vaste voorbeelden + 2860 combinaties: afwijking
+≤ ½ cent), euro-invoer, product met varianten/extra's/allergenen, archiveren van weggelaten
+varianten, prijswijziging in audit, validatie (label, prijs, PLU, kleur, diepte categorieën,
+min/max extra's), rechten, tenant-isolatie, toestelcatalogus met vestigingsprijs/uitverkocht/
+archief en `304 Not Modified`, btw-tarief volgens de Belgische datum (rond middernacht),
+uitverkocht vanaf de kassa alleen met recht, CSV-import (BOM, `;` en `,`, fouten met regelnummer,
+alles of niets, proefrun schrijft niets), en de **update van een Sprint 1-database** via het
+phpMyAdmin-script (gegevens en eigen rollen blijven behouden).
+
+Controle van de tests: zonder organisatiefilter op categorieën faalt de tenant-test (de
+database weigert dan via de samengestelde FK: twee lagen).
+
+End-to-end in Chromium: categorie, extra-groep met meerprijs, product met twee varianten en
+allergeen, foute prijs gemeld, CSV-controle met fout, import, kassa koppelen, barman zet "Cola"
+uitverkocht met PIN, audit-log. Gevonden en opgelost: na een import verdween de bevestiging (staat
+nu in de berichtbalk). Geen JavaScript- of CSP-fouten; geen horizontale scroll op 375 px.
+
 ## Resultaten setup-pagina (vóór eerste installatie)
 
 97 tests, 401 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 met MariaDB 10.11. Nieuw: setup

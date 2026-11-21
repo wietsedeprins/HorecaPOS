@@ -11,8 +11,23 @@ use RuntimeException;
  */
 final class View
 {
-    public function __construct(private string $directory)
+    public function __construct(
+        private string $directory,
+        private ?string $publicDirectory = null,
+    ) {
+    }
+
+    /**
+     * URL-pad van een asset met versie (wijzigingstijd), zodat toestellen na een update
+     * meteen de nieuwe CSS/JS laden in plaats van een oude versie uit hun cache.
+     */
+    public function asset(string $basePath, string $path): string
     {
+        $path = ltrim($path, '/');
+        $file = $this->publicDirectory !== null ? $this->publicDirectory . '/assets/' . $path : null;
+        $version = $file !== null && is_file($file) ? (string) filemtime($file) : '0';
+
+        return $basePath . '/assets/' . $path . '?v=' . $version;
     }
 
     /** @param array<string, mixed> $data */
@@ -43,8 +58,10 @@ final class View
         }
 
         $e = [self::class, 'escape'];
+        $basePath = (string) ($data['basePath'] ?? '');
+        $asset = fn (string $path): string => $this->asset($basePath, $path);
 
-        return (static function (string $__file, array $__data, callable $e): string {
+        return (static function (string $__file, array $__data, callable $e, callable $asset): string {
             extract($__data, EXTR_SKIP);
             ob_start();
             try {
@@ -55,6 +72,6 @@ final class View
             }
 
             return (string) ob_get_clean();
-        })($file, $data, $e);
+        })($file, $data, $e, $asset);
     }
 }

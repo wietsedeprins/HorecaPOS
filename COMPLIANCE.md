@@ -35,8 +35,11 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 
 - Tarieven horeca (historisch): **12 %** maaltijden ter plaatse, **21 %** dranken,
   **6 %** meeneemvoeding (take-away). Wijzigingen zijn mogelijk en aangekondigd geweest.
-- Ontwerp: btw-tarieven zijn **data** (tabel met geldigheidsperiode), geen code. Het toegepaste
-  tarief en het btw-bedrag worden per ticketregel bewaard.
+- Ontwerp: btw-tarieven zijn **data** (tabel `POS_tax_rates` met geldigheidsperiode), geen code.
+  Het toegepaste tarief en het btw-bedrag worden per ticketregel bewaard.
+- **Geïmplementeerd (Sprint 2):** labels **A 21 %, B 12 %, C 6 %, D 0 %** (zelfde indeling als het
+  GKS), per product een label voor ter plaatse en voor meenemen. **De tarieven en de keuze per
+  product moeten door de boekhouder bevestigd worden** vóór de kassa rekent (Sprint 3–4).
 - Ter plaatse vs. meenemen kan per product én per bestelling verschillen.
 - Afronding: per regel of per ticket — te verifiëren met de GKS-specificatie.
 - Bedragen intern als gehele eurocenten.

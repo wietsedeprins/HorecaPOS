@@ -44,6 +44,8 @@ app/
     Devices/       Toestelbeheer (Sprint 1)
     Organization/  Organisatie, vestigingen, bootstrap-SQL (Sprint 1)
     Audit/         Audit-log (Sprint 1)
+    Catalog/       Catalogus: categorieën, producten, varianten, extra's, allergenen, btw-labels,
+                   prijs/uitverkocht per vestiging, CSV-import, toestelcatalogus met ETag (Sprint 2)
   Middleware/      HTTP-middleware (security headers, sessie, CSRF; later auth/rollen)
   Services/        Gedeelde services die niet bij één module horen (health, security)
   Views/           PHP-templates (server-side gerenderde pagina's)

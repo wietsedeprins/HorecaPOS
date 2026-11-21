@@ -19,6 +19,8 @@ final class Permission
     public const BACKOFFICE_ACCESS = 'backoffice.access';
     public const POS_ACCESS = 'pos.access';
     public const KDS_ACCESS = 'kds.access';
+    public const CATALOG_MANAGE = 'catalog.manage';
+    public const CATALOG_AVAILABILITY = 'catalog.availability';
 
     /** @return array<string, string> code => omschrijving */
     public static function catalog(): array
@@ -33,6 +35,8 @@ final class Permission
             self::BACKOFFICE_ACCESS => 'Aanmelden in de back-office',
             self::POS_ACCESS => 'Aanmelden op de kassa',
             self::KDS_ACCESS => 'Aanmelden op een keuken-/barscherm',
+            self::CATALOG_MANAGE => 'Catalogus beheren (producten, prijzen, extra\'s, allergenen)',
+            self::CATALOG_AVAILABILITY => 'Producten uitverkocht zetten',
         ];
     }
 
@@ -53,10 +57,11 @@ final class Permission
             'manager' => ['name' => 'Manager', 'permissions' => [
                 self::USERS_VIEW, self::USERS_MANAGE, self::DEVICES_MANAGE, self::AUDIT_VIEW,
                 self::BACKOFFICE_ACCESS, self::POS_ACCESS, self::KDS_ACCESS,
+                self::CATALOG_MANAGE, self::CATALOG_AVAILABILITY,
             ]],
             'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS]],
-            'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS]],
-            'kitchen' => ['name' => 'Keuken', 'permissions' => [self::KDS_ACCESS]],
+            'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS, self::CATALOG_AVAILABILITY]],
+            'kitchen' => ['name' => 'Keuken', 'permissions' => [self::KDS_ACCESS, self::CATALOG_AVAILABILITY]],
         ];
     }
 }

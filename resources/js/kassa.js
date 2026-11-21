@@ -11,6 +11,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-when]'), function (n) {
             n.hidden = n.getAttribute('data-when') !== mode;
         });
+        $('[data-staff-bar]').hidden = mode !== 'staff' && mode !== 'availability';
     }
 
     function renderTiles() {
@@ -66,7 +67,31 @@
         }, function (err) { api.message(msg, api.errorText(err)); });
     }
 
+    function renderAvailability() {
+        return api.get('/api/v1/catalog').then(function (c) {
+            var box = $('[data-bind="availability-list"]');
+            box.textContent = '';
+            if (!c.products.length) { box.appendChild(api.el('p', 'Nog geen producten in de catalogus.', 'muted')); }
+            c.products.forEach(function (p) {
+                p.variants.forEach(function (v) {
+                    var label = p.button_label + (v.name ? ' · ' + v.name : '');
+                    var b = api.el('button', (v.is_available ? '' : '✕ ') + label, 'tile tile-small' + (v.is_available ? '' : ' tile-soldout'));
+                    b.type = 'button';
+                    b.setAttribute('aria-pressed', v.is_available ? 'false' : 'true');
+                    b.addEventListener('click', function () {
+                        api.post('/api/v1/device/catalog/variants/' + v.id + '/availability', { is_available: !v.is_available })
+                            .then(renderAvailability, function (err) { api.message(msg, api.errorText(err)); });
+                    });
+                    box.appendChild(b);
+                });
+            });
+            show('availability');
+        }, function (err) { api.message(msg, api.errorText(err)); });
+    }
+
     function loggedIn(staff) {
+        state.staff = staff;
+        $('[data-bind="availability-open"]').hidden = (staff.permissions || []).indexOf('catalog.availability') === -1;
         $('[data-bind="staff-name"]').textContent = staff.display_name;
         $('[data-bind="staff-name-2"]').textContent = staff.display_name;
         $('[data-bind="auto-lock"]').textContent = state.info.location.auto_lock_seconds;
@@ -82,7 +107,7 @@
     }
 
     function resetLockTimer() {
-        if (!state.info || $('[data-when="staff"]').hidden) { return; }
+        if (!state.info || ($('[data-when="staff"]').hidden && $('[data-when="availability"]').hidden)) { return; }
         clearTimeout(state.lockTimer);
         state.lockTimer = setTimeout(lock, state.info.location.auto_lock_seconds * 1000);
     }
@@ -100,6 +125,8 @@
 
     $('[data-link="koppelen"]').setAttribute('href', api.base + '/koppelen');
     $('[data-action="lock"]').addEventListener('click', lock);
+    $('[data-action="availability"]').addEventListener('click', function () { renderAvailability().then(resetLockTimer); });
+    $('[data-action="availability-close"]').addEventListener('click', function () { show('staff'); resetLockTimer(); });
     $('[data-action="back"]').addEventListener('click', function () { api.message(msg, ''); renderTiles(); });
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, resetLockTimer, { passive: true }); });
     document.addEventListener('keydown', function (ev) {

@@ -30,6 +30,7 @@ final class OrganizationBootstrapSql
             'SET @org_id = LAST_INSERT_ID();',
             'INSERT INTO POS_locations (organization_id, name) VALUES (@org_id, ' . $q($locationName) . ');',
             'SET @location_id = LAST_INSERT_ID();',
+            "INSERT INTO POS_production_areas (organization_id, name, sort_order) VALUES (@org_id, 'Bar', 1), (@org_id, 'Keuken', 2);",
         ];
         foreach (Permission::roleTemplates() as $code => $template) {
             $lines[] = 'INSERT INTO POS_roles (organization_id, code, name, is_system) VALUES (@org_id, ' . $q($code) . ', ' . $q($template['name']) . ', 1);';

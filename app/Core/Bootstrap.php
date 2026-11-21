@@ -71,7 +71,7 @@ final class Bootstrap
             $c->get(Config::class),
             $c->get(ClockInterface::class),
         ));
-        $container->set(View::class, static fn (): View => new View($basePath . '/app/Views'));
+        $container->set(View::class, static fn (): View => new View($basePath . '/app/Views', $basePath . '/public'));
 
         $router = new Router();
         $container->instance(Router::class, $router);

@@ -1,0 +1,11 @@
+categorie;product;variant;prijs;prijs_meenemen;btw_ter_plaatse;btw_meenemen;afdeling;plu
+Warme dranken;Koffie;;2,80;2,50;A;C;Bar;
+Warme dranken;Thee;;2,80;2,50;A;C;Bar;
+Frisdranken;Cola;;2,90;;A;C;Bar;
+Frisdranken;Spuitwater;25 cl;2,70;;A;C;Bar;
+Frisdranken;Spuitwater;100 cl;9,50;;A;C;Bar;
+Bieren;Pils;25 cl;3,00;;A;A;Bar;
+Bieren;Pils;33 cl;4,20;;A;A;Bar;
+Gerechten;Croque monsieur;;8,50;8,00;B;C;Keuken;
+Gerechten;Spaghetti bolognese;;16,50;15,00;B;C;Keuken;
+Desserts;Dame blanche;;7,50;;B;C;Keuken;

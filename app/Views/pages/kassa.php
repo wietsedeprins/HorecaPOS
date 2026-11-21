@@ -1,7 +1,7 @@
 <?php /** @var callable $e */ /** @var string $appName */ ?>
 <header class="topbar">
     <span class="brand" data-bind="device-name"><?= $e($appName) ?></span>
-    <span class="topbar-actions" hidden data-when="staff">
+    <span class="topbar-actions" hidden data-staff-bar>
         <span data-bind="staff-name"></span>
         <button type="button" class="btn btn-light" data-action="lock">Vergrendelen</button>
     </span>
@@ -31,5 +31,13 @@
         <h1>Aangemeld</h1>
         <p>Welkom, <strong data-bind="staff-name-2"></strong>.</p>
         <p class="muted">De kassamodule volgt in Sprint 3. Het toestel vergrendelt automatisch na <span data-bind="auto-lock"></span> seconden zonder aanraking.</p>
+        <p hidden data-bind="availability-open"><button type="button" class="btn" data-action="availability">Uitverkocht beheren</button></p>
+    </section>
+
+    <section class="panel" data-when="availability" hidden>
+        <h1>Uitverkocht</h1>
+        <p class="muted">Tik op een product om het uitverkocht te zetten of weer beschikbaar te maken.</p>
+        <div class="availability-list" data-bind="availability-list"></div>
+        <p><button type="button" class="btn btn-secondary" data-action="availability-close">Klaar</button></p>
     </section>
 </main>

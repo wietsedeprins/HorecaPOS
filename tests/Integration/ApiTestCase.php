@@ -52,7 +52,9 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $pdo = $this->db->pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['POS_audit_log', 'POS_auth_throttle', 'POS_devices', 'POS_user_location_roles', 'POS_role_permissions', 'POS_roles', 'POS_users', 'POS_locations', 'POS_organizations'] as $table) {
+        foreach (['POS_modifier_allergens', 'POS_product_allergens', 'POS_product_modifier_groups', 'POS_modifiers', 'POS_modifier_groups',
+            'POS_variant_location_settings', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas',
+            'POS_audit_log', 'POS_auth_throttle', 'POS_devices', 'POS_user_location_roles', 'POS_role_permissions', 'POS_roles', 'POS_users', 'POS_locations', 'POS_organizations'] as $table) {
             $pdo->exec("TRUNCATE TABLE $table");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');

@@ -1,6 +1,6 @@
 # Datamodelvoorstel Sprint 2 — catalogus (producten, prijzen, btw, extra's, allergenen)
 
-- Status: **VOORSTEL — wacht op beoordeling**. Er zijn nog geen migraties gemaakt.
+- Status: **GOEDGEKEURD** (C1–C9 akkoord, 2026-11-21). Geïmplementeerd in de migraties `2026_11_21_000001`–`000006`.
 - Datum: 2026-11-21
 - Doelplatform: MariaDB 10.11 (one.com Beginner), InnoDB, utf8mb4_unicode_ci
 - Alle tabellen met voorvoegsel `POS_`; conventies zoals in Sprint 1 (`docs/datamodel/sprint-1-voorstel.md` § 2):

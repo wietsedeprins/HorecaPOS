@@ -30,6 +30,7 @@ final class OrganizationProvisioner
             $orgId = (int) $this->db->pdo()->lastInsertId();
             $this->db->query('INSERT INTO POS_locations (organization_id, name) VALUES (?, ?)', [$orgId, $locationName]);
             $locationId = (int) $this->db->pdo()->lastInsertId();
+            $this->db->query("INSERT INTO POS_production_areas (organization_id, name, sort_order) VALUES (?, 'Bar', 1), (?, 'Keuken', 2)", [$orgId, $orgId]);
 
             $roleIds = [];
             foreach (Permission::roleTemplates() as $code => $template) {

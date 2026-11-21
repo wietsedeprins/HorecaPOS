@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Catalog;
+
+use App\Core\Clock\ClockInterface;
+use DateTimeZone;
+
+/**
+ * Catalogus zoals een kassatoestel hem nodig heeft: alleen actieve items, effectieve prijzen
+ * voor de vestiging van het toestel, uitverkocht-status en de btw-tarieven van vandaag.
+ *
+ * ETag = organisatie + catalogusversie + vestiging + Belgische kalenderdatum (btw kan per dag
+ * wijzigen). Een toestel dat niets nieuws heeft, krijgt "304 Not Modified" na één kleine query.
+ */
+final class DeviceCatalog
+{
+    public function __construct(
+        private CatalogRepository $catalog,
+        private TaxRateRepository $taxRates,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    public function etag(int $organizationId, int $locationId): string
+    {
+        return '"cat-' . substr(hash('sha256', implode('|', [
+            $organizationId, $this->catalog->version($organizationId), $locationId, $this->today()->format('Y-m-d'),
+        ])), 0, 32) . '"';
+    }
+
+    /** @return array<string, mixed> */
+    public function build(int $organizationId, int $locationId): array
+    {
+        $full = $this->catalog->full($organizationId);
+
+        $categories = array_values(array_filter($full['categories'], static fn (array $c): bool => $c['is_active']));
+        $activeCategoryIds = array_column($categories, 'id');
+        // Subcategorie onder een inactieve hoofdcategorie is ook niet zichtbaar.
+        $categories = array_values(array_filter($categories, static fn (array $c): bool => $c['parent_id'] === null || in_array($c['parent_id'], $activeCategoryIds, true)));
+        $visibleCategoryIds = array_column($categories, 'id');
+
+        $groups = [];
+        foreach ($full['modifier_groups'] as $g) {
+            if (!$g['is_active']) {
+                continue;
+            }
+            $g['modifiers'] = array_values(array_map(
+                static fn (array $m): array => ['id' => $m['id'], 'name' => $m['name'], 'price_delta_cents' => $m['price_delta_cents'], 'allergens' => $m['allergens']],
+                array_filter($g['modifiers'], static fn (array $m): bool => $m['status'] === 'active'),
+            ));
+            if ($g['modifiers'] !== []) {
+                unset($g['is_active'], $g['sort_order']);
+                $groups[$g['id']] = $g;
+            }
+        }
+
+        $products = [];
+        foreach ($full['products'] as $p) {
+            if ($p['status'] !== 'active' || !in_array($p['category_id'], $visibleCategoryIds, true)) {
+                continue;
+            }
+            $variants = [];
+            foreach ($p['variants'] as $v) {
+                if ($v['status'] !== 'active') {
+                    continue;
+                }
+                $override = null;
+                $available = true;
+                foreach ($v['location_settings'] as $s) {
+                    if ($s['location_id'] === $locationId) {
+                        $override = $s['price_cents'];
+                        $available = $s['is_available'];
+                    }
+                }
+                $price = $override ?? $v['price_cents'];
+                $variants[] = [
+                    'id' => $v['id'],
+                    'name' => $v['name'],
+                    'price_cents' => $price,
+                    // Een afwijkende vestigingsprijs geldt ook voor meenemen, tenzij er een aparte meeneemprijs is.
+                    'take_away_price_cents' => $v['take_away_price_cents'] ?? $price,
+                    'plu' => $v['plu'],
+                    'is_available' => $available,
+                ];
+            }
+            if ($variants === []) {
+                continue;
+            }
+            $products[] = [
+                'id' => $p['id'],
+                'category_id' => $p['category_id'],
+                'production_area_id' => $p['production_area_id'],
+                'name' => $p['name'],
+                'button_label' => $p['button_label'] ?? $p['name'],
+                'color' => $p['color'],
+                'tax_label_eat_in' => $p['tax_label_eat_in'],
+                'tax_label_take_away' => $p['tax_label_take_away'],
+                'variants' => $variants,
+                'modifier_group_ids' => array_values(array_filter($p['modifier_group_ids'], static fn (int $id): bool => isset($groups[$id]))),
+                'allergens' => $p['allergens'],
+            ];
+        }
+
+        return [
+            'version' => $this->catalog->version($organizationId),
+            'date' => $this->today()->format('Y-m-d'),
+            'tax_rates' => array_map(static fn (array $r): int => $r['rate_basis_points'], $this->taxRates->ratesOn($this->today())),
+            'areas' => array_values(array_map(static fn (array $a): array => ['id' => $a['id'], 'name' => $a['name']], array_filter($full['areas'], static fn (array $a): bool => $a['is_active']))),
+            'categories' => array_map(static fn (array $c): array => ['id' => $c['id'], 'parent_id' => $c['parent_id'], 'name' => $c['name'], 'color' => $c['color']], $categories),
+            'products' => $products,
+            'modifier_groups' => array_values($groups),
+            'allergens' => Allergen::catalog(),
+        ];
+    }
+
+    private function today(): \DateTimeImmutable
+    {
+        return $this->clock->now()->setTimezone(new DateTimeZone('Europe/Brussels'));
+    }
+}

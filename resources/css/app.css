@@ -171,3 +171,19 @@ input, select {
     cursor: pointer; touch-action: manipulation; user-select: none;
 }
 .pin-key:active { background: var(--color-primary); color: var(--color-primary-contrast); }
+
+/* ---- Sprint 2: catalogus en uitverkocht ---- */
+.subtabs .tab { min-height: 38px; padding: .4rem .8rem; font-size: .9rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0 1rem; }
+.inline { display: inline-flex !important; align-items: center; gap: .35rem; }
+.checks { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.allergen-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; border: 1px solid var(--color-border); vertical-align: middle; }
+.csv-input { font-family: ui-monospace, monospace; font-size: .85rem; width: 100%; padding: .6rem; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
+.table td input, .table td select { min-height: 38px; width: 100%; min-width: 5rem; }
+input[type="checkbox"] { min-height: auto; width: 1.25rem; height: 1.25rem; }
+h4 { margin: 1rem 0 .5rem; }
+
+.availability-list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); margin-bottom: var(--space); }
+.tile-small { min-height: 4rem; font-size: 1rem; }
+.tile-soldout { background: var(--color-fail); color: #fff; border-color: var(--color-fail); text-decoration: line-through; }

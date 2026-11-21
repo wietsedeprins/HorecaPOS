@@ -50,6 +50,7 @@
 | Audit | Alle aanmeldingen (ook mislukte), blokkeringen, gebruikers-, rol- en toestelwijzigingen; details gesanitized (nooit wachtwoorden, PIN's, tokens of e-mail) | `AuditLogger` |
 | Eerste eigenaar | Eenmalige setup-pagina `/setup`, alleen beschikbaar als `SETUP_TOKEN` (min. 32 tekens) in `.env` staat **én** er nog geen organisatie bestaat; token vergeleken met `hash_equals`, 5 foute pogingen per IP → 1 uur blokkade; DB-lock tegen gelijktijdige installaties; daarna definitief 404. Formulier weigert te versturen zonder HTTPS. Alternatief: lokaal script → SQL met alleen een hash | `SetupService`, `scripts/bootstrap-organization.php` |
 | Wachtwoordherstel | Lokaal script genereert SQL met alleen een hash, uit te voeren in phpMyAdmin | `scripts/reset-password.php` |
+| Catalogus (Sprint 2) | `catalog.manage` (eigenaar, manager) voor producten/prijzen; `catalog.availability` (ook bar en keuken) voor uitverkocht, vanaf de kassa alleen met aangemelde medewerker (PIN); prijswijzigingen in de audit-log met oud/nieuw bedrag; CSV-import alles-of-niets, max. 1 MB/2000 regels | `CatalogService`, `CsvImporter` |
 | GDPR | Anonimiseren i.p.v. verwijderen (naam, e-mail, hashes gewist; id blijft voor historiek) | `UserService::anonymize()` |
 
 Nog open (volgende sprints): TOTP-tweestapsverificatie voor eigenaars (B7, verplicht vóór

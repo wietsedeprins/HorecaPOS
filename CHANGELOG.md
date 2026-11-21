@@ -5,10 +5,18 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 2 — gestart
-- Datamodelvoorstel catalogus (`docs/datamodel/sprint-2-voorstel.md`): btw-labels A–D met
-  geldigheidsperiode, categorieën, afdelingen, producten met varianten, prijs per vestiging en
-  uitverkocht, extra's, 14 EU-allergenen, catalogusversie voor toestellen. Beslispunten C1–C9.
+### Sprint 2 — catalogus
+- Datamodel goedgekeurd (C1–C9). Migraties `2026_11_21_000001`–`000006`: btw-labels A–D met
+  geldigheidsperiode, afdelingen (standaard Bar en Keuken), categorieën, producten, varianten,
+  prijs/uitverkocht per vestiging, extra's, allergenen, `catalog_version`, nieuwe rechten
+  `catalog.manage` en `catalog.availability` op de bestaande standaardrollen.
+- Module `Catalog`: beheer-API met validatie, autorisatie en audit (prijswijzigingen met oud/nieuw),
+  btw-rekenwerk in centen, toestelcatalogus `GET /api/v1/catalog` met ETag/304, uitverkocht vanaf
+  de kassa (PIN + recht), CSV-import met proefrun (alles of niets).
+- Schermen: tabblad **Catalogus** in `/beheer` (producten, categorieën, afdelingen, extra's,
+  importeren); knop **Uitverkocht beheren** op de kassa.
+- Asset-URL's met versie (`?v=`), zodat toestellen na een update meteen de nieuwe CSS/JS laden.
+- Update-stappenplan `docs/UPDATE-SPRINT-2.md` en `docs/voorbeeld-catalogus.csv`.
 
 ### Productie
 - 2026-11-21: eerste installatie op `https://pos.omewiet.be` (release `42ac9d6`). Healthcheck ok,

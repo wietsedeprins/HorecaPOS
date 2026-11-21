@@ -52,7 +52,9 @@ final class MigratorTest extends DatabaseTestCase
         )->fetchAll();
         $names = array_column($tables, 'TABLE_NAME');
         foreach (['POS_schema_migrations', 'POS_organizations', 'POS_locations', 'POS_users', 'POS_roles',
-            'POS_role_permissions', 'POS_user_location_roles', 'POS_devices', 'POS_audit_log', 'POS_auth_throttle'] as $expected) {
+            'POS_role_permissions', 'POS_user_location_roles', 'POS_devices', 'POS_audit_log', 'POS_auth_throttle',
+            'POS_tax_rates', 'POS_production_areas', 'POS_categories', 'POS_products', 'POS_product_variants', 'POS_variant_location_settings',
+            'POS_modifier_groups', 'POS_modifiers', 'POS_product_modifier_groups', 'POS_product_allergens', 'POS_modifier_allergens'] as $expected) {
             self::assertContains($expected, $names);
         }
         foreach ($tables as $table) {

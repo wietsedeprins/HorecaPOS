@@ -22,6 +22,7 @@
     <div data-when="auth" hidden>
         <nav class="tabs" aria-label="Beheer">
             <button type="button" class="tab" data-tab="users">Personeel</button>
+            <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
@@ -45,6 +46,18 @@
                 <label>Wachtwoord beheer (min. 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password"></label>
                 <button type="submit" class="btn">Toevoegen</button>
             </form>
+        </section>
+
+        <section class="panel" data-panel="catalog" hidden>
+            <h2>Catalogus</h2>
+            <nav class="tabs subtabs" aria-label="Catalogus">
+                <button type="button" class="tab" data-cat-tab="products">Producten</button>
+                <button type="button" class="tab" data-cat-tab="categories">Categorieën</button>
+                <button type="button" class="tab" data-cat-tab="areas">Afdelingen</button>
+                <button type="button" class="tab" data-cat-tab="modifiers">Extra's</button>
+                <button type="button" class="tab" data-cat-tab="import">Importeren</button>
+            </nav>
+            <div data-cat-body></div>
         </section>
 
         <section class="panel" data-panel="devices" hidden>

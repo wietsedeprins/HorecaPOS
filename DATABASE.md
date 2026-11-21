@@ -98,10 +98,10 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1)
+## Huidig schema (Sprint 1 en 2)
 
-Volgens het goedgekeurde voorstel `docs/datamodel/sprint-1-voorstel.md` (B1–B9 akkoord), met
-voorvoegsel `POS_`:
+Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
+`docs/datamodel/sprint-2-voorstel.md` (C1–C9), met voorvoegsel `POS_`:
 
 | Tabel | Migratie | Inhoud |
 |---|---|---|
@@ -111,6 +111,12 @@ voorvoegsel `POS_`:
 | `POS_devices` | 000004 | Gekoppelde toestellen (alleen hashes van codes/tokens) |
 | `POS_audit_log` | 000005 | Append-only audit-log |
 | `POS_auth_throttle` | 000006 | Rate limiting (gehashte sleutels) |
+| `POS_tax_rates` | 2026_11_21_000001 | Btw-labels A–D met percentage en geldigheidsperiode (referentiedata) |
+| `POS_production_areas`, `POS_categories` | 2026_11_21_000002 | Afdelingen (bar/keuken) en categorieën (één niveau sub) |
+| `POS_products`, `POS_product_variants`, `POS_variant_location_settings` | 2026_11_21_000003 | Producten, varianten met prijs (eurocent, incl. btw), prijs/uitverkocht per vestiging |
+| `POS_modifier_groups`, `POS_modifiers`, `POS_product_modifier_groups` | 2026_11_21_000004 | Extra's en koppeling aan producten |
+| `POS_product_allergens`, `POS_modifier_allergens` | 2026_11_21_000005 | 14 EU-allergenen (bevat / kan sporen bevatten) |
+| `POS_organizations.catalog_version` + rechten | 2026_11_21_000006 | Catalogusversie (ETag) en `catalog.manage`/`catalog.availability` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):
 - samengestelde foreign keys `(organization_id, x_id)`: koppelingen tussen organisaties zijn onmogelijk;
@@ -127,7 +133,12 @@ Ontwerpprincipes voor volgende sprints:
 
 - Primaire sleutels: `BIGINT UNSIGNED AUTO_INCREMENT`; voor objecten die toestellen offline
   aanmaken (bestellingen, regels) een extra UUID (Sprint 3).
-- Bedragen: `BIGINT` in eurocent; btw-tarief en -bedrag **op de regel bewaard**.
+- Bedragen: `BIGINT` in eurocent; btw-tarief en -bedrag **op de regel bewaard** (Sprint 3).
+  Btw-bedrag uit een prijs incl. btw: `round(bruto × tarief / (1 + tarief))`, half naar boven, in
+  gehele centen (`App\Modules\Catalog\Vat`). Afronding per regel of per ticket nog te bevestigen
+  met de GKS-specificatie.
+- Btw-tarieven wijzigen **alleen via een migratie** (nieuwe rij met nieuwe `valid_from`), nooit door
+  een bestaande rij aan te passen.
 - Financiële records zijn **append-only**; correcties via tegenboekingen; hashketen in het
   financiële journaal (Sprint 4).
 - Indexen op elke foreign key en op polling-cursors.
