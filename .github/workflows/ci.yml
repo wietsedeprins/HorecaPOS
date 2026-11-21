@@ -54,6 +54,9 @@ jobs:
       - name: Afhankelijkheden installeren
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      - name: Bekende kwetsbaarheden in afhankelijkheden (composer audit)
+        run: composer audit --no-interaction
+
       - name: PHP-syntaxcontrole
         run: php scripts/lint.php
 

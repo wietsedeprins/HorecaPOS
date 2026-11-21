@@ -1,6 +1,6 @@
 # Datamodelvoorstel Sprint 3 — zaalplan, bestellen, keuken/bar en tweestapsverificatie (MFA)
 
-- Status: **VOORSTEL — wacht op beoordeling**. Er zijn nog geen migraties gemaakt.
+- Status: **GOEDGEKEURD** (D1–D12 akkoord, 2026-11-21). Geïmplementeerd in de migraties `2026_11_21_000007`–`000010`.
 - Datum: 2026-11-21
 - Doelplatform: MariaDB 10.11 (one.com Beginner: 4 PHP-processen, 128 MB, geen cron), InnoDB, utf8mb4
 - Alle tabellen met voorvoegsel `POS_`; conventies zoals in Sprint 1 en 2 (BIGINT-id's,

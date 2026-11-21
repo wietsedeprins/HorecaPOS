@@ -24,6 +24,9 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   - Tickets, pro-forma's, trainingsmodus, terugbetalingen en annuleringen hebben strikte regels
     (o.a. elke handeling registreren; geen stille verwijderingen).
   - **Append-only** opslag van financiële gebeurtenissen; volgnummering zonder gaten; journaal.
+    *Stand Sprint 3:* bestelregels zijn append-only (annuleren met reden, wie en goedkeurder),
+    elke handeling staat in `POS_order_events`; volgnummer per vestiging per bedrijfsdag. Het
+    financiële journaal met hashketen en de tickets volgen in Sprint 4.
   - Mogelijk een **lokale component** voor de FDM-koppeling (zelfde lokale bridge als printers,
     zie `PRINTERS.md`).
   - Registratie van werktijden van personeel kan gekoppeld zijn aan het GKS in de horeca.

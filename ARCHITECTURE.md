@@ -44,6 +44,9 @@ app/
     Devices/       Toestelbeheer (Sprint 1)
     Organization/  Organisatie, vestigingen, bootstrap-SQL (Sprint 1)
     Audit/         Audit-log (Sprint 1)
+    Floor/         Zaalplan: zones, tafels, bedrijfsdag, afdelingen per keukenscherm (Sprint 3)
+    Orders/        Bestellen: versturen (idempotent), annuleren met goedkeuring, overzetten,
+                   tafeloverzicht en keukenscherm met gebeurtenissen-cursor en ETag (Sprint 3)
     Catalog/       Catalogus: categorieën, producten, varianten, extra's, allergenen, btw-labels,
                    prijs/uitverkocht per vestiging, CSV-import, toestelcatalogus met ETag (Sprint 2)
   Middleware/      HTTP-middleware (security headers, sessie, CSRF; later auth/rollen)
@@ -115,6 +118,10 @@ Response / JsonResponse  ─►  ErrorHandler zet exceptions om (JSON voor /api,
 ## 6. Realtime zonder WebSocket-server
 
 Keukendisplays en tablets moeten nieuwe bestellingen snel zien. Zonder permanente processen:
+
+Geïmplementeerd in Sprint 3: tafeloverzicht elke 5 s en keukenscherm elke 3 s, met `ETag`
+op basis van de laatste gebeurtenis (`POS_order_events`) → meestal `304 Not Modified`.
+Lokale meting met 4 PHP-processen: 17 verzoeken/s, 0 fouten, 95% < 8 ms (`scripts/loadtest.sh`).
 
 1. **Short polling** (gekozen): `GET /api/v1/kds/tickets?since=<cursor>` met adaptief
    interval (KDS 3–5 s, inactieve toestellen 15–30 s); goedkoop dankzij index op

@@ -58,6 +58,35 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
 - CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
 
+## Resultaten Sprint 3 (bestellen, keukenscherm, MFA)
+
+141 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11 (PHP 8.5: zie rapport). Nieuw:
+- **MFA**: RFC 6238-testvectoren, klokspeling, geen hergebruik (ook op een tweede toestel),
+  verplicht instellen, half aangemelde sessie kan niets, verloopt na 5 min, oude sessies vervallen,
+  herstelcodes eenmalig en hernieuwbaar, blokkade na 5 fouten, reset door eigenaar (niet door
+  manager), offline-resetscript, versleuteld geheim, kassa-PIN zonder MFA.
+- **Bestellen**: idempotent versturen (zelfde batch → niets dubbel), prijs-/btw-momentopname
+  (prijswijziging achteraf verandert niets), verzending per afdeling en gang, één open
+  bestelling per tafel (409 + rollback), toog/meenemen met meeneemprijs en btw C, volgnummers,
+  validatie (verplichte/te veel extra's, extra van ander product, aantal, onbekend, uitverkocht),
+  rechten (keukenscherm bestelt niet, zonder PIN niets), annuleren met managergoedkeuring
+  (foute PIN, eigen goedkeuring geweigerd, audit), annuleren en overzetten, keukenscherm per
+  afdeling met 304, PIN voor statuswijziging, geen auto-lock op KDS, "klaar" zichtbaar op de
+  tablet, bedrijfsdag rond 05:00 Brusselse tijd, tenant-isolatie.
+- **Upgradepad** Sprint 1 → 2 → 3 via phpMyAdmin-scripts: gegevens en eigen rollen blijven.
+
+Controle van de tests: zonder replay-bescherming en zonder min/max-controle van extra's falen
+de tests zoals verwacht.
+
+End-to-end in Chromium met echte sessies: MFA instellen in beheer, tafels via het zaalplan-
+formulier, tablet bestelt (variantkeuze, verplichte cuisson), keukenscherm ziet de bon binnen
+3 s, kok start en meldt klaar met PIN, tablet ziet KLAAR en meldt opgediend, regel geannuleerd
+met foute en daarna juiste manager-PIN. Geen JavaScript- of CSP-fouten.
+
+Belastingstest lokaal (Apache, **4 PHP-processen** zoals one.com): 6 gesimuleerde schermen, elke
+seconde 3 verzoeken: 1026 verzoeken in 60 s, 0 fouten, mediaan 3 ms, 95% 8 ms. De test op
+pos.omewiet.be zelf (D12) volgt met `scripts/loadtest.sh` (zie `docs/UPDATE-SPRINT-3.md`).
+
 ## Resultaten Sprint 2 (catalogus)
 
 119 tests, 6280 asserties (waarvan ~6000 in de btw-afrondingscontrole), alle geslaagd op PHP 8.3.6

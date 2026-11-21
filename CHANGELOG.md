@@ -5,12 +5,17 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 3 — gestart
-- Datamodelvoorstel `docs/datamodel/sprint-3-voorstel.md`: zaalplan, bestellingen (UUID,
-  idempotent versturen, één open bestelling per tafel, volgnummers per bedrijfsdag), append-only
-  regels met prijs-/btw-momentopname, verzendingen per afdeling, keukenscherm met
-  gebeurtenissen-cursor, en tweestapsverificatie (TOTP, herstelcodes, versleuteld geheim).
-  Beslispunten D1–D12. Constructies geverifieerd op MariaDB 10.11.
+### Sprint 3 — bestellen, keukenscherm, tweestapsverificatie
+- Datamodel goedgekeurd (D1–D12). Migraties `2026_11_21_000007`–`000010`.
+- **Tweestapsverificatie (TOTP)** verplicht voor de back-office: QR-code (lokaal,
+  `chillerlan/php-qrcode` — eerste runtime-afhankelijkheid, `composer audit` in CI),
+  herstelcodes, reset door eigenaar, `scripts/reset-mfa.php`.
+- **Zaalplan** (zones, tafels, bulk), bedrijfsdag (standaard 05:00), afdelingen per keukenscherm.
+- **Bestellen** op `/kassa`: tafeloverzicht, toog/meenemen, varianten, verplichte extra's,
+  gangen, opmerkingen, idempotent versturen, opgediend, annuleren met managergoedkeuring,
+  andere tafel.
+- **Keukenscherm** `/kds`: bonnen per afdeling, Start/Klaar/Opgediend met PIN, ETag/304.
+- `scripts/loadtest.sh` (bash 3.2/curl, macOS) en `docs/UPDATE-SPRINT-3.md`.
 
 ### Sprint 2 — catalogus
 - Datamodel goedgekeurd (C1–C9). Migraties `2026_11_21_000001`–`000006`: btw-labels A–D met

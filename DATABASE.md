@@ -98,10 +98,11 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 en 2)
+## Huidig schema (Sprint 1 t/m 3)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
-`docs/datamodel/sprint-2-voorstel.md` (C1–C9), met voorvoegsel `POS_`:
+`docs/datamodel/sprint-2-voorstel.md` (C1–C9) en `docs/datamodel/sprint-3-voorstel.md` (D1–D12),
+met voorvoegsel `POS_`:
 
 | Tabel | Migratie | Inhoud |
 |---|---|---|
@@ -117,6 +118,10 @@ Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–
 | `POS_modifier_groups`, `POS_modifiers`, `POS_product_modifier_groups` | 2026_11_21_000004 | Extra's en koppeling aan producten |
 | `POS_product_allergens`, `POS_modifier_allergens` | 2026_11_21_000005 | 14 EU-allergenen (bevat / kan sporen bevatten) |
 | `POS_organizations.catalog_version` + rechten | 2026_11_21_000006 | Catalogusversie (ETag) en `catalog.manage`/`catalog.availability` op standaardrollen |
+| `POS_user_mfa`, `POS_user_recovery_codes` | 2026_11_21_000007 | Tweestapsverificatie: versleuteld TOTP-geheim, laatst gebruikte stap, gehashte herstelcodes |
+| `POS_floor_areas`, `POS_tables`, `POS_device_production_areas`, `POS_locations.business_day_starts_at` | 2026_11_21_000008 | Zaalplan (standaardzone "Zaal"), wisseluur bedrijfsdag, afdelingen per keukenscherm |
+| `POS_order_counters`, `POS_orders`, `POS_order_batches`, `POS_order_sends`, `POS_order_lines`, `POS_order_line_modifiers`, `POS_order_events` | 2026_11_21_000009 | Bestellingen (UUID, max. 1 open per tafel), idempotente batches, verzendingen per afdeling/gang, append-only regels met prijs-/btw-momentopname, gebeurtenissen |
+| rechten | 2026_11_21_000010 | `orders.create`, `orders.void`, `kds.bump`, `floor.manage` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):
 - samengestelde foreign keys `(organization_id, x_id)`: koppelingen tussen organisaties zijn onmogelijk;
