@@ -20,6 +20,14 @@ final class OrganizationRepository
         return $row === false ? null : $row;
     }
 
+    public function updateLocationSettings(int $organizationId, int $locationId, string $businessDayStartsAt, int $autoLockSeconds): void
+    {
+        $this->db->query(
+            'UPDATE POS_locations SET business_day_starts_at = ?, staff_auto_lock_seconds = ? WHERE organization_id = ? AND id = ?',
+            [$businessDayStartsAt, $autoLockSeconds, $organizationId, $locationId],
+        );
+    }
+
     public function isActive(int $id): bool
     {
         return $this->db->query("SELECT 1 FROM POS_organizations WHERE id = ? AND status = 'active'", [$id])->fetchColumn() !== false;
@@ -29,7 +37,7 @@ final class OrganizationRepository
     public function findLocation(int $organizationId, int $locationId): ?array
     {
         $row = $this->db->query(
-            'SELECT id, organization_id, name, street, postal_code, city, timezone, currency, staff_auto_lock_seconds, status FROM POS_locations WHERE organization_id = ? AND id = ?',
+            'SELECT id, organization_id, name, street, postal_code, city, timezone, currency, staff_auto_lock_seconds, business_day_starts_at, status FROM POS_locations WHERE organization_id = ? AND id = ?',
             [$organizationId, $locationId],
         )->fetch();
 
@@ -47,7 +55,7 @@ final class OrganizationRepository
         }
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $rows = $this->db->query(
-            "SELECT id, name, street, postal_code, city, timezone, currency, staff_auto_lock_seconds, status
+            "SELECT id, name, street, postal_code, city, timezone, currency, staff_auto_lock_seconds, business_day_starts_at, status
                FROM POS_locations WHERE organization_id = ? AND id IN ($placeholders) ORDER BY name",
             array_merge([$organizationId], array_map('intval', $ids)),
         )->fetchAll();

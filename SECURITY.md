@@ -50,11 +50,13 @@
 | Audit | Alle aanmeldingen (ook mislukte), blokkeringen, gebruikers-, rol- en toestelwijzigingen; details gesanitized (nooit wachtwoorden, PIN's, tokens of e-mail) | `AuditLogger` |
 | Eerste eigenaar | Eenmalige setup-pagina `/setup`, alleen beschikbaar als `SETUP_TOKEN` (min. 32 tekens) in `.env` staat **én** er nog geen organisatie bestaat; token vergeleken met `hash_equals`, 5 foute pogingen per IP → 1 uur blokkade; DB-lock tegen gelijktijdige installaties; daarna definitief 404. Formulier weigert te versturen zonder HTTPS. Alternatief: lokaal script → SQL met alleen een hash | `SetupService`, `scripts/bootstrap-organization.php` |
 | Wachtwoordherstel | Lokaal script genereert SQL met alleen een hash, uit te voeren in phpMyAdmin | `scripts/reset-password.php` |
+| Catalogus (Sprint 2) | `catalog.manage` (eigenaar, manager) voor producten/prijzen; `catalog.availability` (ook bar en keuken) voor uitverkocht, vanaf de kassa alleen met aangemelde medewerker (PIN); prijswijzigingen in de audit-log met oud/nieuw bedrag; CSV-import alles-of-niets, max. 1 MB/2000 regels | `CatalogService`, `CsvImporter` |
+| Tweestapsverificatie (Sprint 3) | TOTP (RFC 6238) verplicht voor iedereen met back-office-toegang; geheim versleuteld met libsodium (sleutel via HKDF uit `APP_KEY`); elke code één keer bruikbaar; 10 eenmalige herstelcodes (HMAC-hash); half aangemelde sessie max. 5 min en zonder rechten; sessies van vóór MFA vervallen; 5 foute codes → 15 min blokkade; reset door eigenaar of offline-script; kassa-PIN valt er bewust niet onder (toestel + PIN = 2 factoren) | `MfaService`, `Totp`, `SecretBox`, `BackofficeAuth` |
+| Bestellingen (Sprint 3) | Verstuurde regels nooit gewijzigd of verwijderd, alleen geannuleerd met reden, wie en goedkeurder (audit + gebeurtenis); annuleren zonder `orders.void` vraagt de PIN van een manager (rate limited); idempotente verzendingen; tenant- en vestigingscontrole op elk toestelverzoek | `OrderService` |
 | GDPR | Anonimiseren i.p.v. verwijderen (naam, e-mail, hashes gewist; id blijft voor historiek) | `UserService::anonymize()` |
 
-Nog open (volgende sprints): TOTP-tweestapsverificatie voor eigenaars (B7, verplicht vóór
-ingebruikname), wachtwoordherstel per e-mail (B8, hangt af van mailmogelijkheden), rotatie
-van apparaattokens.
+Nog open (volgende sprints): wachtwoordherstel per e-mail (B8; `mail()` is aanwezig op het
+pakket, aankomst nog te testen), rotatie van apparaattokens.
 
 ## Checklist productie
 

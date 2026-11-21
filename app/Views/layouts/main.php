@@ -1,5 +1,6 @@
 <?php
 /** @var callable $e */
+/** @var callable $asset */
 /** @var string $appName */
 /** @var string $basePath */
 /** @var string $content */
@@ -14,12 +15,12 @@ $scripts = $scripts ?? ['app.js'];
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#14532d">
     <title><?= $e($appName) ?></title>
-    <link rel="stylesheet" href="<?= $e($basePath) ?>/assets/css/app.css">
+    <link rel="stylesheet" href="<?= $e($asset('css/app.css')) ?>">
 </head>
 <body data-base-path="<?= $e($basePath) ?>">
 <?= $content ?>
 <?php foreach ($scripts as $script): ?>
-<script src="<?= $e($basePath) ?>/assets/js/<?= $e($script) ?>" defer></script>
+<script src="<?= $e($asset('js/' . $script)) ?>" defer></script>
 <?php endforeach; ?>
 </body>
 </html>

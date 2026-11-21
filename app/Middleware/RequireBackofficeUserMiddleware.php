@@ -24,6 +24,10 @@ final class RequireBackofficeUserMiddleware implements MiddlewareInterface
     {
         $ctx = $this->auth->current();
         if ($ctx === null) {
+            $pending = $this->auth->pending();
+            if ($pending !== null) {
+                throw new HttpException(401, $pending['purpose'] === 'enroll' ? 'mfa_enrollment_required' : 'mfa_required', 'Rond eerst de tweestapsverificatie af.');
+            }
             throw HttpException::unauthorized();
         }
         if (!$ctx->can(Permission::BACKOFFICE_ACCESS)) {

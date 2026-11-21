@@ -57,6 +57,13 @@
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
                     }));
+                    if (can('organization.manage') && u.has_password) {
+                        actions.appendChild(button('MFA reset', function () {
+                            if (window.confirm('Tweestapsverificatie van ' + u.display_name + ' resetten? Die persoon moet ze bij de volgende aanmelding opnieuw instellen.')) {
+                                api.post('/api/v1/users/' + u.id + '/mfa/reset').then(function () { ok('MFA gereset voor ' + u.display_name + '.'); }, fail);
+                            }
+                        }, 'btn-secondary'));
+                    }
                     actions.appendChild(u.status === 'active'
                         ? button('Uitschakelen', function () { api.post('/api/v1/users/' + u.id + '/disable').then(loadUsers, fail); }, 'btn-danger')
                         : button('Activeren', function () { api.post('/api/v1/users/' + u.id + '/enable').then(loadUsers, fail); }));
@@ -80,6 +87,9 @@
                 tr.appendChild(api.el('td', labels[dev.status] || dev.status));
                 tr.appendChild(api.el('td', dev.last_seen_at || '—'));
                 var actions = document.createElement('td');
+                if (dev.type === 'kds') {
+                    actions.appendChild(button('Afdelingen', function () { editDeviceAreas(dev, actions); }));
+                }
                 if (dev.status === 'active') {
                     actions.appendChild(button('Intrekken', function () {
                         if (window.confirm('Toestel "' + dev.name + '" intrekken?')) { api.post('/api/v1/devices/' + dev.id + '/revoke').then(loadDevices, fail); }
@@ -90,6 +100,30 @@
                 tr.appendChild(actions);
                 body.appendChild(tr);
             });
+        }, fail);
+    }
+
+    function editDeviceAreas(dev, container) {
+        api.get('/api/v1/devices/' + dev.id + '/production-areas').then(function (d) {
+            var box = api.el('div', null, 'checks');
+            var boxes = d.areas.map(function (a) {
+                var c = document.createElement('input');
+                c.type = 'checkbox';
+                c.value = a.id;
+                c.checked = d.area_ids.indexOf(a.id) !== -1;
+                var l = api.el('label', ' ' + a.name, 'inline');
+                l.insertBefore(c, l.firstChild);
+                box.appendChild(l);
+                return c;
+            });
+            box.appendChild(button('Bewaren', function () {
+                var ids = boxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); });
+                api.put('/api/v1/devices/' + dev.id + '/production-areas', { area_ids: ids }).then(function () {
+                    ok(ids.length ? 'Afdelingen bewaard.' : 'Geen keuze: dit scherm toont alle afdelingen.');
+                    box.remove();
+                }, fail);
+            }));
+            container.appendChild(box);
         }, fail);
     }
 
@@ -137,15 +171,48 @@
         $$('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === name); });
         $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
         api.message(msg, '');
-        ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {} })[name]();
+        ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {},
+            catalog: function () { if (window.HorecaCatalog) { window.HorecaCatalog.open(state.me, msg); } },
+            floor: function () { if (window.HorecaFloor) { window.HorecaFloor.open(state.me, msg); } } })[name]();
+    }
+
+    var afterCodes = null;
+
+    function showCodes(codes, then) {
+        var list = $('[data-bind="mfa-codes"]');
+        list.textContent = '';
+        codes.forEach(function (c) { list.appendChild(api.el('li', c)); });
+        afterCodes = then;
+        show('mfa-codes');
+    }
+
+    function beginEnroll() {
+        api.post('/api/v1/auth/mfa/enroll').then(function (d) {
+            var img = $('[data-bind="mfa-qr"]');
+            img.src = d.qr;
+            img.hidden = false;
+            $('[data-bind="mfa-secret"]').textContent = d.secret;
+            show('mfa-enroll');
+            $('[data-form="mfa-enroll"] [name=code]').focus();
+        }, fail);
+    }
+
+    function nextStep(next) {
+        api.message(msg, '');
+        if (next === 'mfa_enrollment_required') { beginEnroll(); return; }
+        show('mfa-verify');
+        $('[data-form="mfa-verify"] [name=code]').focus();
     }
 
     function start(me) {
         state.me = me;
+        $('[data-bind="mfa-left"]').textContent = me.mfa ? me.mfa.recovery_codes_left : '?';
         state.locations = me.locations;
         $('[data-bind="user-name"]').textContent = me.user.display_name + ' · ' + me.organization.name;
         $$('[data-bind="location-options"]').forEach(function (s) { fillSelect(s, state.locations, function (l) { return l.name; }); });
         $('[data-tab="devices"]').hidden = !can('devices.manage');
+        $('[data-tab="catalog"]').hidden = !can('catalog.manage');
+        $('[data-tab="floor"]').hidden = !can('floor.manage');
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
@@ -157,7 +224,41 @@
 
     $('[data-form="login"]').addEventListener('submit', function (ev) {
         ev.preventDefault();
-        api.post('/api/v1/auth/login', api.formData(ev.target)).then(function (me) { ev.target.reset(); api.message(msg, ''); start(me); }, fail);
+        api.post('/api/v1/auth/login', api.formData(ev.target)).then(function (r) { ev.target.reset(); nextStep(r.next); }, fail);
+    });
+
+    $('[data-form="mfa-verify"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/auth/mfa/verify', api.formData(ev.target)).then(function (me) { ev.target.reset(); api.message(msg, ''); start(me); }, function (err) {
+            ev.target.reset();
+            if (err.code === 'mfa_session_expired') { show('guest'); }
+            fail(err);
+        });
+    });
+
+    $('[data-form="mfa-enroll"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/auth/mfa/enroll/confirm', api.formData(ev.target)).then(function (r) {
+            ev.target.reset();
+            api.message(msg, '');
+            showCodes(r.recovery_codes, function () { start(r); });
+        }, function (err) { ev.target.reset(); fail(err); });
+    });
+
+    $('[data-action="codes-saved"]').addEventListener('click', function () {
+        if (afterCodes) { var f = afterCodes; afterCodes = null; f(); }
+    });
+
+    $('[data-action="restart-login"]').addEventListener('click', function () { api.message(msg, ''); show('guest'); });
+
+    $('[data-form="mfa-regenerate"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/auth/mfa/recovery-codes', api.formData(ev.target)).then(function (r) {
+            ev.target.reset();
+            showCodes(r.recovery_codes, function () {
+                api.get('/api/v1/auth/me').then(function (me) { start(me); selectTab('account'); ok('Nieuwe herstelcodes actief; de oude werken niet meer.'); });
+            });
+        }, function (err) { ev.target.reset(); fail(err); });
     });
 
     $('[data-action="logout"]').addEventListener('click', function () {
@@ -190,6 +291,7 @@
     });
 
     api.get('/api/v1/auth/me').then(start, function (err) {
+        if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
         if (err.status !== 401) { fail(err); }
         show('guest');
     });

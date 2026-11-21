@@ -19,6 +19,7 @@ final class AuthController
         private SessionManager $session,
         private OrganizationRepository $organizations,
         private UserService $users,
+        private MfaService $mfa,
     ) {
     }
 
@@ -36,9 +37,51 @@ final class AuthController
         $password = $in->secret('password', true);
         $in->validate();
 
-        $ctx = $this->auth->login($request, (string) $email, (string) $password);
+        $result = $this->auth->login($request, (string) $email, (string) $password);
+
+        // Nog niet aangemeld: eerst de code (of instellen van tweestapsverificatie).
+        return JsonResponse::data(['next' => $result['state'], 'csrf_token' => $this->session->csrfToken()]);
+    }
+
+    /** POST /api/v1/auth/mfa/verify — code of herstelcode na het wachtwoord. */
+    public function mfaVerify(Request $request): JsonResponse
+    {
+        $in = new Input($request->all());
+        $code = $in->string('code', true, 20);
+        $in->validate();
+        $ctx = $this->auth->completeMfa((string) $code);
 
         return JsonResponse::data($this->describe($ctx) + ['csrf_token' => $this->session->csrfToken()]);
+    }
+
+    /** POST /api/v1/auth/mfa/enroll — nieuw geheim + QR-code (alleen in de half aangemelde sessie). */
+    public function mfaEnrollStart(Request $request): JsonResponse
+    {
+        return JsonResponse::data($this->auth->startEnrollment());
+    }
+
+    /** POST /api/v1/auth/mfa/enroll/confirm — eerste code; geeft herstelcodes (eenmalig). */
+    public function mfaEnrollConfirm(Request $request): JsonResponse
+    {
+        $in = new Input($request->all());
+        $code = $in->string('code', true, 10);
+        $in->validate();
+        $result = $this->auth->confirmEnrollment((string) $code);
+
+        return JsonResponse::data($this->describe($result['context']) + [
+            'recovery_codes' => $result['recovery_codes'],
+            'csrf_token' => $this->session->csrfToken(),
+        ]);
+    }
+
+    /** POST /api/v1/auth/mfa/recovery-codes — nieuwe herstelcodes (vereist een geldige code). */
+    public function mfaRecoveryCodes(Request $request): JsonResponse
+    {
+        $in = new Input($request->all());
+        $code = $in->string('code', true, 20);
+        $in->validate();
+
+        return JsonResponse::data(['recovery_codes' => $this->mfa->regenerateRecoveryCodes($request->attribute('auth'), (string) $code)]);
     }
 
     /** POST /api/v1/auth/logout */
@@ -103,6 +146,7 @@ final class AuthController
 
         return [
             'user' => ['id' => $ctx->userId, 'display_name' => $ctx->displayName, 'email' => $ctx->email],
+            'mfa' => ['enabled' => true, 'recovery_codes_left' => $this->mfa->recoveryCodesLeft($ctx->organizationId, $ctx->userId)],
             'organization' => ['id' => $ctx->organizationId, 'name' => $org['name'] ?? ''],
             'locations' => $locations,
         ];

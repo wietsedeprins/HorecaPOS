@@ -30,6 +30,8 @@ final class OrganizationBootstrapSql
             'SET @org_id = LAST_INSERT_ID();',
             'INSERT INTO POS_locations (organization_id, name) VALUES (@org_id, ' . $q($locationName) . ');',
             'SET @location_id = LAST_INSERT_ID();',
+            "INSERT INTO POS_production_areas (organization_id, name, sort_order) VALUES (@org_id, 'Bar', 1), (@org_id, 'Keuken', 2);",
+            "INSERT INTO POS_floor_areas (organization_id, location_id, name, sort_order) VALUES (@org_id, @location_id, 'Zaal', 1);",
         ];
         foreach (Permission::roleTemplates() as $code => $template) {
             $lines[] = 'INSERT INTO POS_roles (organization_id, code, name, is_system) VALUES (@org_id, ' . $q($code) . ', ' . $q($template['name']) . ', 1);';
@@ -63,6 +65,27 @@ final class OrganizationBootstrapSql
             'COMMIT;',
             "-- Controle: moet precies 1 rij tonen.",
             "SELECT id, display_name, status, password_changed_at FROM POS_users WHERE email = $email;",
+        ]) . "\n";
+    }
+
+    /** SQL om tweestapsverificatie van één gebruiker te wissen (telefoon én herstelcodes kwijt). */
+    public static function resetMfa(string $email): string
+    {
+        $email = self::literal(mb_strtolower($email));
+
+        return implode("\n", [
+            '-- HorecaPOS: tweestapsverificatie opnieuw instellen (telefoon en herstelcodes kwijt).',
+            '-- Uitvoeren in phpMyAdmin. Bij de volgende aanmelding moet MFA opnieuw ingesteld worden.',
+            'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;',
+            "SET time_zone = '+00:00';",
+            'START TRANSACTION;',
+            "DELETE c FROM POS_user_recovery_codes c JOIN POS_users u ON u.id = c.user_id WHERE u.email = $email;",
+            "DELETE m FROM POS_user_mfa m JOIN POS_users u ON u.id = m.user_id WHERE u.email = $email;",
+            "UPDATE POS_users SET session_version = session_version + 1 WHERE email = $email;",
+            "INSERT INTO POS_audit_log (organization_id, action, subject_type, subject_id, details) SELECT organization_id, 'mfa.reset_offline', 'user', id, '{\"via\":\"reset-mfa-script\"}' FROM POS_users WHERE email = $email;",
+            'COMMIT;',
+            '-- Controle: moet 1 rij tonen met mfa = 0.',
+            "SELECT u.id, u.display_name, (SELECT COUNT(*) FROM POS_user_mfa m WHERE m.user_id = u.id) AS mfa FROM POS_users u WHERE u.email = $email;",
         ]) . "\n";
     }
 

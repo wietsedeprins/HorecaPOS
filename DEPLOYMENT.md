@@ -131,6 +131,12 @@ Sessies staan in `storage/sessions/` (afgeschermd; PHP ruimt ze zelf op).
 
 ## Updates
 
+Per sprint komt er een stappenplan (bv. `docs/UPDATE-SPRINT-2.md`). Principe: migraties zijn
+**achterwaarts compatibel**, dus eerst de database bijwerken (phpMyAdmin), dan de bestanden.
+Asset-URL's dragen een versie (`?v=<wijzigingstijd>`), zodat toestellen geen verouderde CSS/JS
+uit hun cache blijven gebruiken.
+
+
 1. Back-up van database én bestanden.
 2. Nieuwe release bouwen en testen.
 3. Onderhoudsmodus (later te implementeren: bestand `storage/maintenance` → 503).

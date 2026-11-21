@@ -1,0 +1,485 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Orders;
+
+use App\Core\Clock\ClockInterface;
+use App\Core\Clock\SystemClock;
+use App\Core\Database\Database;
+use App\Core\Uuid;
+
+/**
+ * Alle SQL voor bestellingen, verzendingen, regels en gebeurtenissen.
+ * Regels worden nooit bijgewerkt behalve het annuleren (void); nooit verwijderd.
+ */
+final class OrderRepository
+{
+    public function __construct(
+        private Database $db,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    private function now(): string
+    {
+        return SystemClock::toDb($this->clock->now());
+    }
+
+    // ---------------------------------------------------------------- bestellingen
+
+    /** @return array<string, mixed>|null */
+    public function findOrderByUuid(int $org, string $uuidBin, bool $forUpdate = false): ?array
+    {
+        $row = $this->db->query(
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at
+               FROM POS_orders WHERE organization_id = ? AND uuid = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
+            [$org, $uuidBin],
+        )->fetch();
+
+        return $row === false ? null : $this->castOrder($row);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findOrder(int $org, int $id, bool $forUpdate = false): ?array
+    {
+        $row = $this->db->query(
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at
+               FROM POS_orders WHERE organization_id = ? AND id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
+            [$org, $id],
+        )->fetch();
+
+        return $row === false ? null : $this->castOrder($row);
+    }
+
+    /** Volgnummer per vestiging per bedrijfsdag (atomair in de lopende transactie). */
+    public function nextOrderNumber(int $locationId, string $businessDate): int
+    {
+        $this->db->query('INSERT IGNORE INTO POS_order_counters (location_id, business_date, last_number) VALUES (?, ?, 0)', [$locationId, $businessDate]);
+        $this->db->query('UPDATE POS_order_counters SET last_number = LAST_INSERT_ID(last_number + 1) WHERE location_id = ? AND business_date = ?', [$locationId, $businessDate]);
+
+        return (int) $this->db->pdo()->query('SELECT LAST_INSERT_ID()')->fetchColumn();
+    }
+
+    /** @param array<string, mixed> $o */
+    public function insertOrder(array $o): int
+    {
+        $this->db->query(
+            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$o['uuid'], $o['organization_id'], $o['location_id'], $o['business_date'], $o['order_number'], $o['order_type'], $o['service_mode'],
+                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now()],
+        );
+
+        return (int) $this->db->pdo()->lastInsertId();
+    }
+
+    public function moveOrder(int $org, int $orderId, int $tableId): void
+    {
+        $this->db->query('UPDATE POS_orders SET table_id = ? WHERE organization_id = ? AND id = ?', [$tableId, $org, $orderId]);
+    }
+
+    public function setOrderStatus(int $org, int $orderId, string $status): void
+    {
+        $this->db->query('UPDATE POS_orders SET status = ?, closed_at = ? WHERE organization_id = ? AND id = ?', [$status, $this->now(), $org, $orderId]);
+    }
+
+    // ---------------------------------------------------------------- batches en verzendingen
+
+    /** @return array{id: int, organization_id: int, order_id: int}|null */
+    public function findBatchByUuid(string $uuidBin): ?array
+    {
+        $row = $this->db->query('SELECT id, organization_id, order_id FROM POS_order_batches WHERE uuid = ?', [$uuidBin])->fetch();
+
+        return $row === false ? null : ['id' => (int) $row['id'], 'organization_id' => (int) $row['organization_id'], 'order_id' => (int) $row['order_id']];
+    }
+
+    public function insertBatch(string $uuidBin, int $org, int $orderId, int $userId, ?int $deviceId): int
+    {
+        $this->db->query(
+            'INSERT INTO POS_order_batches (uuid, organization_id, order_id, sent_by_user_id, sent_by_device_id, sent_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$uuidBin, $org, $orderId, $userId, $deviceId, $this->now()],
+        );
+
+        return (int) $this->db->pdo()->lastInsertId();
+    }
+
+    public function nextSendSequence(int $org, int $orderId): int
+    {
+        return (int) $this->db->query('SELECT COALESCE(MAX(sequence), 0) + 1 FROM POS_order_sends WHERE organization_id = ? AND order_id = ?', [$org, $orderId])->fetchColumn();
+    }
+
+    public function insertSend(int $org, int $locationId, int $orderId, int $batchId, ?int $areaId, int $sequence, ?int $course): int
+    {
+        $this->db->query(
+            'INSERT INTO POS_order_sends (organization_id, location_id, order_id, batch_id, production_area_id, sequence, course, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $locationId, $orderId, $batchId, $areaId, $sequence, $course, $this->now()],
+        );
+
+        return (int) $this->db->pdo()->lastInsertId();
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findSend(int $org, int $sendId): ?array
+    {
+        $row = $this->db->query(
+            'SELECT s.id, s.location_id, s.order_id, s.production_area_id, s.status, o.status AS order_status
+               FROM POS_order_sends s JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id
+              WHERE s.organization_id = ? AND s.id = ?',
+            [$org, $sendId],
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function setSendStatus(int $org, int $sendId, string $status, int $userId): void
+    {
+        $this->db->query(
+            'UPDATE POS_order_sends SET status = ?, status_changed_at = ?, status_changed_by_user_id = ? WHERE organization_id = ? AND id = ?',
+            [$status, $this->now(), $userId, $org, $sendId],
+        );
+    }
+
+    // ---------------------------------------------------------------- regels
+
+    /** @param array<string, mixed> $l */
+    public function insertLine(int $org, int $orderId, int $sendId, array $l): int
+    {
+        $this->db->query(
+            'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [Uuid::toBinary(Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
+                $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now()],
+        );
+        $lineId = (int) $this->db->pdo()->lastInsertId();
+        foreach ($l['modifiers'] as $m) {
+            $this->db->query(
+                'INSERT INTO POS_order_line_modifiers (organization_id, line_id, modifier_id, name, price_delta_cents) VALUES (?, ?, ?, ?, ?)',
+                [$org, $lineId, $m['id'], $m['name'], $m['price_delta_cents']],
+            );
+        }
+
+        return $lineId;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findLine(int $org, int $lineId): ?array
+    {
+        $row = $this->db->query(
+            'SELECT l.id, l.order_id, l.send_id, l.product_name, l.variant_name, l.quantity, l.voided_at, o.location_id, o.status AS order_status
+               FROM POS_order_lines l JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
+              WHERE l.organization_id = ? AND l.id = ?',
+            [$org, $lineId],
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function voidLine(int $org, int $lineId, int $userId, int $approverId, string $reason): bool
+    {
+        return $this->db->query(
+            'UPDATE POS_order_lines SET voided_at = ?, voided_by_user_id = ?, void_approved_by_user_id = ?, void_reason = ?
+              WHERE organization_id = ? AND id = ? AND voided_at IS NULL',
+            [$this->now(), $userId, $approverId, $reason, $org, $lineId],
+        )->rowCount() === 1;
+    }
+
+    /** @return list<int> id's van nog niet geannuleerde regels */
+    public function activeLineIds(int $org, int $orderId): array
+    {
+        return array_map('intval', $this->db->query('SELECT id FROM POS_order_lines WHERE organization_id = ? AND order_id = ? AND voided_at IS NULL', [$org, $orderId])->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    // ---------------------------------------------------------------- gebeurtenissen
+
+    /** @param array<string, mixed> $payload */
+    public function event(int $org, int $locationId, string $type, ?int $orderId, ?int $sendId, ?int $lineId, ?int $userId, ?int $deviceId, array $payload = []): void
+    {
+        $this->db->query(
+            'INSERT INTO POS_order_events (organization_id, location_id, order_id, send_id, line_id, type, actor_user_id, actor_device_id, payload, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $locationId, $orderId, $sendId, $lineId, $type, $userId, $deviceId, $payload === [] ? null : json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $this->now()],
+        );
+    }
+
+    public function maxEventId(int $locationId): int
+    {
+        return (int) $this->db->query('SELECT COALESCE(MAX(id), 0) FROM POS_order_events WHERE location_id = ?', [$locationId])->fetchColumn();
+    }
+
+    // ---------------------------------------------------------------- weergaven
+
+    /** @return array<string, mixed> bestelling met verzendingen, regels, extra's en totaal */
+    public function orderView(int $org, int $orderId): array
+    {
+        $order = $this->findOrder($org, $orderId);
+        $sends = $this->db->query(
+            'SELECT s.id, s.sequence, s.course, s.status, s.sent_at, s.production_area_id, a.name AS area_name
+               FROM POS_order_sends s LEFT JOIN POS_production_areas a ON a.organization_id = s.organization_id AND a.id = s.production_area_id
+              WHERE s.organization_id = ? AND s.order_id = ? ORDER BY s.sequence, s.id',
+            [$org, $orderId],
+        )->fetchAll();
+        $lines = $this->linesFor($org, 'l.order_id = ?', [$orderId]);
+        $bySend = [];
+        foreach ($lines as $line) {
+            $bySend[$line['send_id']][] = $line;
+        }
+        $total = 0;
+        foreach ($lines as $line) {
+            if ($line['voided_at'] === null) {
+                $total += $line['line_total_cents'];
+            }
+        }
+        $table = $order['table_id'] !== null ? $this->db->query('SELECT name FROM POS_tables WHERE organization_id = ? AND id = ?', [$org, $order['table_id']])->fetchColumn() : null;
+
+        return [
+            'uuid' => Uuid::toString($order['uuid']),
+            'number' => $order['order_number'],
+            'business_date' => $order['business_date'],
+            'order_type' => $order['order_type'],
+            'service_mode' => $order['service_mode'],
+            'table' => $order['table_id'] !== null ? ['id' => $order['table_id'], 'name' => (string) $table] : null,
+            'covers' => $order['covers'],
+            'status' => $order['status'],
+            'note' => $order['note'],
+            'opened_at' => $order['opened_at'],
+            'total_cents' => $total,
+            'sends' => array_map(static fn (array $s): array => [
+                'id' => (int) $s['id'],
+                'sequence' => (int) $s['sequence'],
+                'course' => $s['course'] !== null ? (int) $s['course'] : null,
+                'status' => $s['status'],
+                'sent_at' => $s['sent_at'],
+                'area' => $s['area_name'],
+                'lines' => $bySend[(int) $s['id']] ?? [],
+            ], $sends),
+        ];
+    }
+
+    /**
+     * @param list<mixed> $params
+     * @return list<array<string, mixed>>
+     */
+    public function linesFor(int $org, string $where, array $params): array
+    {
+        $lines = $this->db->query(
+            "SELECT l.id, l.order_id, l.send_id, l.variant_id, l.product_name, l.variant_name, l.quantity, l.unit_price_cents, l.modifiers_price_cents,
+                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason
+               FROM POS_order_lines l WHERE l.organization_id = ? AND $where ORDER BY l.id",
+            array_merge([$org], $params),
+        )->fetchAll();
+        if ($lines === []) {
+            return [];
+        }
+        $ids = array_map(static fn (array $l): int => (int) $l['id'], $lines);
+        $mods = $this->db->query(
+            'SELECT line_id, modifier_id, name, price_delta_cents FROM POS_order_line_modifiers WHERE organization_id = ? AND line_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
+            array_merge([$org], $ids),
+        )->fetchAll();
+        $modsByLine = [];
+        foreach ($mods as $m) {
+            $modsByLine[(int) $m['line_id']][] = ['id' => (int) $m['modifier_id'], 'name' => $m['name'], 'price_delta_cents' => (int) $m['price_delta_cents']];
+        }
+
+        return array_map(static function (array $l) use ($modsByLine): array {
+            $unit = (int) $l['unit_price_cents'] + (int) $l['modifiers_price_cents'];
+
+            return [
+                'id' => (int) $l['id'],
+                'order_id' => (int) $l['order_id'],
+                'send_id' => (int) $l['send_id'],
+                'variant_id' => (int) $l['variant_id'],
+                'product_name' => $l['product_name'],
+                'variant_name' => $l['variant_name'],
+                'quantity' => (int) $l['quantity'],
+                'unit_price_cents' => (int) $l['unit_price_cents'],
+                'modifiers_price_cents' => (int) $l['modifiers_price_cents'],
+                'line_total_cents' => $unit * (int) $l['quantity'],
+                'tax_label' => $l['tax_label'],
+                'tax_rate_basis_points' => (int) $l['tax_rate_basis_points'],
+                'note' => $l['note'],
+                'modifiers' => $modsByLine[(int) $l['id']] ?? [],
+                'voided_at' => $l['voided_at'],
+                'void_reason' => $l['void_reason'],
+            ];
+        }, $lines);
+    }
+
+    /** @return array<string, mixed> zones, tafels met open bestelling, en open toog-/meeneembestellingen */
+    public function floorOverview(int $org, int $locationId): array
+    {
+        $areas = $this->db->query('SELECT id, name FROM POS_floor_areas WHERE organization_id = ? AND location_id = ? AND is_active = 1 ORDER BY sort_order, name', [$org, $locationId])->fetchAll();
+        $tables = $this->db->query(
+            'SELECT t.id, t.floor_area_id, t.name, t.seats FROM POS_tables t
+               JOIN POS_floor_areas a ON a.organization_id = t.organization_id AND a.id = t.floor_area_id AND a.is_active = 1
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.is_active = 1 ORDER BY t.sort_order, t.name',
+            [$org, $locationId],
+        )->fetchAll();
+        $orders = $this->db->query(
+            "SELECT o.id, o.uuid, o.order_number, o.order_type, o.table_id, o.covers, o.opened_at,
+                    COALESCE((SELECT SUM((l.unit_price_cents + l.modifiers_price_cents) * l.quantity) FROM POS_order_lines l
+                               WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS total_cents,
+                    (SELECT COUNT(*) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id AND s.status = 'ready') AS ready_sends
+               FROM POS_orders o WHERE o.organization_id = ? AND o.location_id = ? AND o.status = 'open' ORDER BY o.opened_at",
+            [$org, $locationId],
+        )->fetchAll();
+
+        $summary = static fn (array $o): array => [
+            'uuid' => Uuid::toString($o['uuid']),
+            'number' => (int) $o['order_number'],
+            'order_type' => $o['order_type'],
+            'covers' => $o['covers'] !== null ? (int) $o['covers'] : null,
+            'opened_at' => $o['opened_at'],
+            'total_cents' => (int) $o['total_cents'],
+            'ready' => (int) $o['ready_sends'] > 0,
+        ];
+        $byTable = [];
+        $other = [];
+        foreach ($orders as $o) {
+            if ($o['table_id'] !== null) {
+                $byTable[(int) $o['table_id']] = $summary($o);
+            } else {
+                $other[] = $summary($o);
+            }
+        }
+
+        return [
+            'areas' => array_map(static fn (array $a): array => ['id' => (int) $a['id'], 'name' => $a['name']], $areas),
+            'tables' => array_map(static fn (array $t): array => [
+                'id' => (int) $t['id'], 'area_id' => (int) $t['floor_area_id'], 'name' => $t['name'], 'seats' => (int) $t['seats'],
+                'order' => $byTable[(int) $t['id']] ?? null,
+            ], $tables),
+            'counter_orders' => $other,
+        ];
+    }
+
+    public function floorFingerprint(int $org, int $locationId): string
+    {
+        $row = $this->db->query(
+            'SELECT (SELECT COALESCE(MAX(updated_at), 0) FROM POS_tables WHERE organization_id = ? AND location_id = ?) AS t,
+                    (SELECT COALESCE(MAX(updated_at), 0) FROM POS_floor_areas WHERE organization_id = ? AND location_id = ?) AS a,
+                    (SELECT COUNT(*) FROM POS_tables WHERE organization_id = ? AND location_id = ?) AS c',
+            [$org, $locationId, $org, $locationId, $org, $locationId],
+        )->fetch();
+
+        return $row['t'] . '|' . $row['a'] . '|' . $row['c'];
+    }
+
+    /**
+     * Actieve verzendingen voor een keukenscherm.
+     *
+     * @param list<int>|null $areaIds null = alle afdelingen
+     * @return list<array<string, mixed>>
+     */
+    public function kdsSends(int $org, int $locationId, ?array $areaIds): array
+    {
+        $params = [$org, $locationId];
+        $areaFilter = 's.production_area_id IS NOT NULL';
+        if ($areaIds !== null) {
+            if ($areaIds === []) {
+                return [];
+            }
+            $areaFilter = 's.production_area_id IN (' . implode(',', array_fill(0, count($areaIds), '?')) . ')';
+            $params = array_merge($params, $areaIds);
+        }
+        $sends = $this->db->query(
+            "SELECT s.id, s.order_id, s.sequence, s.course, s.status, s.sent_at, s.status_changed_at, s.production_area_id,
+                    a.name AS area_name, o.order_number, o.order_type, o.service_mode, t.name AS table_name
+               FROM POS_order_sends s
+               JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id AND o.status = 'open'
+               LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
+               LEFT JOIN POS_production_areas a ON a.organization_id = s.organization_id AND a.id = s.production_area_id
+              WHERE s.organization_id = ? AND s.location_id = ? AND s.status IN ('new', 'in_progress', 'ready') AND $areaFilter
+              ORDER BY s.sent_at, s.id LIMIT 200",
+            $params,
+        )->fetchAll();
+        if ($sends === []) {
+            return [];
+        }
+        $ids = array_map(static fn (array $s): int => (int) $s['id'], $sends);
+        $lines = $this->linesFor($org, 'l.send_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        $bySend = [];
+        foreach ($lines as $l) {
+            $bySend[$l['send_id']][] = [
+                'id' => $l['id'], 'quantity' => $l['quantity'], 'product_name' => $l['product_name'], 'variant_name' => $l['variant_name'],
+                'modifiers' => array_column($l['modifiers'], 'name'), 'note' => $l['note'], 'voided' => $l['voided_at'] !== null,
+            ];
+        }
+
+        return array_map(static fn (array $s): array => [
+            'id' => (int) $s['id'],
+            'order_number' => (int) $s['order_number'],
+            'order_type' => $s['order_type'],
+            'service_mode' => $s['service_mode'],
+            'table' => $s['table_name'],
+            'area' => $s['area_name'],
+            'sequence' => (int) $s['sequence'],
+            'course' => $s['course'] !== null ? (int) $s['course'] : null,
+            'status' => $s['status'],
+            'sent_at' => $s['sent_at'],
+            'lines' => $bySend[(int) $s['id']] ?? [],
+        ], $sends);
+    }
+
+    /** @return list<int>|null afdelingen van een keukenscherm (null = geen keuze = alle) */
+    public function deviceAreas(int $org, int $deviceId): ?array
+    {
+        $ids = array_map('intval', $this->db->query('SELECT production_area_id FROM POS_device_production_areas WHERE organization_id = ? AND device_id = ?', [$org, $deviceId])->fetchAll(\PDO::FETCH_COLUMN));
+
+        return $ids === [] ? null : $ids;
+    }
+
+    // ---------------------------------------------------------------- catalogusgegevens voor verkoop
+
+    /** @return array<string, mixed>|null variant + product + vestigingsinstelling */
+    public function variantForSale(int $org, int $variantId, int $locationId): ?array
+    {
+        $row = $this->db->query(
+            "SELECT v.id, v.name AS variant_name, v.price_cents, v.take_away_price_cents, v.status AS variant_status,
+                    p.id AS product_id, p.name AS product_name, p.status AS product_status, p.production_area_id,
+                    p.tax_label_eat_in, p.tax_label_take_away, c.is_active AS category_active,
+                    s.price_cents AS location_price_cents, s.is_available
+               FROM POS_product_variants v
+               JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
+               JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
+               LEFT JOIN POS_variant_location_settings s ON s.variant_id = v.id AND s.location_id = ?
+              WHERE v.organization_id = ? AND v.id = ?",
+            [$locationId, $org, $variantId],
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return array<int, array{min: int, max: int, name: string, modifiers: array<int, array{name: string, price_delta_cents: int}>}> */
+    public function modifierGroupsForProduct(int $org, int $productId): array
+    {
+        $rows = $this->db->query(
+            "SELECT g.id AS group_id, g.name AS group_name, g.min_select, g.max_select, m.id, m.name, m.price_delta_cents
+               FROM POS_product_modifier_groups pg
+               JOIN POS_modifier_groups g ON g.organization_id = pg.organization_id AND g.id = pg.group_id AND g.is_active = 1
+               JOIN POS_modifiers m ON m.organization_id = g.organization_id AND m.group_id = g.id AND m.status = 'active'
+              WHERE pg.organization_id = ? AND pg.product_id = ?",
+            [$org, $productId],
+        )->fetchAll();
+        $groups = [];
+        foreach ($rows as $r) {
+            $gid = (int) $r['group_id'];
+            $groups[$gid] ??= ['min' => (int) $r['min_select'], 'max' => (int) $r['max_select'], 'name' => $r['group_name'], 'modifiers' => []];
+            $groups[$gid]['modifiers'][(int) $r['id']] = ['name' => $r['name'], 'price_delta_cents' => (int) $r['price_delta_cents']];
+        }
+
+        return $groups;
+    }
+
+    /** @param array<string, mixed> $row @return array<string, mixed> */
+    private function castOrder(array $row): array
+    {
+        foreach (['id', 'organization_id', 'location_id', 'order_number', 'table_id', 'covers'] as $k) {
+            if ($row[$k] !== null) {
+                $row[$k] = (int) $row[$k];
+            }
+        }
+
+        return $row;
+    }
+}

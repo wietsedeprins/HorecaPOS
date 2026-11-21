@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Geactiveerde modules. Elke module heeft app/Modules/<Naam>/routes.php.
-// Volgende functionele modules (Catalog, Orders, Payments, ...) volgen in latere sprints.
+// Volgende functionele modules (Orders, Payments, ...) volgen in latere sprints.
 return [
     'System',
     'Auth',
@@ -12,4 +12,7 @@ return [
     'Devices',
     'Organization',
     'Audit',
+    'Catalog',
+    'Floor',
+    'Orders',
 ];

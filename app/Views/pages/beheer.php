@@ -19,9 +19,41 @@
         </form>
     </section>
 
+    <section class="panel narrow" data-when="mfa-verify" hidden>
+        <h1>Tweestapsverificatie</h1>
+        <p>Geef de 6-cijferige code uit je authenticator-app in. Toestel kwijt? Gebruik een herstelcode.</p>
+        <form data-form="mfa-verify" class="form">
+            <label>Code <input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="11" required></label>
+            <button type="submit" class="btn">Bevestigen</button>
+        </form>
+        <p><button type="button" class="btn btn-secondary" data-action="restart-login">Opnieuw aanmelden</button></p>
+    </section>
+
+    <section class="panel narrow" data-when="mfa-enroll" hidden>
+        <h1>Tweestapsverificatie instellen</h1>
+        <p>Verplicht voor beheer. Scan de QR-code met een authenticator-app (bv. de app Wachtwoorden op iPhone/Mac,
+            Google of Microsoft Authenticator, 1Password) en geef de code in die de app toont.</p>
+        <p class="center"><img data-bind="mfa-qr" alt="QR-code voor je authenticator-app" class="qr" hidden></p>
+        <p class="muted">Kun je niet scannen? Geef deze sleutel handmatig in: <code data-bind="mfa-secret"></code></p>
+        <form data-form="mfa-enroll" class="form">
+            <label>Code uit de app <input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+            <button type="submit" class="btn">Instellen</button>
+        </form>
+    </section>
+
+    <section class="panel narrow" data-when="mfa-codes" hidden>
+        <h1>Je herstelcodes</h1>
+        <p><strong>Bewaar deze codes nu</strong> in je wachtwoordbeheerder of op papier. Elke code werkt één keer,
+            als je je telefoon kwijt bent. Je ziet ze maar één keer.</p>
+        <ol class="recovery-codes" data-bind="mfa-codes"></ol>
+        <p><button type="button" class="btn" data-action="codes-saved">Ik heb ze bewaard</button></p>
+    </section>
+
     <div data-when="auth" hidden>
         <nav class="tabs" aria-label="Beheer">
             <button type="button" class="tab" data-tab="users">Personeel</button>
+            <button type="button" class="tab" data-tab="catalog">Catalogus</button>
+            <button type="button" class="tab" data-tab="floor">Zaalplan</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
@@ -45,6 +77,23 @@
                 <label>Wachtwoord beheer (min. 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password"></label>
                 <button type="submit" class="btn">Toevoegen</button>
             </form>
+        </section>
+
+        <section class="panel" data-panel="catalog" hidden>
+            <h2>Catalogus</h2>
+            <nav class="tabs subtabs" aria-label="Catalogus">
+                <button type="button" class="tab" data-cat-tab="products">Producten</button>
+                <button type="button" class="tab" data-cat-tab="categories">Categorieën</button>
+                <button type="button" class="tab" data-cat-tab="areas">Afdelingen</button>
+                <button type="button" class="tab" data-cat-tab="modifiers">Extra's</button>
+                <button type="button" class="tab" data-cat-tab="import">Importeren</button>
+            </nav>
+            <div data-cat-body></div>
+        </section>
+
+        <section class="panel" data-panel="floor" hidden>
+            <h2>Zaalplan</h2>
+            <div data-floor-body></div>
         </section>
 
         <section class="panel" data-panel="devices" hidden>
@@ -89,6 +138,14 @@
 
         <section class="panel" data-panel="account" hidden>
             <h2>Mijn account</h2>
+            <div class="form narrow">
+                <h3>Tweestapsverificatie</h3>
+                <p>Actief. Nog <strong data-bind="mfa-left"></strong> ongebruikte herstelcodes.</p>
+                <form data-form="mfa-regenerate" class="form">
+                    <label>Nieuwe herstelcodes maken (huidige code uit je app) <input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+                    <button type="submit" class="btn btn-secondary">Nieuwe herstelcodes</button>
+                </form>
+            </div>
             <form data-form="own-pin" class="form narrow">
                 <h3>Kassa-PIN</h3>
                 <label>Nieuwe PIN (4-6 cijfers) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off" required></label>

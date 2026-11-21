@@ -24,6 +24,9 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   - Tickets, pro-forma's, trainingsmodus, terugbetalingen en annuleringen hebben strikte regels
     (o.a. elke handeling registreren; geen stille verwijderingen).
   - **Append-only** opslag van financiële gebeurtenissen; volgnummering zonder gaten; journaal.
+    *Stand Sprint 3:* bestelregels zijn append-only (annuleren met reden, wie en goedkeurder),
+    elke handeling staat in `POS_order_events`; volgnummer per vestiging per bedrijfsdag. Het
+    financiële journaal met hashketen en de tickets volgen in Sprint 4.
   - Mogelijk een **lokale component** voor de FDM-koppeling (zelfde lokale bridge als printers,
     zie `PRINTERS.md`).
   - Registratie van werktijden van personeel kan gekoppeld zijn aan het GKS in de horeca.
@@ -35,8 +38,11 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 
 - Tarieven horeca (historisch): **12 %** maaltijden ter plaatse, **21 %** dranken,
   **6 %** meeneemvoeding (take-away). Wijzigingen zijn mogelijk en aangekondigd geweest.
-- Ontwerp: btw-tarieven zijn **data** (tabel met geldigheidsperiode), geen code. Het toegepaste
-  tarief en het btw-bedrag worden per ticketregel bewaard.
+- Ontwerp: btw-tarieven zijn **data** (tabel `POS_tax_rates` met geldigheidsperiode), geen code.
+  Het toegepaste tarief en het btw-bedrag worden per ticketregel bewaard.
+- **Geïmplementeerd (Sprint 2):** labels **A 21 %, B 12 %, C 6 %, D 0 %** (zelfde indeling als het
+  GKS), per product een label voor ter plaatse en voor meenemen. **De tarieven en de keuze per
+  product moeten door de boekhouder bevestigd worden** vóór de kassa rekent (Sprint 3–4).
 - Ter plaatse vs. meenemen kan per product én per bestelling verschillen.
 - Afronding: per regel of per ticket — te verifiëren met de GKS-specificatie.
 - Bedragen intern als gehele eurocenten.

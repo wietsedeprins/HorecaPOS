@@ -12,8 +12,10 @@ use App\Modules\Access\AuthContext;
 
 final class UsersController
 {
-    public function __construct(private UserService $users)
-    {
+    public function __construct(
+        private UserService $users,
+        private \App\Modules\Auth\MfaService $mfa,
+    ) {
     }
 
     public function index(Request $request): JsonResponse
@@ -94,6 +96,13 @@ final class UsersController
         $this->users->enable($this->ctx($request), (int) $id);
 
         return JsonResponse::data(['status' => 'active']);
+    }
+
+    public function resetMfa(Request $request, string $id): JsonResponse
+    {
+        $this->mfa->reset($this->ctx($request), (int) $id);
+
+        return JsonResponse::data(['mfa' => 'reset']);
     }
 
     public function anonymize(Request $request, string $id): JsonResponse

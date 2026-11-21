@@ -20,12 +20,17 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'beheer.js']);
     }
 
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);
+    }
+
+    public function kds(Request $request): Response
+    {
+        return $this->page('pages/kds', ['api.js', 'kds.js']);
     }
 
     public function kassa(Request $request): Response

@@ -1,0 +1,520 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Orders;
+
+use App\Core\Clock\ClockInterface;
+use App\Core\Database\Database;
+use App\Core\Http\HttpException;
+use App\Core\Http\Input;
+use App\Core\Http\ValidationException;
+use App\Core\Uuid;
+use App\Modules\Access\AccessRepository;
+use App\Modules\Access\Permission;
+use App\Modules\Audit\AuditLogger;
+use App\Modules\Catalog\TaxRateRepository;
+use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Users\UserRepository;
+use App\Services\Security\PinHasher;
+use App\Services\Security\RateLimiter;
+use DateTimeZone;
+use PDOException;
+use RuntimeException;
+
+/**
+ * Bestellen op een kassatoestel: versturen (idempotent), annuleren, overzetten, opdienen.
+ *
+ * $device = toestel uit DeviceAuth; $staff = aangemelde medewerker uit StaffAuth (met permissions).
+ */
+final class OrderService
+{
+    public const ORDER_TYPES = ['table', 'counter', 'take_away'];
+    private const MAX_LINES = 100;
+
+    public function __construct(
+        private Database $db,
+        private OrderRepository $orders,
+        private OrganizationRepository $organizations,
+        private TaxRateRepository $taxRates,
+        private UserRepository $users,
+        private AccessRepository $access,
+        private PinHasher $pins,
+        private RateLimiter $limiter,
+        private AuditLogger $audit,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    // ---------------------------------------------------------------- lezen
+
+    /** @return array<string, mixed> */
+    public function floor(array $device): array
+    {
+        return $this->orders->floorOverview($device['organization_id'], $device['location_id']);
+    }
+
+    public function floorEtag(array $device): string
+    {
+        return '"floor-' . substr(hash('sha256', $device['location_id'] . '|' . $this->orders->maxEventId($device['location_id']) . '|'
+            . $this->orders->floorFingerprint($device['organization_id'], $device['location_id'])), 0, 32) . '"';
+    }
+
+    /** @return array<string, mixed> */
+    public function show(array $device, string $uuid): array
+    {
+        return $this->orders->orderView($device['organization_id'], $this->orderAtDevice($device, $uuid)['id']);
+    }
+
+    // ---------------------------------------------------------------- versturen
+
+    /**
+     * Verstuurt nieuwe regels. Idempotent: dezelfde batch_uuid nogmaals → zelfde resultaat, niets dubbel.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed> de bijgewerkte bestelling
+     */
+    public function send(array $device, array $staff, string $orderUuid, array $payload): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        if (!Uuid::isValid($orderUuid)) {
+            throw HttpException::notFound();
+        }
+        $org = $device['organization_id'];
+        $in = new Input($payload);
+        $batchUuid = (string) $in->string('batch_uuid', true, 36);
+        $rawLines = $in->list('lines', true, self::MAX_LINES) ?? [];
+        $in->validate();
+        if (!Uuid::isValid($batchUuid)) {
+            throw ValidationException::field('batch_uuid', 'Ongeldige UUID.');
+        }
+        if ($rawLines === []) {
+            throw ValidationException::field('lines', 'Minstens één regel.');
+        }
+
+        // Al verwerkt? (bv. tweede poging na een verbroken verbinding)
+        $existing = $this->orders->findBatchByUuid(Uuid::toBinary($batchUuid));
+        if ($existing !== null) {
+            return $this->replayBatch($device, $existing, $orderUuid);
+        }
+
+        $location = $this->location($device);
+        $businessDate = BusinessDay::for($this->clock->now(), (string) $location['timezone'], (string) $location['business_day_starts_at']);
+        $rates = $this->taxRates->ratesOn($this->clock->now()->setTimezone(new DateTimeZone((string) $location['timezone'])));
+
+        try {
+            return $this->db->transaction(function () use ($device, $staff, $org, $orderUuid, $payload, $batchUuid, $rawLines, $businessDate, $rates): array {
+                $order = $this->orders->findOrderByUuid($org, Uuid::toBinary($orderUuid), true);
+                $isNew = $order === null;
+                if ($isNew) {
+                    $order = $this->openOrder($device, $staff, $orderUuid, is_array($payload['order'] ?? null) ? $payload['order'] : [], $businessDate);
+                } elseif ($order['location_id'] !== $device['location_id']) {
+                    throw HttpException::notFound();
+                } elseif ($order['status'] !== 'open') {
+                    throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+                }
+
+                $lines = $this->priceLines($device, $order['service_mode'], $rawLines, $rates);
+                $batchId = $this->orders->insertBatch(Uuid::toBinary($batchUuid), $org, $order['id'], $staff['id'], $device['id']);
+
+                // Per afdeling en gang één verzending (= één keukenbon / KDS-kaartje).
+                $groups = [];
+                foreach ($lines as $line) {
+                    $groups[($line['production_area_id'] ?? 0) . '|' . ($line['course'] ?? 0)][] = $line;
+                }
+                $sequence = $this->orders->nextSendSequence($org, $order['id']);
+                foreach ($groups as $groupLines) {
+                    $first = $groupLines[0];
+                    $sendId = $this->orders->insertSend($org, $device['location_id'], $order['id'], $batchId, $first['production_area_id'], $sequence++, $first['course']);
+                    foreach ($groupLines as $line) {
+                        $this->orders->insertLine($org, $order['id'], $sendId, $line);
+                    }
+                    $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'], ['lines' => count($groupLines)]);
+                }
+
+                return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
+            });
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+            // Gelijktijdig dezelfde batch (dubbele tik) → het andere verzoek won: hetzelfde antwoord geven.
+            $existing = $this->orders->findBatchByUuid(Uuid::toBinary($batchUuid));
+            if ($existing !== null) {
+                return $this->replayBatch($device, $existing, $orderUuid);
+            }
+            if (str_contains($e->getMessage(), 'uq_pos_orders_open_table')) {
+                throw HttpException::conflict('table_occupied', 'Aan deze tafel loopt al een bestelling. Open die bestelling.');
+            }
+            throw $e;
+        }
+    }
+
+    /** @param array<string, mixed> $meta @return array<string, mixed> */
+    private function openOrder(array $device, array $staff, string $orderUuid, array $meta, string $businessDate): array
+    {
+        $in = new Input($meta);
+        $type = $in->oneOf('order_type', self::ORDER_TYPES, true);
+        $tableId = $in->int('table_id', $type === 'table', 1);
+        $covers = $in->int('covers', false, 1, 99);
+        $note = $in->string('note', false, 200);
+        try {
+            $in->validate();
+        } catch (ValidationException $e) {
+            $errors = [];
+            foreach ($e->errors() as $f => $m) {
+                $errors["order.$f"] = $m;
+            }
+            throw new ValidationException($errors);
+        }
+        if ($type !== 'table') {
+            $tableId = null;
+        } elseif (!$this->tableIsUsable($device, (int) $tableId)) {
+            throw ValidationException::field('order.table_id', 'Onbekende of inactieve tafel.');
+        }
+        $org = $device['organization_id'];
+        $number = $this->orders->nextOrderNumber($device['location_id'], $businessDate);
+        $id = $this->orders->insertOrder([
+            'uuid' => Uuid::toBinary($orderUuid), 'organization_id' => $org, 'location_id' => $device['location_id'],
+            'business_date' => $businessDate, 'order_number' => $number, 'order_type' => $type,
+            'service_mode' => $type === 'take_away' ? 'take_away' : 'eat_in', 'table_id' => $tableId,
+            'covers' => $covers, 'note' => $note, 'user_id' => $staff['id'], 'device_id' => $device['id'],
+        ]);
+        $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => $type]);
+
+        return (array) $this->orders->findOrder($org, $id);
+    }
+
+    /**
+     * Valideert regels tegen de catalogus en maakt de prijs-/btw-momentopname.
+     *
+     * @param list<mixed> $rawLines
+     * @param array<string, array{rate_basis_points: int, description: string}> $rates
+     * @return list<array<string, mixed>>
+     */
+    private function priceLines(array $device, string $serviceMode, array $rawLines, array $rates): array
+    {
+        $org = $device['organization_id'];
+        $out = [];
+        $errors = [];
+        foreach ($rawLines as $i => $raw) {
+            $in = new Input(is_array($raw) ? $raw : []);
+            $variantId = $in->int('variant_id', true, 1);
+            $quantity = $in->int('quantity', true, 1, 99);
+            $modifierIds = $in->list('modifier_ids', false, 20) ?? [];
+            $note = $in->string('note', false, 120);
+            $course = $in->int('course', false, 1, 9);
+            try {
+                $in->validate();
+            } catch (ValidationException $e) {
+                foreach ($e->errors() as $f => $m) {
+                    $errors["lines.$i.$f"] = $m;
+                }
+                continue;
+            }
+            $v = $this->orders->variantForSale($org, (int) $variantId, $device['location_id']);
+            if ($v === null || $v['variant_status'] !== 'active' || $v['product_status'] !== 'active' || !(bool) $v['category_active']) {
+                $errors["lines.$i.variant_id"] = 'Product niet (meer) beschikbaar in de catalogus.';
+                continue;
+            }
+            $label = $v['variant_name'] !== null ? $v['product_name'] . ' ' . $v['variant_name'] : $v['product_name'];
+            if ($v['is_available'] !== null && !(bool) $v['is_available']) {
+                $errors["lines.$i.variant_id"] = "Uitverkocht: $label.";
+                continue;
+            }
+
+            // Extra's: alleen uit gekoppelde, actieve groepen, met min/max per groep.
+            $groups = $this->orders->modifierGroupsForProduct($org, (int) $v['product_id']);
+            $chosen = [];
+            $perGroup = array_fill_keys(array_keys($groups), 0);
+            $modifierError = null;
+            foreach ($modifierIds as $modifierId) {
+                $found = null;
+                foreach ($groups as $gid => $g) {
+                    if (is_int($modifierId) && isset($g['modifiers'][$modifierId])) {
+                        $found = $gid;
+                    }
+                }
+                if ($found === null || isset($chosen[$modifierId])) {
+                    $modifierError = 'Ongeldige of dubbele extra.';
+                    break;
+                }
+                $perGroup[$found]++;
+                $chosen[$modifierId] = ['id' => $modifierId] + $groups[$found]['modifiers'][$modifierId];
+            }
+            foreach ($groups as $gid => $g) {
+                if ($modifierError === null && ($perGroup[$gid] < $g['min'] || $perGroup[$gid] > $g['max'])) {
+                    $modifierError = $g['min'] === $g['max']
+                        ? sprintf('Kies precies %d bij "%s".', $g['min'], $g['name'])
+                        : sprintf('Kies %d tot %d bij "%s".', $g['min'], $g['max'], $g['name']);
+                }
+            }
+            if ($modifierError !== null) {
+                $errors["lines.$i.modifier_ids"] = $modifierError;
+                continue;
+            }
+
+            $price = $v['location_price_cents'] !== null ? (int) $v['location_price_cents'] : (int) $v['price_cents'];
+            if ($serviceMode === 'take_away' && $v['take_away_price_cents'] !== null) {
+                $price = (int) $v['take_away_price_cents'];
+            }
+            $taxLabel = $serviceMode === 'take_away' ? (string) $v['tax_label_take_away'] : (string) $v['tax_label_eat_in'];
+            if (!isset($rates[$taxLabel])) {
+                throw new RuntimeException("Geen geldig btw-tarief voor label $taxLabel.");
+            }
+            $out[] = [
+                'variant_id' => (int) $variantId,
+                'product_name' => (string) $v['product_name'],
+                'variant_name' => $v['variant_name'],
+                'quantity' => (int) $quantity,
+                'unit_price_cents' => $price,
+                'modifiers_price_cents' => array_sum(array_column($chosen, 'price_delta_cents')),
+                'modifiers' => array_values($chosen),
+                'tax_label' => $taxLabel,
+                'tax_rate_basis_points' => $rates[$taxLabel]['rate_basis_points'],
+                'note' => $note,
+                'course' => $course,
+                'production_area_id' => $v['production_area_id'] !== null ? (int) $v['production_area_id'] : null,
+            ];
+        }
+        if ($errors !== []) {
+            throw new ValidationException($errors);
+        }
+
+        return $out;
+    }
+
+    /** @param array{id: int, organization_id: int, order_id: int} $batch @return array<string, mixed> */
+    private function replayBatch(array $device, array $batch, string $orderUuid): array
+    {
+        $order = $batch['organization_id'] === $device['organization_id'] ? $this->orders->findOrder($device['organization_id'], $batch['order_id']) : null;
+        if ($order === null || Uuid::toString($order['uuid']) !== strtolower($orderUuid)) {
+            throw HttpException::conflict('batch_reused', 'Deze verzending hoort bij een andere bestelling.');
+        }
+
+        return $this->orders->orderView($device['organization_id'], $order['id']) + ['created' => false, 'replayed' => true];
+    }
+
+    // ---------------------------------------------------------------- correcties
+
+    /**
+     * Annuleert een verstuurde regel. Zonder orders.void is goedkeuring nodig: een manager geeft
+     * de eigen PIN in op hetzelfde toestel (approver_user_id + approver_pin).
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function voidLine(array $device, array $staff, int $lineId, array $data): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $org = $device['organization_id'];
+        $line = $this->orders->findLine($org, $lineId);
+        if ($line === null || (int) $line['location_id'] !== $device['location_id']) {
+            throw HttpException::notFound();
+        }
+        if ($line['order_status'] !== 'open') {
+            throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+        }
+        if ($line['voided_at'] !== null) {
+            throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
+        }
+        $reason = $this->reason($data);
+        $approverId = $this->approver($device, $staff, $data);
+
+        $this->db->transaction(function () use ($org, $device, $staff, $line, $lineId, $reason, $approverId): void {
+            if (!$this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
+                throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
+            }
+            $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $line['send_id'], $lineId, $staff['id'], $device['id'], ['reason' => $reason]);
+            $this->audit->record($org, 'order.line.voided', $device['location_id'], $staff['id'], $device['id'], 'order_line', $lineId, [
+                'product' => trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')), 'quantity' => (int) $line['quantity'],
+                'reason' => $reason, 'approved_by' => $approverId,
+            ]);
+        });
+
+        return $this->orders->orderView($org, (int) $line['order_id']);
+    }
+
+    /** @param array<string, mixed> $data @return array<string, mixed> */
+    public function cancelOrder(array $device, array $staff, string $uuid, array $data): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $order = $this->orderAtDevice($device, $uuid);
+        $reason = $this->reason($data);
+        $approverId = $this->approver($device, $staff, $data);
+        $org = $device['organization_id'];
+
+        $this->db->transaction(function () use ($org, $device, $staff, $order, $reason, $approverId): void {
+            $locked = $this->orders->findOrder($org, $order['id'], true);
+            if ($locked === null || $locked['status'] !== 'open') {
+                throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+            }
+            $voided = 0;
+            foreach ($this->orders->activeLineIds($org, $order['id']) as $lineId) {
+                $voided += $this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason) ? 1 : 0;
+            }
+            $this->orders->setOrderStatus($org, $order['id'], 'cancelled');
+            $this->orders->event($org, $device['location_id'], 'order.cancelled', $order['id'], null, null, $staff['id'], $device['id'], ['reason' => $reason]);
+            $this->audit->record($org, 'order.cancelled', $device['location_id'], $staff['id'], $device['id'], 'order', $order['id'], [
+                'number' => $order['order_number'], 'voided_lines' => $voided, 'reason' => $reason, 'approved_by' => $approverId,
+            ]);
+        });
+
+        return $this->orders->orderView($org, $order['id']);
+    }
+
+    /** @return array<string, mixed> */
+    public function moveOrder(array $device, array $staff, string $uuid, int $tableId): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $order = $this->orderAtDevice($device, $uuid);
+        $org = $device['organization_id'];
+        if ($order['status'] !== 'open' || $order['order_type'] !== 'table') {
+            throw HttpException::conflict('not_movable', 'Alleen een open tafelbestelling kan verplaatst worden.');
+        }
+        if (!$this->tableIsUsable($device, $tableId)) {
+            throw ValidationException::field('table_id', 'Onbekende of inactieve tafel.');
+        }
+        if ($tableId === $order['table_id']) {
+            return $this->orders->orderView($org, $order['id']);
+        }
+        try {
+            $this->db->transaction(function () use ($org, $device, $staff, $order, $tableId): void {
+                $this->orders->moveOrder($org, $order['id'], $tableId);
+                $this->orders->event($org, $device['location_id'], 'order.moved', $order['id'], null, null, $staff['id'], $device['id'], ['from' => $order['table_id'], 'to' => $tableId]);
+            });
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                throw HttpException::conflict('table_occupied', 'Aan die tafel loopt al een bestelling.');
+            }
+            throw $e;
+        }
+
+        return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Status van een verzending: in_progress/ready (keuken, kds.bump) of served (bediening).
+     */
+    public function setSendStatus(array $device, array $staff, int $sendId, string $status): void
+    {
+        $allowed = ['new', 'in_progress', 'ready', 'served'];
+        if (!in_array($status, $allowed, true)) {
+            throw ValidationException::field('status', 'Ongeldige status.');
+        }
+        $needed = $status === 'served' ? [Permission::ORDERS_CREATE, Permission::KDS_BUMP] : [Permission::KDS_BUMP];
+        if (array_intersect($needed, $staff['permissions']) === []) {
+            throw HttpException::forbidden('Je mag de status van deze bestelling niet wijzigen.');
+        }
+        $org = $device['organization_id'];
+        $send = $this->orders->findSend($org, $sendId);
+        if ($send === null || (int) $send['location_id'] !== $device['location_id']) {
+            throw HttpException::notFound();
+        }
+        if ($send['order_status'] !== 'open') {
+            throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+        }
+        if ($send['status'] === $status) {
+            return;
+        }
+        $this->db->transaction(function () use ($org, $device, $staff, $send, $sendId, $status): void {
+            $this->orders->setSendStatus($org, $sendId, $status, $staff['id']);
+            $this->orders->event($org, $device['location_id'], 'send.status', (int) $send['order_id'], $sendId, null, $staff['id'], $device['id'], ['from' => $send['status'], 'to' => $status]);
+        });
+    }
+
+    // ---------------------------------------------------------------- hulpfuncties
+
+    /** @param array<string, mixed> $data */
+    private function reason(array $data): string
+    {
+        $in = new Input($data);
+        $reason = $in->string('reason', true, 120, 3);
+        $in->validate();
+
+        return (string) $reason;
+    }
+
+    /**
+     * Wie keurt de annulering goed: de medewerker zelf (met orders.void), anders een manager
+     * met PIN op hetzelfde toestel.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function approver(array $device, array $staff, array $data): int
+    {
+        if (in_array(Permission::ORDERS_VOID, $staff['permissions'], true)) {
+            return $staff['id'];
+        }
+        $in = new Input($data);
+        $approverId = $in->int('approver_user_id', false, 1);
+        $pin = $in->secret('approver_pin', false, 6);
+        $in->validate();
+        if ($approverId === null || $pin === null) {
+            throw new HttpException(403, 'approval_required', 'Annuleren vraagt goedkeuring van een manager (PIN).');
+        }
+        $key = 'pin:' . $device['id'] . ':' . $approverId;
+        $locked = $this->limiter->lockedFor($key);
+        if ($locked > 0) {
+            throw HttpException::tooManyAttempts($locked);
+        }
+        $org = $device['organization_id'];
+        $user = $this->users->find($org, $approverId);
+        $permissions = $user !== null ? ($this->access->locationsForUser($org, $approverId)[$device['location_id']]['permissions'] ?? []) : [];
+        $ok = false;
+        if ($user !== null && $user['status'] === 'active' && $user['pin_hash'] !== null && in_array(Permission::ORDERS_VOID, $permissions, true)) {
+            $ok = $this->pins->verify($pin, (string) $user['pin_hash']);
+        } else {
+            $this->pins->verifyDummy($pin);
+        }
+        if (!$ok) {
+            $this->limiter->hit($key, 5, 300, 300);
+            $this->audit->record($org, 'order.void_approval.failed', $device['location_id'], $staff['id'], $device['id'], 'user', $user !== null ? $approverId : null);
+            throw new HttpException(403, 'approval_failed', 'Goedkeuring mislukt: onjuiste PIN of geen recht om te annuleren.');
+        }
+        $this->limiter->clear($key);
+
+        return $approverId;
+    }
+
+    /** @return array<string, mixed> */
+    private function orderAtDevice(array $device, string $uuid): array
+    {
+        if (!Uuid::isValid($uuid)) {
+            throw HttpException::notFound();
+        }
+        $order = $this->orders->findOrderByUuid($device['organization_id'], Uuid::toBinary($uuid));
+        if ($order === null || $order['location_id'] !== $device['location_id']) {
+            throw HttpException::notFound();
+        }
+
+        return $order;
+    }
+
+    private function tableIsUsable(array $device, int $tableId): bool
+    {
+        return $this->db->query(
+            'SELECT 1 FROM POS_tables t JOIN POS_floor_areas a ON a.organization_id = t.organization_id AND a.id = t.floor_area_id AND a.is_active = 1
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.id = ? AND t.is_active = 1',
+            [$device['organization_id'], $device['location_id'], $tableId],
+        )->fetchColumn() !== false;
+    }
+
+    /** @return array<string, mixed> */
+    private function location(array $device): array
+    {
+        $location = $this->organizations->findLocation($device['organization_id'], $device['location_id']);
+        if ($location === null) {
+            throw HttpException::notFound();
+        }
+
+        return $location;
+    }
+
+    private function requirePermission(array $staff, string $permission): void
+    {
+        if (!in_array($permission, $staff['permissions'], true)) {
+            throw HttpException::forbidden('Je hebt geen recht om te bestellen op dit toestel.');
+        }
+    }
+}

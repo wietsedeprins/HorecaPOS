@@ -57,7 +57,7 @@ final class StaffAuth
         return $permission === null ? [] : $this->users->tilesForLocation($device['organization_id'], $device['location_id'], $permission);
     }
 
-    /** @return array{id: int, display_name: string} */
+    /** @return array{id: int, display_name: string, permissions: list<string>} */
     public function login(array $device, int $userId, string $pin): array
     {
         $key = 'pin:' . $device['id'] . ':' . $userId;
@@ -69,8 +69,9 @@ final class StaffAuth
         $orgId = $device['organization_id'];
         $permission = self::requiredPermission((string) $device['type']);
         $user = $this->users->find($orgId, $userId);
+        $permissions = $user !== null ? ($this->access->locationsForUser($orgId, $userId)[$device['location_id']]['permissions'] ?? []) : [];
         $eligible = $permission !== null && $user !== null && $user['status'] === 'active' && $user['pin_hash'] !== null
-            && in_array($permission, $this->access->locationsForUser($orgId, $userId)[$device['location_id']]['permissions'] ?? [], true);
+            && in_array($permission, $permissions, true);
 
         $valid = false;
         if ($eligible) {
@@ -99,7 +100,7 @@ final class StaffAuth
         ]);
         $this->audit->record($orgId, 'auth.pin.succeeded', $device['location_id'], $userId, $device['id'], 'user', $userId);
 
-        return ['id' => $userId, 'display_name' => (string) $user['display_name']];
+        return ['id' => $userId, 'display_name' => (string) $user['display_name'], 'permissions' => $permissions];
     }
 
     /**
@@ -115,7 +116,8 @@ final class StaffAuth
             return null;
         }
         $now = $this->clock->now()->getTimestamp();
-        if ($now - (int) $staff['last_activity'] > $device['staff_auto_lock_seconds']) {
+        // Keukenschermen hangen vast in de keuken: geen automatische vergrendeling (wel sessie-time-outs).
+        if ($device['type'] !== 'kds' && $now - (int) $staff['last_activity'] > $device['staff_auto_lock_seconds']) {
             return null; // automatisch vergrendeld
         }
         $user = $this->users->find($device['organization_id'], (int) $staff['user_id']);
