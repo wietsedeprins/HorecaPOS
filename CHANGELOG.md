@@ -5,6 +5,13 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 3 — gestart
+- Datamodelvoorstel `docs/datamodel/sprint-3-voorstel.md`: zaalplan, bestellingen (UUID,
+  idempotent versturen, één open bestelling per tafel, volgnummers per bedrijfsdag), append-only
+  regels met prijs-/btw-momentopname, verzendingen per afdeling, keukenscherm met
+  gebeurtenissen-cursor, en tweestapsverificatie (TOTP, herstelcodes, versleuteld geheim).
+  Beslispunten D1–D12. Constructies geverifieerd op MariaDB 10.11.
+
 ### Sprint 2 — catalogus
 - Datamodel goedgekeurd (C1–C9). Migraties `2026_11_21_000001`–`000006`: btw-labels A–D met
   geldigheidsperiode, afdelingen (standaard Bar en Keuken), categorieën, producten, varianten,

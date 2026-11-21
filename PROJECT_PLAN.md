@@ -22,7 +22,7 @@ product (SaaS) voor meerdere organisaties.
 | **0** | Architectuur, projectstructuur, technische basis, documentatie | Deze levering. Geen functionaliteit. |
 | 1 *(afgerond, live op pos.omewiet.be sinds 2026-11-21)* | Datamodel-review + eerste functionele migraties: organisaties, locaties, gebruikers, rollen, rechten. Authenticatie (wachtwoord voor beheer, PIN voor personeel), audit-log. Frameworkkeuze herbevestigen (ADR). | Inloggen, rollen, beheer gebruikers |
 | 2 *(afgerond; update-kit klaar, nog niet live)* | Catalogus: categorieën, producten, varianten/modifiers, prijzen, btw-tarieven (6/12/21/0 %), allergenen | Productbeheer |
-| 3 | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
+| 3 *(gestart: voorstel `docs/datamodel/sprint-3-voorstel.md`, incl. MFA)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
 | 4 | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
 | 5 | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
 | 6 | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
