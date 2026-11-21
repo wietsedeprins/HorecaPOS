@@ -5,6 +5,11 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 4 — afrekenen (voorstel)
+- Datamodelvoorstel `docs/datamodel/sprint-4-voorstel.md` (E1–E14): tickets met doorlopende
+  nummering, splitsen/samenvoegen, kortingen, kassalade, X/Z-rapporten, financieel journaal met
+  SHA-256-hashketen, `FiscalDevice`-interface als voorbereiding op GKS 2.0. Nog geen migraties.
+
 ### Sprint 3b — drukte op de hosting
 - Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s;
   realistische belasting (±1,6 verzoeken/s) **zonder fouten**, mediaan 135 ms; stappentest: foutloos
