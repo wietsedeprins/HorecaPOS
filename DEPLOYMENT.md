@@ -17,9 +17,11 @@
 | Gelijktijdige PHP-processen (entry processes) | **4**, volledig voor de kassa (pos.omewiet.be is de enige website in het pakket) | Geen long polling/SSE; korte requests; zie "Capaciteit" |
 | `memory_limit` | **128 MB** per request | Grote rapporten/exports streamen of pagineren; geen volledige datasets in geheugen laden |
 | `max_execution_time` | **30 s** | Harde grens per request; streefduur blijft < 100 ms voor de API, < 5 s voor rapporten |
-| `post_max_size` / `upload_max_filesize` | **Nog onbekend** | Pas nodig voor uploads (productfoto's, CSV-import, Sprint 2); dan controleren |
+| `post_max_size` | **256 MB** (vastgesteld bij installatie) | Ruim voor uploads; de applicatie legt zelf strengere limieten op per uploadtype |
 | Opslag | 25 GB | Ruim voldoende; logs worden automatisch na 30 dagen opgeruimd |
-| SSL / HTTPS-redirect | **Ja** | HTTPS-redirect via het controlepaneel inschakelen; HTTPS-detectie verifiëren (zie installatie stap 9) |
+| SSL / HTTPS-redirect | **Ja**, actief; PHP ziet `HTTPS=on` rechtstreeks | `APP_TRUST_PROXY=false` blijft correct; HSTS en Secure-cookies werken (geverifieerd) |
+| Client-IP | `REMOTE_ADDR` = echte IP van de bezoeker (geverifieerd) | Rate limiting per IP werkt zoals bedoeld; geen proxyconfiguratie nodig |
+| Argon2id / `mail()` | Beide beschikbaar | Wachtwoordhashing zoals ontworpen; `mail()` bestaat, of verzenden echt aankomt is nog niet getest |
 | Uitgaande verbindingen | **Toegestaan** (vast uitgaand IP-adres onbekend) | Betaal-/GKS-integraties mogelijk; IP-whitelisting bij derden kan problematisch zijn → verifiëren als een integratie het vereist |
 | Back-ups one.com | **Dagelijks, 7 dagen bewaard** | Onvoldoende als enige back-up en voor de fiscale bewaarplicht: eigen exports en archivering verplicht (zie `DATABASE.md` § Back-ups) |
 | Datacenter | **EU** | Verwerkersovereenkomst nog op te vragen (zie `COMPLIANCE.md`) |
@@ -102,39 +104,27 @@ bash scripts/build-release.sh    # maakt build/release/ zonder tests en dev-afha
 `build/release/` bevat: `app/`, `config/`, `database/`, `public/` (incl. `assets/`),
 `scripts/`, `storage/`, `vendor/` (alleen autoloader), `.htaccess`'s, `.env.example`, docs.
 
-## Eerste installatie (wanneer toegestaan)
+## Eerste installatie
 
-Er is geen SSH: alles gebeurt via het controlepaneel, SFTP en phpMyAdmin.
+Volg het stappenplan **`docs/INSTALLATIE-ONE-COM.md`** (macOS, zonder SSH en zonder lokale PHP).
+Samengevat:
 
-1. Controlepaneel: PHP 8.5 actief laten; HTTPS-redirect voor `pos.omewiet.be` inschakelen.
-2. Controlepaneel: de (enige) database noteren: host, databasenaam, gebruiker.
-   Het wachtwoord nooit via chat of e-mail delen; het komt alleen in `.env` op de server.
-3. Lokaal: `bash scripts/build-release.sh` → `build/release/` (bevat `vendor/` en `public/assets/`).
-4. `build/release/` via **SFTP** uploaden naar bv. `horecapos/`.
-5. Controlepaneel: document root van `pos.omewiet.be` → `horecapos/public`.
-6. Via SFTP `horecapos/.env` aanmaken op basis van `.env.example`:
-   `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://pos.omewiet.be`, `DB_*` en `APP_KEY`.
-   `APP_KEY` maak je lokaal met `php scripts/generate-key.php`; bewaar een kopie in een
-   wachtwoordmanager (verlies = alle kassa-PIN's opnieuw instellen; wachtwoorden blijven werken).
-   Indien de SFTP-client het toelaat: rechten van `.env` op 600 (of 640).
-7. Controleren dat `storage/logs` schrijfbaar is (het eerste gelogde voorval maakt er een
-   bestand aan; zichtbaar via SFTP).
-8. Migraties via phpMyAdmin volgens `DATABASE.md` ("Procedure — productie").
-8b. Eerste organisatie en eigenaar: lokaal `php scripts/bootstrap-organization.php > bootstrap.sql`
-   (wachtwoord wordt verborgen gevraagd en lokaal gehasht), het bestand uitvoeren in phpMyAdmin
-   en daarna lokaal verwijderen. Aanmelden op `https://pos.omewiet.be/beheer`, eigen kassa-PIN
-   instellen, personeel en toestellen toevoegen.
-9. Rooktest volgens `TEST_PLAN.md`, inclusief de HTTPS-detectie:
-   `https://pos.omewiet.be/` moet de header `Strict-Transport-Security` bevatten.
-   Ontbreekt die, dan ziet PHP de verbinding niet als HTTPS (SSL wordt dan vóór de server
-   afgehandeld) en krijgen sessiecookies later geen `Secure`-vlag. Zet `APP_TRUST_PROXY=true`
-   pas nadat vastgesteld is dat one.com de header `X-Forwarded-Proto` zelf zet en een client
-   die niet kan vervalsen.
+1. Controlepaneel: PHP 8.5, HTTPS + doorsturen voor `pos.omewiet.be`, databasegegevens noteren.
+2. Lokaal (Terminal): `APP_KEY` en `SETUP_TOKEN` maken met `openssl rand`.
+3. Installatiekit uitpakken, `.env` invullen, map `horecapos` via **SFTP** uploaden.
+4. Document root van `pos.omewiet.be` → `horecapos/public`.
+5. phpMyAdmin: `01-migraties.sql` importeren (6 migraties, `applied_by = manual`).
+6. `https://pos.omewiet.be/api/health` → `ok`.
+7. `https://pos.omewiet.be/setup` met het `SETUP_TOKEN`: eerste zaak en eigenaar. Daarna is
+   `/setup` definitief uitgeschakeld; de regel `SETUP_TOKEN` uit `.env` verwijderen.
+8. `/beheer`: aanmelden, eigen kassa-PIN instellen.
+9. Controles (HTTPS-detectie, geblokkeerde bestanden, optioneel IP-/proxycontrole).
 
-10. IP-detectie controleren (rate limiting per IP): na een mislukte aanmelding moet de audit-log
-   een `auth.login.failed` tonen, en mag niet iedereen tegelijk geblokkeerd raken. Als one.com
-   alle verzoeken via een proxy laat binnenkomen (`REMOTE_ADDR` = proxy-adres), dan delen alle
-   clients één IP-limiet. Zie "Nog te verifiëren".
+Alternatief met lokale PHP 8.3+: `php scripts/bootstrap-organization.php` levert SQL met alleen
+een wachtwoordhash voor phpMyAdmin (dan is `SETUP_TOKEN` niet nodig).
+
+Een installatiekit bouwen (ontwikkelaar): `bash scripts/build-release.sh`, daarna
+`php scripts/migrate.php sql --all > 01-migraties.sql`.
 
 Logbestanden lezen: via SFTP in `storage/logs/` (JSON, één regel per gebeurtenis).
 Sessies staan in `storage/sessions/` (afgeschermd; PHP ruimt ze zelf op).
@@ -163,15 +153,27 @@ niet-compatibel was. Daarom: migraties bij voorkeur **achterwaarts compatibel** 
 - Bij groei naar SaaS met veel klanten is een VPS/managed platform waarschijnlijk nodig;
   de architectuur (geen hostingspecifieke code) houdt die migratie eenvoudig.
 
+## Productie-installatie (2026-11-21)
+
+Eerste installatie op `https://pos.omewiet.be` uitgevoerd door de opdrachtgever volgens
+`docs/INSTALLATIE-ONE-COM.md`, release `42ac9d6`. Resultaten van stap 10:
+
+| Controle | Resultaat |
+|---|---|
+| `/api/health` | `ok` (app en database) |
+| `Strict-Transport-Security`-header | aanwezig |
+| Interne bestanden (`.env`, config, logs, vendor, …) | allemaal 403/404 |
+| `REMOTE_ADDR` | komt overeen met het IP van de bezoeker |
+| `HTTPS` | `on` |
+| `post_max_size` | 256M |
+| `mail()` / Argon2id | beschikbaar / beschikbaar |
+
 ## Nog te verifiëren bij one.com
 
-1. `post_max_size` / `upload_max_filesize` (vóór Sprint 2: uploads).
-2. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)? → vast te
+1. Wat gebeurt er precies bij overschrijding van de procesgrens (statuscode, wachtrij)? → vast te
    stellen tijdens de belastingstest.
-3. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
-4. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
-5. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
-6. Komt HTTPS als `HTTPS=on` bij PHP aan, of via een proxy? → controleren bij de eerste installatie.
-7. Is `REMOTE_ADDR` het echte IP van de client of dat van een proxy? Bepaalt of rate limiting per
-   IP zinvol is en of `APP_TRUST_PROXY` nodig is.
-8. Kan PHP `mail()` versturen vanaf het Beginner-pakket? (Nodig voor wachtwoordherstel per e-mail, later.)
+2. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
+3. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
+4. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
+5. Komen e-mails via `mail()` werkelijk aan (SPF/DKIM voor omewiet.be)? → testen bij de
+   functie wachtwoordherstel per e-mail.

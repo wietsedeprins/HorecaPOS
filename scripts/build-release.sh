@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 # Alleen getrackte bestanden exporteren (geen lokale .env, logs of caches).
 git -C "$ROOT" archive --format=tar HEAD | tar -x -C "$OUT"
 
-rm -rf "$OUT/tests" "$OUT/phpunit.xml.dist" "$OUT/.gitignore" "$OUT/.gitattributes"
+rm -rf "$OUT/tests" "$OUT/phpunit.xml.dist" "$OUT/.gitignore" "$OUT/.gitattributes" "$OUT/.github"
 
 ( cd "$OUT" && composer install --no-dev --optimize-autoloader --no-interaction --no-progress --classmap-authoritative )
 ( cd "$OUT" && php scripts/publish-assets.php )

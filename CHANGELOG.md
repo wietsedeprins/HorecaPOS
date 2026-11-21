@@ -5,6 +5,21 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 2 — gestart
+- Datamodelvoorstel catalogus (`docs/datamodel/sprint-2-voorstel.md`): btw-labels A–D met
+  geldigheidsperiode, categorieën, afdelingen, producten met varianten, prijs per vestiging en
+  uitverkocht, extra's, 14 EU-allergenen, catalogusversie voor toestellen. Beslispunten C1–C9.
+
+### Productie
+- 2026-11-21: eerste installatie op `https://pos.omewiet.be` (release `42ac9d6`). Healthcheck ok,
+  HSTS actief, interne bestanden afgeschermd, PHP ziet HTTPS en het echte client-IP rechtstreeks.
+
+### Eerste installatie op one.com voorbereid
+- Eenmalige, beveiligde setup-pagina `/setup` (SETUP_TOKEN + alleen zolang er geen organisatie
+  bestaat), voor installatie zonder SSH en zonder lokale PHP.
+- `OrganizationProvisioner` (zelfde resultaat als het bootstrap-script, via prepared statements).
+- Stappenplan `docs/INSTALLATIE-ONE-COM.md` (macOS) en installatiekit (release-zip + migratie-SQL).
+
 ### Sprint 1 — organisaties, personeel, rollen, toestellen, audit
 - Datamodel goedgekeurd (B1–B9); alle tabellen met voorvoegsel `POS_`.
 - Migraties 000002–000006: organisaties, vestigingen, gebruikers, rollen, rechten, rol per

@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Organization;
+
+use App\Core\Database\Database;
+use App\Modules\Access\AccessRepository;
+use App\Modules\Access\Permission;
+use App\Modules\Audit\AuditLogger;
+
+/**
+ * Maakt een organisatie aan met eerste vestiging, standaardrollen en eigenaar
+ * (zelfde resultaat als OrganizationBootstrapSql, maar via prepared statements).
+ */
+final class OrganizationProvisioner
+{
+    public function __construct(
+        private Database $db,
+        private AccessRepository $access,
+        private AuditLogger $audit,
+    ) {
+    }
+
+    /** @return array{organization_id: int, location_id: int, owner_id: int} */
+    public function provision(string $organizationName, string $locationName, string $ownerDisplayName, string $ownerEmail, string $passwordHash, string $via): array
+    {
+        return $this->db->transaction(function () use ($organizationName, $locationName, $ownerDisplayName, $ownerEmail, $passwordHash, $via): array {
+            $this->db->query('INSERT INTO POS_organizations (name) VALUES (?)', [$organizationName]);
+            $orgId = (int) $this->db->pdo()->lastInsertId();
+            $this->db->query('INSERT INTO POS_locations (organization_id, name) VALUES (?, ?)', [$orgId, $locationName]);
+            $locationId = (int) $this->db->pdo()->lastInsertId();
+
+            $roleIds = [];
+            foreach (Permission::roleTemplates() as $code => $template) {
+                $roleIds[$code] = $this->access->createRole($orgId, $code, $template['name'], true);
+                $this->access->setRolePermissions($roleIds[$code], $template['permissions']);
+            }
+
+            $this->db->query(
+                'INSERT INTO POS_users (organization_id, display_name, email, password_hash, password_changed_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))',
+                [$orgId, $ownerDisplayName, mb_strtolower($ownerEmail), $passwordHash],
+            );
+            $ownerId = (int) $this->db->pdo()->lastInsertId();
+            $this->access->replaceAssignments($orgId, $ownerId, [$locationId => $roleIds['owner']], null);
+            $this->audit->record($orgId, 'organization.bootstrapped', $locationId, null, null, 'user', $ownerId, ['via' => $via]);
+
+            return ['organization_id' => $orgId, 'location_id' => $locationId, 'owner_id' => $ownerId];
+        });
+    }
+}
