@@ -58,6 +58,26 @@ GRANT ALL ON horecapos_test.* TO 'horecapos_test'@'localhost';
 - Belastingtest van polling-endpoints op een staging-omgeving vergelijkbaar met one.com.
 - CI (GitHub Actions): lint, composer validate, PHPUnit met MariaDB 10.11-service, op PHP 8.3 en 8.5.
 
+## Belastingstest op pos.omewiet.be
+
+| Datum | Profiel | Verzoeken | Resultaat |
+|---|---|---|---|
+| 2026-11-21 | stresstest (6 schermen × 3/s, ±11/s, één IP) | 1371 | 200=98, 304=378, **429=895** (65%); mediaan 148 ms, 95% 231 ms, max 2473 ms |
+| 2026-11-21 | **realistisch** (5 schermen, elke 3 s, 180 s, ±1,6/s) | 295 | 200=10, 304=285, **0 fouten**; mediaan 135 ms, 95% 219 ms, max 414 ms |
+
+| 2026-11-21 | **stappen** 1 / 2 / 4 / 8 per s (30 s per fase) | 26 / 51 / 104 / 214 | 0 / 0 / **0** / **82 × 429 (38%)** fouten; mediaan 134 / 146 / 202 / 156 ms |
+
+Conclusie: een realistische belasting (5 schermen, iets meer dan een drukke dienst met 3 tablets
+en 2 keukenschermen) verloopt foutloos op one.com Beginner. 97% van de antwoorden is `304 Not
+Modified` (ETag werkt). **Grens per IP: foutloos tot ±3,5 verzoeken/s, weigeringen vanaf ±7/s.**
+De 429 komt van one.com's **Varnish**-proxy (`server: Varnish`, `retry-after: 5`), niet van HorecaPOS.
+
+Analyse: de 429-antwoorden komen van de hosting (HorecaPOS geeft geen 429 op `/api/v1/kds`,
+`/api/v1/catalog` of `/api/health`). Gevolg: tablet en KDS wachten bij 429 (getest in Chromium met
+gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe meting nodig met
+de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
+stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
+
 ## Resultaten Sprint 3 (bestellen, keukenscherm, MFA)
 
 141 tests, 6498 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:

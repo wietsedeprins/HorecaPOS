@@ -74,9 +74,10 @@
             render();
         }, function (err) {
             if (err.code === 'device_not_paired') { show('unpaired'); return; }
-            // Verbinding of procesgrens van de hosting: rustiger opnieuw proberen.
-            state.pollDelay = Math.min(30000, state.pollDelay * 2);
-            api.message(msg, 'Geen verbinding met de server; opnieuw proberen…');
+            // Verbinding of hostinglimiet: rustiger opnieuw proberen (minstens Retry-After).
+            state.pollDelay = Math.min(30000, Math.max(state.pollDelay * 2, (err.retryAfter || 0) * 1000));
+            api.message(msg, (err.code === 'server_busy' ? 'Server even druk bezet' : 'Geen verbinding met de server') + '; opnieuw proberen…');
+            render();
         });
     }
 

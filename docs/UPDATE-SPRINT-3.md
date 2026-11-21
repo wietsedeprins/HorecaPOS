@@ -92,11 +92,10 @@ alles kwijt, vraag Claude om een reset-SQL voor phpMyAdmin.
    ```
 
    ```bash
-   bash scripts/loadtest.sh https://pos.omewiet.be ABCD-EFGH 120 6
+   bash scripts/loadtest.sh https://pos.omewiet.be ABCD-EFGH realistisch
    ```
 
-   (vervang `ABCD-EFGH` door je code). Dit bootst 6 schermen na die 2 minuten lang elke
-   seconde de server bevragen — zwaarder dan in een drukke dienst.
+   (vervang `ABCD-EFGH` door je code). Zie `docs/UPDATE-SPRINT-3B.md` voor de stappentest.
 3. Trek daarna het toestel **Belastingstest** in (Toestellen → Intrekken).
 4. Stuur de 4 regels onder "Resultaat" naar Claude (verzoeken, statuscodes, fouten, antwoordtijd).
 

@@ -53,6 +53,26 @@ Ontwerpregels die hieruit volgen (bindend voor volgende sprints):
 5. Clients herproberen bij 503/508 met backoff; schrijfacties zijn idempotent (`Idempotency-Key`).
 6. Statische bestanden (CSS/JS) worden door Apache geserveerd en kosten geen PHP-proces.
 
+**Gemeten op pos.omewiet.be (2026-11-21, stresstest: 6 schermen × 3 verzoeken/s ≈ 11 verzoeken/s
+vanaf één IP):** 65% van de verzoeken kreeg `429 Too Many Requests`, mediaan 148 ms. HorecaPOS
+stuurt op deze endpoints nooit 429: het is een **limiet van de hosting per IP-adres**. Alle
+toestellen in de zaak delen één publiek IP, dus die limiet geldt voor de hele zaak. Een drukke
+dienst vraagt ±1,3 verzoeken/s. **Realistische test (5 schermen, elke 3 s, ±1,6 verzoeken/s):
+0 fouten**, mediaan 135 ms, 95% 219 ms, max 414 ms; 97% van de antwoorden `304`. De exacte grens
+ligt tussen **±3,5 verzoeken/s (foutloos) en ±7/s (38% geweigerd)**, gemeten met de stappentest.
+De weigering komt van one.com's **Varnish**-proxy (`server: Varnish`, `retry-after: 5`).
+
+Capaciteitsbudget (per zaak = per publiek IP, veilig rekenen met 3 verzoeken/s):
+- tablet in tafeloverzicht: 0,2/s (elke 5 s) · keukenscherm: 0,33/s (elke 3 s) · versturen: kortstondig;
+- dus ruim 10 actieve toestellen; een gewone zaak (3 tablets + 2 schermen ≈ 1,3/s) heeft ±2,5× marge;
+- meer toestellen of kortere intervallen → eerst opnieuw meten.
+
+Varnish en gegevens: alle API-antwoorden dragen `Cache-Control: no-store` of `private, no-cache`
+en toestellen sturen cookies mee; standaard slaat Varnish zulke antwoorden niet op en geeft het
+verzoeken met cookies door. Er worden dus geen persoonlijke of zaakgegevens gedeeld via de cache.
+Tablet en keukenscherm wachten bij een 429 rustig (met `Retry-After`) en versturen blijft
+idempotent.
+
 Ruwe schatting: bij ~50 ms per request en 10 toestellen die elke 3 s pollen (≈ 3,3 req/s) is
 gemiddeld ~0,2 proces bezet. Pieken (drukte, rapporten) moeten gemeten worden: belastingstest
 gepland vóór de kassamodule in gebruik gaat.

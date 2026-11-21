@@ -5,11 +5,27 @@
     var base = document.body.getAttribute('data-base-path') || '';
     var csrf = null;
 
-    function ApiError(status, body) {
+    function ApiError(status, body, retryAfter) {
         this.status = status;
         this.code = body && body.error ? body.error.code : 'network_error';
         this.message = body && body.error ? body.error.message : 'Geen verbinding met de server.';
         this.fields = body && body.error && body.error.fields ? body.error.fields : {};
+        this.retryAfter = retryAfter || 0;
+        // Weigering door de hosting zelf (geen JSON van HorecaPOS), bv. te veel verzoeken per IP.
+        if (!(body && body.error) && (status === 429 || status === 503 || status === 508)) {
+            this.code = 'server_busy';
+            this.message = 'De server is even druk bezet. Even geduld; er gaat niets verloren.';
+        }
+    }
+
+    function retryAfterOf(res) {
+        var v = parseInt(res.headers.get('Retry-After') || '', 10);
+        return isNaN(v) ? 0 : Math.min(v, 120);
+    }
+
+    /** Tijdelijke fout waarbij opnieuw proberen zinvol is (verbinding, hostinglimiet). */
+    function isTransient(err) {
+        return err && (err.status === 0 || err.code === 'server_busy');
     }
 
     function request(method, path, data, retried) {
@@ -37,7 +53,7 @@
                         csrf = null;
                         return request(method, path, data, true);
                     }
-                    throw new ApiError(res.status, body);
+                    throw new ApiError(res.status, body, retryAfterOf(res));
                 }
                 if (body && body.data && body.data.csrf_token) { csrf = body.data.csrf_token; }
                 return body ? body.data : null;
@@ -59,7 +75,7 @@
             return res.text().then(function (text) {
                 var body = null;
                 try { body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
-                if (!res.ok) { throw new ApiError(res.status, body); }
+                if (!res.ok) { throw new ApiError(res.status, body, retryAfterOf(res)); }
                 return { notModified: false, data: body ? body.data : null, etag: res.headers.get('ETag') };
             });
         }, function () { throw new ApiError(0, null); });
@@ -120,6 +136,7 @@
         uuid: uuid,
         euro: euro,
         ApiError: ApiError,
+        isTransient: isTransient,
         formData: formData,
         message: message,
         errorText: errorText,
