@@ -7,7 +7,8 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ### Sprint 3b — drukte op de hosting
 - Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s;
-  realistische belasting (±1,6 verzoeken/s) **zonder fouten**, mediaan 135 ms.
+  realistische belasting (±1,6 verzoeken/s) **zonder fouten**, mediaan 135 ms; stappentest: foutloos
+  tot ±3,5/s, 38% geweigerd bij ±7/s door one.com's Varnish-proxy (`retry-after: 5`).
 - Tablet en keukenscherm wachten bij 429/503/508 (met `Retry-After`) zonder foutmelding; duidelijke
   melding "server even druk bezet"; versturen blijft veilig herhaalbaar.
 - `scripts/loadtest.sh`: profielen `realistisch` (standaard), `stappen` (vindt de grens) en `zwaar`;
