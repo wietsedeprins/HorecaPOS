@@ -242,3 +242,46 @@ h4 { margin: 1rem 0 .5rem; }
 .table-tile.inactive { opacity: .5; }
 div.table-tile { cursor: default; }
 .btn:disabled, .tile:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- Sprint 4: afrekenen, kasticket (58 mm), lade, rapporten ---- */
+.checkout-layout { display: grid; gap: var(--space); grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); align-items: start; }
+@media (max-width: 52rem) { .checkout-layout { grid-template-columns: 1fr; } }
+.pay-line { display: flex; align-items: center; gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--color-border); }
+.pay-line .grow { flex: 1; min-width: 0; }
+.pay-line.unselected .grow { opacity: .5; }
+.pay-line .qty { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-line .amount, .sum-row .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum-row { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }
+.sum-row.big { font-size: 1.3rem; font-weight: 700; }
+.pay-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .75rem 0; }
+.pay-buttons .btn { min-height: 3.5rem; font-size: 1.1rem; }
+.quick-cash { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.denoms { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .4rem; }
+.denoms label { margin: 0; }
+.denoms input { width: 100%; }
+.list-buttons { display: grid; gap: .4rem; }
+.list-buttons .btn { justify-content: space-between; display: flex; text-align: left; }
+.receipt-wrap { display: flex; justify-content: center; padding: var(--space); background: var(--color-bg); border-radius: var(--radius); overflow-x: auto; }
+.receipt { width: 48mm; max-width: 100%; padding: 3mm; background: #fff; color: #000; font: 11px/1.35 "Courier New", ui-monospace, monospace; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+.receipt hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+.r-row { display: flex; justify-content: space-between; gap: 2mm; }
+.r-row > span:first-child { overflow-wrap: anywhere; }
+.r-amount { white-space: nowrap; text-align: right; }
+.r-center { text-align: center; }
+.r-strong { font-weight: 700; }
+.r-big { font-size: 13px; }
+.r-small { font-size: 10px; }
+.r-gap { margin-top: 2mm; }
+.r-vat { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 1mm; text-align: right; }
+.r-vat > span:first-child { text-align: left; }
+.print-area { display: none; }
+.verify-ok { color: var(--color-ok); font-weight: 700; }
+.verify-fail { color: var(--color-fail); font-weight: 700; }
+
+@page { size: 58mm auto; margin: 0; }
+@media print {
+    body > *:not(.print-area) { display: none !important; }
+    body { background: #fff; }
+    .print-area { display: block; }
+    .print-area .receipt { width: 48mm; margin: 0 5mm; padding: 2mm 0; box-shadow: none; }
+}

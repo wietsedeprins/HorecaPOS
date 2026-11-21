@@ -54,6 +54,7 @@
             <button type="button" class="tab" data-tab="users">Personeel</button>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
+            <button type="button" class="tab" data-tab="reports">Kassa &amp; rapporten</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
@@ -126,6 +127,36 @@
                 <thead><tr><th>Rol</th><th>Rechten</th></tr></thead>
                 <tbody data-bind="roles"></tbody>
             </table></div>
+        </section>
+
+        <section class="panel" data-panel="reports" hidden>
+            <h2>Kassa &amp; rapporten</h2>
+            <p class="muted small">Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="report-location"></select></label>
+                <button type="button" class="btn btn-small" data-action="report-x">X-rapport (nu)</button>
+                <button type="button" class="btn btn-small btn-secondary" data-action="journal-verify">Journaal controleren</button>
+                <span data-bind="journal-result"></span>
+            </div>
+            <div class="grid">
+                <div>
+                    <h3 class="small-title">Z-rapporten</h3>
+                    <div class="list-buttons" data-bind="z-list"></div>
+                    <h3 class="small-title">Tickets</h3>
+                    <div class="toolbar">
+                        <label class="inline">Bedrijfsdag <input type="date" data-bind="ticket-date"></label>
+                        <button type="button" class="btn btn-small btn-secondary" data-action="ticket-load">Tonen</button>
+                    </div>
+                    <div class="list-buttons" data-bind="bo-ticket-list"></div>
+                </div>
+                <div>
+                    <div class="toolbar" hidden data-bind="bo-receipt-actions">
+                        <button type="button" class="btn btn-small" data-action="bo-print">Afdrukken</button>
+                        <a class="btn btn-small btn-secondary" hidden data-bind="z-csv" href="#">CSV (Excel)</a>
+                    </div>
+                    <div class="receipt-wrap" data-bind="bo-receipt"><p class="muted">Kies een rapport of ticket.</p></div>
+                </div>
+            </div>
         </section>
 
         <section class="panel" data-panel="audit" hidden>

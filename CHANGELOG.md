@@ -5,10 +5,25 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 4 — afrekenen (voorstel)
-- Datamodelvoorstel `docs/datamodel/sprint-4-voorstel.md` (E1–E14): tickets met doorlopende
-  nummering, splitsen/samenvoegen, kortingen, kassalade, X/Z-rapporten, financieel journaal met
-  SHA-256-hashketen, `FiscalDevice`-interface als voorbereiding op GKS 2.0. Nog geen migraties.
+### Sprint 4 — afrekenen, kassalade, rapporten, financieel journaal
+- Datamodel goedgekeurd (E1–E14, E13 gewijzigd naar **58 mm**). Migraties `2026_11_21_000011`–`000014`.
+- **Afrekenen** op de kassa: rekening (pro forma, genummerd), splitsen per product, samenvoegen van
+  tafels, meerdere betalingen (kaart + cash, gelijk verdelen), korting per regel of ticket (reden +
+  managergoedkeuring), cash met snelbedragen, wisselgeld en **afronding op 5 cent**, fooi apart.
+- **Tickets**: nummering zonder gaten per vestiging en type, btw per label op ticketniveau, idempotent
+  (geen dubbele afrekening na netwerkfout), vermelding "GEEN GELDIG BTW-KASTICKET", afdrukken via de
+  browser op **58 mm**. Bestelling sluit vanzelf als alles betaald is; betaalde regels niet meer annuleerbaar.
+- **Terugbetaling**: creditticket (eigen reeks) met verwijzing, volledig of per stuk, nooit meer dan betaald.
+- **Kassalade** per toestel: wisselgeld, storten/opnemen/openen zonder verkoop (reden), sluiten met
+  telling per munt/biljet en verschil.
+- **X/Z-rapporten**: Z doorlopend genummerd, onveranderlijk, vereist gesloten lades en afgewerkte
+  bestellingen; daarna geen afrekening meer op die bedrijfsdag. Back-office: tabblad **Kassa &
+  rapporten** met Z-lijst, CSV (Excel), tickets per dag en **journaalcontrole**.
+- **Financieel journaal** met SHA-256-hashketen per vestiging; controle detecteert ook wijzigingen
+  in de tickettabellen (bv. via phpMyAdmin). `FiscalDevice`-interface voorbereid op GKS 2.0 (E1).
+- Nieuwe rechten: `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`,
+  `reports.view`, `reports.close_day`.
+- `docs/UPDATE-SPRINT-4.md` en optioneel script om alle producten op btw 0 % te zetten.
 
 ### Sprint 3b — drukte op de hosting
 - Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s;

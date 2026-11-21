@@ -98,10 +98,11 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 3)
+## Huidig schema (Sprint 1 t/m 4)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
-`docs/datamodel/sprint-2-voorstel.md` (C1–C9) en `docs/datamodel/sprint-3-voorstel.md` (D1–D12),
+`docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
+`docs/datamodel/sprint-4-voorstel.md` (E1–E14),
 met voorvoegsel `POS_`:
 
 | Tabel | Migratie | Inhoud |
@@ -122,6 +123,10 @@ met voorvoegsel `POS_`:
 | `POS_floor_areas`, `POS_tables`, `POS_device_production_areas`, `POS_locations.business_day_starts_at` | 2026_11_21_000008 | Zaalplan (standaardzone "Zaal"), wisseluur bedrijfsdag, afdelingen per keukenscherm |
 | `POS_order_counters`, `POS_orders`, `POS_order_batches`, `POS_order_sends`, `POS_order_lines`, `POS_order_line_modifiers`, `POS_order_events` | 2026_11_21_000009 | Bestellingen (UUID, max. 1 open per tafel), idempotente batches, verzendingen per afdeling/gang, append-only regels met prijs-/btw-momentopname, gebeurtenissen |
 | rechten | 2026_11_21_000010 | `orders.create`, `orders.void`, `kds.bump`, `floor.manage` op standaardrollen |
+| `POS_cash_sessions`, `POS_cash_movements` | 2026_11_21_000011 | Kassalade per toestel (max. 1 open, gegenereerde kolom + unieke sleutel), append-only bewegingen |
+| `POS_ticket_counters`, `POS_tickets`, `POS_ticket_lines`, `POS_ticket_vat`, `POS_ticket_payments` | 2026_11_21_000012 | Tickets (verkoop, terugbetaling, pro forma) met nummering zonder gaten per vestiging en type; regel = (deel van) een bestelregel; btw per label op ticketniveau; betalingen met wisselgeld en fooi |
+| `POS_journal_heads`, `POS_fiscal_journal`, `POS_z_reports`, `POS_locations.fiscal_mode` | 2026_11_21_000013 | Financieel journaal met SHA-256-hashketen, Z-rapporten (onveranderlijke momentopname), fiscale modus (`none`) |
+| rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):
 - samengestelde foreign keys `(organization_id, x_id)`: koppelingen tussen organisaties zijn onmogelijk;
@@ -140,12 +145,12 @@ Ontwerpprincipes voor volgende sprints:
   aanmaken (bestellingen, regels) een extra UUID (Sprint 3).
 - Bedragen: `BIGINT` in eurocent; btw-tarief en -bedrag **op de regel bewaard** (Sprint 3).
   Btw-bedrag uit een prijs incl. btw: `round(bruto × tarief / (1 + tarief))`, half naar boven, in
-  gehele centen (`App\Modules\Catalog\Vat`). Afronding per regel of per ticket nog te bevestigen
-  met de GKS-specificatie.
+  gehele centen (`App\Modules\Catalog\Vat`). **Per btw-label op ticketniveau** (E10, Sprint 4);
+  in GKS 2.0-modus berekent de FDM de btw.
 - Btw-tarieven wijzigen **alleen via een migratie** (nieuwe rij met nieuwe `valid_from`), nooit door
   een bestaande rij aan te passen.
-- Financiële records zijn **append-only**; correcties via tegenboekingen; hashketen in het
-  financiële journaal (Sprint 4).
+- Financiële records zijn **append-only**; correcties via tegenboekingen (creditticket); hashketen in
+  het financiële journaal (`POS_fiscal_journal`, Sprint 4).
 - Indexen op elke foreign key en op polling-cursors.
 
 ## Back-ups

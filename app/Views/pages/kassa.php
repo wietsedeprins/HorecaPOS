@@ -35,6 +35,9 @@
             <button type="button" class="btn" data-action="new-counter">+ Toog</button>
             <button type="button" class="btn" data-action="new-takeaway">+ Meenemen</button>
             <button type="button" class="btn btn-secondary" hidden data-action="availability">Uitverkocht</button>
+            <button type="button" class="btn btn-secondary" hidden data-action="drawer">Lade</button>
+            <button type="button" class="btn btn-secondary" hidden data-action="tickets">Tickets</button>
+            <button type="button" class="btn btn-secondary" hidden data-action="report">Rapport</button>
         </div>
         <div class="table-grid" data-bind="tables"></div>
         <h2 class="small-title" hidden data-bind="counter-title">Toog en meenemen</h2>
@@ -66,11 +69,90 @@
                     <button type="button" class="btn btn-big" data-action="send" disabled>Versturen</button>
                     <button type="button" class="btn btn-secondary" data-action="order-back">Terug</button>
                 </div>
+                <div class="toolbar" hidden data-bind="pay-actions">
+                    <button type="button" class="btn btn-big" data-action="checkout">Afrekenen</button>
+                    <button type="button" class="btn btn-secondary" data-action="proforma">Rekening</button>
+                </div>
                 <div class="toolbar" hidden data-bind="order-actions">
                     <button type="button" class="btn btn-secondary btn-small" data-action="move">Andere tafel</button>
                     <button type="button" class="btn btn-danger btn-small" data-action="cancel-order">Bestelling annuleren</button>
                 </div>
             </aside>
+        </div>
+    </section>
+
+    <!-- Afrekenen: regels kiezen (splitsen), samenvoegen, korting, betalingen -->
+    <section data-when="checkout" hidden>
+        <div class="checkout-layout">
+            <div class="panel">
+                <h2 data-bind="checkout-title">Afrekenen</h2>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-secondary btn-small" data-action="select-all">Alles</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-action="select-none">Niets</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-action="add-order">+ Tafel samenvoegen</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-action="ticket-discount">Korting op ticket</button>
+                </div>
+                <div data-bind="checkout-lines"></div>
+            </div>
+            <aside class="panel">
+                <div data-bind="checkout-sums"></div>
+                <h3 class="small-title" hidden data-bind="payments-title">Betalingen</h3>
+                <div data-bind="checkout-payments"></div>
+                <div class="pay-buttons">
+                    <button type="button" class="btn" data-action="pay-cash">Cash</button>
+                    <button type="button" class="btn" data-action="pay-card">Kaart</button>
+                    <button type="button" class="btn btn-secondary" data-action="pay-voucher">Bon</button>
+                    <button type="button" class="btn btn-secondary" data-action="pay-other">Overige</button>
+                </div>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-secondary btn-small" data-action="split-even">Gelijk verdelen</button>
+                    <span class="muted small" data-bind="split-hint"></span>
+                </div>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-big" hidden data-action="confirm-pay">Bevestigen</button>
+                    <button type="button" class="btn btn-secondary" data-action="checkout-back">Terug</button>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- Ticket (scherm + afdrukken, 58 mm) -->
+    <section class="panel" data-when="ticket" hidden>
+        <h1 data-bind="ticket-heading">Ticket</h1>
+        <div class="receipt-wrap" data-bind="ticket-receipt"></div>
+        <div class="toolbar">
+            <button type="button" class="btn btn-big" data-action="ticket-print">Afdrukken</button>
+            <button type="button" class="btn btn-danger" hidden data-action="ticket-refund">Terugbetalen</button>
+            <button type="button" class="btn btn-secondary" data-action="ticket-done">Klaar</button>
+        </div>
+    </section>
+
+    <!-- Kassalade -->
+    <section class="panel" data-when="drawer" hidden>
+        <h1>Kassalade</h1>
+        <div data-bind="drawer-body"></div>
+        <p><button type="button" class="btn btn-secondary" data-action="drawer-back">Terug</button></p>
+    </section>
+
+    <!-- Recente tickets -->
+    <section class="panel" data-when="tickets" hidden>
+        <h1>Tickets</h1>
+        <form class="toolbar" data-form="ticket-search">
+            <label class="inline">Ticketnummer <input type="number" name="number" min="1" inputmode="numeric"></label>
+            <button type="submit" class="btn btn-small">Zoeken</button>
+        </form>
+        <div class="list-buttons" data-bind="ticket-list"></div>
+        <p><button type="button" class="btn btn-secondary" data-action="tickets-back">Terug</button></p>
+    </section>
+
+    <!-- X/Z-rapport -->
+    <section class="panel" data-when="report" hidden>
+        <h1 data-bind="report-heading">Rapport</h1>
+        <div class="receipt-wrap" data-bind="report-receipt"></div>
+        <div class="toolbar">
+            <button type="button" class="btn" data-action="report-print">Afdrukken</button>
+            <button type="button" class="btn btn-danger" hidden data-action="close-day">Dag afsluiten (Z-rapport)</button>
+            <button type="button" class="btn btn-secondary" data-action="report-back">Terug</button>
         </div>
     </section>
 

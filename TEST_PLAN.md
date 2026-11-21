@@ -78,6 +78,47 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 4 (afrekenen, kassalade, rapporten, journaal)
+
+173 tests, 16 175 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:
+- **Rekenwerk** (unit): cash-afronding op 5 cent (alle eindcijfers, negatief), korting % en bedrag
+  (half naar boven, nooit meer dan het bedrag), verdeling met grootste rest (500 willekeurige gevallen:
+  som exact, geen deel groter dan zijn gewicht), btw per label op ticketniveau, canonieke JSON en hash.
+- **Afrekenen** (integratie): cash met afronding en wisselgeld; idempotent (zelfde `ticket_uuid` →
+  niets dubbel); bestelling sluit en tafel komt vrij; zonder open lade 409; bediening mag geen lade
+  openen; één open lade per toestel; splitsen per product met kaart + fooi en rest kaart + cash;
+  te veel kiezen 409; onvolledige betaling 422 zonder verloren ticketnummer; samenvoegen van twee
+  tafels; korting: reden verplicht, `approval_required`, eigen goedkeuring geweigerd, manager-PIN
+  ok, regels en btw tellen exact op tot het totaal, audit; pro forma genummerd zonder betaling;
+  terugbetaling per stuk en de rest, nooit meer dan betaald, cash uit de lade (afgerond);
+  annuleren van een (deels) betaalde regel of bestelling geweigerd; lade: storten/opnemen (te veel
+  opnemen geweigerd), openen zonder verkoop, sluiten met telling en verschil.
+- **X/Z**: X met betaalwijzen netto na terugbetaling en fooien apart; Z geweigerd met open lade of
+  open bestelling en voor bediening; Z #1, daarna afrekenen en tweede Z op dezelfde dag geweigerd;
+  volgende bedrijfsdag: nummering loopt door, Z #2 bevat alleen het nieuwe; back-office-lijst en CSV.
+- **Journaal**: intact na lade + 3 tickets; wijziging van een ticket in de tabel → breuk bij die
+  positie ("brontabel"); wijziging in het journaal → "Inhoud gewijzigd"; verwijderde laatste rij → breuk.
+  **Gelijktijdigheid**: met twee databaseverbindingen wacht het tweede toestel op de eerste
+  (lock wait), daarna sluit de keten lineair aan.
+- **Tenant-isolatie**: ander bedrijf ziet geen tickets/rapporten (404/403), kan niet terugbetalen
+  en kent de bestelregels niet.
+- **Upgradepad** Sprint 1 → 2 → 3 → 4 via phpMyAdmin-scripts: gegevens en eigen rollen blijven,
+  nieuwe rechten alleen op standaardrollen, `fiscal_mode = none`.
+
+Controle van de tests (mutaties, telkens teruggezet): zonder brontabelcontrole, zonder
+cash-afronding, zonder hoeveelheidscontrole, zonder Z-blokkade of zonder "betaalde regel niet
+annuleren" faalt telkens minstens één test.
+
+End-to-end in Chromium (lokaal, `php -S`): MFA in beheer, catalogus op btw D (0 %), lade openen
+(manager), bediening bestelt en rekent cash af (€ 20,97 → € 20,95, terug € 29,05), afdrukweergave
+toont alleen de bon (48 mm breed op 58 mm-papier), pro forma, twee tafels samengevoegd en gesplitst
+met 10 % korting goedgekeurd met manager-PIN, kaart + fooi, rest met een bon, terugbetaling van één
+pils, X-rapport, Z geweigerd zolang de lade open is, lade sluiten met telling (verschil € 2,45),
+Z-rapport #1, back-office: Z bekijken, journaal intact (8 registraties), CSV-download.
+Geen JavaScript- of CSP-fouten.
+
+Niet getest: echte bonprinter (Sprint 5), het printvenster zelf (alleen de afdrukweergave).
+
 ## Resultaten Sprint 3 (bestellen, keukenscherm, MFA)
 
 141 tests, 6498 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:
