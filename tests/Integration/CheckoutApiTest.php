@@ -111,6 +111,45 @@ final class CheckoutApiTest extends ApiTestCase
 
     // ---------------------------------------------------------------- tests
 
+    /** Sprint UI: tafeltegel toont wat nog open staat en wanneer er laatst besteld is; ★ Vaak volgt de verkoop. */
+    public function testFloorShowsOutstandingAndLastSendAndFavoritesFollowSales(): void
+    {
+        $this->setUpShop();
+        $tablet = $this->device();
+        $this->as($tablet, 'manager');
+        $favorites = $tablet->json('GET', '/api/v1/pos/favorites')['data'];
+        self::assertSame(200, $tablet->status());
+        self::assertSame([], $favorites['product_ids'], 'Nog niets verkocht: geen ★ Vaak');
+
+        $order = $this->order($tablet, 't1', 2, 1); // 2 pils + 1 steak
+        $this->order($tablet, 't2', 3, 0);          // 3 pils
+        $this->openDrawer($tablet);
+        $lines = $this->lines($order);
+        $this->pay($tablet, [['order_line_id' => $lines['Pils']['id'], 'quantity' => 2]], [['method' => 'card', 'amount_cents' => 666]]);
+        self::assertSame(201, $tablet->status());
+
+        $floor = $tablet->json('GET', '/api/v1/pos/floor')['data'];
+        $t1 = array_values(array_filter($floor['tables'], fn (array $t): bool => $t['id'] === $this->ids['t1']))[0]['order'];
+        self::assertSame(3066, $t1['total_cents']);
+        self::assertSame(2400, $t1['outstanding_cents'], 'Na de deelbetaling staat alleen de steak nog open');
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $t1['last_sent_at']);
+
+        $products = $this->db->query('SELECT p.name, p.id FROM POS_products p WHERE p.organization_id = ?', [$this->o['org']])->fetchAll(\PDO::FETCH_KEY_PAIR);
+        self::assertSame([(int) $products['Pils'], (int) $products['Steak']], $tablet->json('GET', '/api/v1/pos/favorites')['data']['product_ids'], 'Meest verkocht eerst (5 pils, 1 steak)');
+
+        // Geannuleerde regels tellen niet mee.
+        $this->as($tablet, 'manager');
+        $tablet->json('POST', '/api/v1/pos/lines/' . $lines['Steak']['id'] . '/void', ['reason' => 'Verkeerd getikt']);
+        self::assertSame(200, $tablet->status());
+        self::assertSame([(int) $products['Pils']], $tablet->json('GET', '/api/v1/pos/favorites')['data']['product_ids']);
+
+        // Alleen voor kassatoestellen, en alleen met een aangemelde medewerker.
+        $this->as($tablet, 'waiter');
+        $tablet->json('POST', '/api/v1/device/staff/lock');
+        $tablet->json('GET', '/api/v1/pos/favorites');
+        self::assertSame(401, $tablet->status());
+    }
+
     public function testFullCashPaymentRoundsToFiveCentsClosesOrderAndIsIdempotent(): void
     {
         $this->setUpShop();

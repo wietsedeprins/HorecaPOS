@@ -1,8 +1,19 @@
 # Sprint UI: voorstel om de bediening aangenamer te maken
 
-Status: **voorstel, wacht op akkoord**. Er zijn geen databasewijzigingen nodig: alle punten
-werken met wat er al is. Productkleuren en categoriekleuren staan bijvoorbeeld al in de catalogus,
-maar de kassa gebruikt ze nog niet.
+Status: **goedgekeurd (U1–U16) en gebouwd (2026-11-22)**. Eerst als klikbare mock-up
+(`docs/mockups/kassa-ui.html`), daarna in de echte kassa. Installatie: `docs/UPDATE-SPRINT-UI.md`.
+Er is geen databasewijziging nodig. Productkleuren en categoriekleuren stonden al in de
+catalogus; de kassa gebruikt ze nu.
+
+**Keuzes bij het bouwen:**
+- **U15**: de grenzen voor oranje en rood stel je **per keukenscherm** in (⏱, bewaard op dat
+  toestel), niet per afdeling in de database. Een keukenscherm toont meestal één afdeling, en
+  zo blijft het zonder databasewijziging.
+- **U7**: de tafeltegel toont na een deelbetaling het bedrag dat nog **open** staat.
+- **U9**: kortingen per regel blijven mogelijk. Een vast kortingsbedrag op een samengevoegde
+  regel geldt één keer; een percentage geldt voor alle stuks.
+- **U12**: op iPhone/iPad heeft de app op het beginscherm een eigen geheugen. Het toestel moet
+  er normaal opnieuw in gekoppeld worden.
 
 ## Wat ik nu zie (schermafdrukken iPhone 13 en iPad)
 

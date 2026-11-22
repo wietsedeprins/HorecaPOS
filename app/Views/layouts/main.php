@@ -14,10 +14,18 @@ $scripts = $scripts ?? ['app.js'];
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#14532d">
+    <!-- "Zet op beginscherm" / "App installeren": schermvullend met eigen icoon (geen offline-modus). -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="<?= $e($appName) ?>">
+    <link rel="manifest" href="<?= $e($asset('app/manifest.webmanifest')) ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= $e($asset('app/icon.svg')) ?>">
+    <link rel="apple-touch-icon" href="<?= $e($asset('app/apple-touch-icon.png')) ?>">
     <title><?= $e($appName) ?></title>
     <link rel="stylesheet" href="<?= $e($asset('css/app.css')) ?>">
 </head>
-<body data-base-path="<?= $e($basePath) ?>">
+<body data-base-path="<?= $e($basePath) ?>"<?= isset($bodyClass) ? ' class="' . $e($bodyClass) . '"' : '' ?>>
 <?= $content ?>
 <?php foreach ($scripts as $script): ?>
 <script src="<?= $e($asset('js/' . $script)) ?>" defer></script>

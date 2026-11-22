@@ -4,6 +4,7 @@
     <span class="topbar-actions">
         <span data-bind="clock"></span>
         <span data-bind="staff-name"></span>
+        <button type="button" class="btn btn-light" data-action="limits" aria-label="Wachttijden instellen">⏱</button>
         <button type="button" class="btn btn-light" data-action="staff">Aanmelden</button>
     </span>
 </header>
@@ -15,6 +16,12 @@
         <p><a class="btn" data-link="koppelen" href="#">Toestel koppelen</a> (kies type "Keuken-/barscherm" in beheer)</p>
     </section>
     <section data-when="board" hidden>
+        <p class="kds-legend" aria-hidden="true">
+            <span><i class="g"></i><span data-bind="limit-green"></span></span>
+            <span><i class="o"></i><span data-bind="limit-orange"></span></span>
+            <span><i class="r"></i><span data-bind="limit-red"></span></span>
+            <span>⏱ = grenzen aanpassen</span>
+        </p>
         <p class="muted center" hidden data-bind="empty">Geen openstaande bestellingen.</p>
         <div class="kds-board" data-bind="board"></div>
     </section>

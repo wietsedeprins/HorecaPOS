@@ -78,6 +78,65 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint UI (bediening gsm en tablet)
+
+**188 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Nieuw (integratie):**
+- vloer-API: `outstanding_cents` na een deelbetaling;
+- `last_sent_at` in UTC;
+- `GET /api/v1/pos/favorites`:
+  - leeg zonder verkoop;
+  - meest verkocht eerst;
+  - geannuleerde regels tellen niet mee;
+  - zonder aangemelde medewerker 401.
+
+**Nieuw (feature):**
+- `/kassa` en `/kds` hebben een manifest, een apple-touch-icon en een body-klasse;
+- geen inline scripts of `style="…"` (de CSP blijft streng);
+- het manifest is `standalone`, met een relatieve start-URL, en alle iconen bestaan.
+
+**End-to-end in Chromium (Playwright, geëmuleerde toestellen)**: iPhone 13, iPhone SE, Pixel 7
+en iPad liggend, tegen een lokale PHP-server met MariaDB. Per toestel doorlopen:
+1. koppelen en aanmelden met PIN;
+2. kassalade openen via ☰;
+3. bestellen met categorie-tabs, teller op de knop (Pils: 2);
+4. gsm: uitschuifpaneel openen, een regel naar links vegen en verwijderen (Kriek weg);
+5. versturen;
+6. tweede tafel via 🔍 zoeken ("cola");
+7. afrekenen:
+   - één product uitzetten;
+   - gsm: Verder →;
+   - Cash, € 20;
+   - € 11,10 te betalen, € 8,90 wisselgeld;
+8. bevestigingsscherm "Betaald" met wisselgeld € 8,90;
+9. de tafel toont daarna alleen de rest (€ 9,50);
+10. ticket, ticketlijst en X-rapport via ☰;
+11. thema Donker en letters Groot;
+12. ★ Vaak verschijnt op de volgende toestellen (na de eerste verkoop);
+13. keukenscherm met gekleurde koppen.
+
+**Layoutcontrole op elk scherm, alle geslaagd:**
+- geen horizontale overloop;
+- geen invoerveld kleiner dan 16 px (iOS-zoom);
+- elke zichtbare knop minstens 44 × 44 px.
+
+**Gevonden en opgelost tijdens het testen:**
+- oude bestelbalkregel uit Sprint 4b (negatieve marge) liet het bestelscherm opzij schuiven;
+- vegen dat op een knop begon, deed niets;
+- de klikblokkering na een veegbeweging blokkeerde ook "Verwijder";
+- te kleine knoppen (‹, Alles/Niets, 🖨, ⏱);
+- de afrekenregel was te vol op de gsm;
+- de tafeltegel toonde het totaal in plaats van de rest na een deelbetaling;
+- een melding bleef over het volgende scherm hangen.
+
+**Niet getest:**
+- echte Safari/WebKit op iPhone/iPad (niet beschikbaar in deze omgeving): een proef op het
+  eigen toestel blijft nodig (`docs/UPDATE-SPRINT-UI.md`, stap 5);
+- "Zet op beginscherm" en het eigen geheugen van de app op iOS;
+- Screen Wake Lock op echte toestellen;
+- trillen bij een fout (Android).
+
 ## Resultaten Sprint 5 (printen)
 
 186 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.

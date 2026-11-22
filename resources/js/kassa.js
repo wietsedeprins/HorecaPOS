@@ -1,4 +1,6 @@
-/* HorecaPOS - kassa/tablet: PIN, tafeloverzicht, bestellen, versturen, afrekenen, lade en rapporten. */
+/* HorecaPOS - kassa/tablet: PIN, tafeloverzicht, bestellen, versturen, afrekenen, lade en rapporten.
+   Sprint UI: gekleurde productknoppen, uitschuifpaneel op de gsm, twee kolommen op de tablet, ★ Vaak,
+   zoeken, vegen om te verwijderen, afrekenen in twee stappen, bevestigingsscherm, menu ☰. */
 (function () {
     'use strict';
 
@@ -6,31 +8,62 @@
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
     var msg = $('[data-bind="message"]');
+    var PHONE = window.matchMedia('(max-width: 760px)');
+    var LONG_MINUTES = 45; // tafel zonder nieuwe bestelling: ⏱ op de tegel (U7)
     var state = {
-        info: null, staff: null, selected: null, pin: '', lockTimer: null,
-        catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null, floorPauseUntil: 0,
+        info: null, staff: null, selected: null, pin: '', lockTimer: null, mode: null,
+        catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null, floorPauseUntil: 0, floorRenderedAt: 0,
         order: null, category: null, checkout: null, ticket: null, report: null,
-        printers: null, printerTimer: null, ticketPrinted: false
+        printers: null, printerTimer: null, ticketPrinted: false,
+        favorites: [], favoritesAt: 0, searching: false, search: '', bump: null, paidTimer: null
     };
 
     // ---------------------------------------------------------------- algemeen
 
+    var BACKABLE = ['pin', 'order', 'checkout', 'ticket', 'drawer', 'tickets', 'report', 'availability'];
+
     function show(mode) {
+        if (mode !== state.mode && Date.now() - toastShownAt > 600) { $('[data-bind="toast"]').hidden = true; }
+        state.mode = mode;
         Array.prototype.forEach.call(document.querySelectorAll('[data-when]'), function (n) {
             n.hidden = n.getAttribute('data-when') !== mode;
         });
         var staffMode = ['floor', 'order', 'availability', 'checkout', 'ticket', 'drawer', 'tickets', 'report'].indexOf(mode) !== -1;
         $('[data-staff-bar]').hidden = !staffMode;
+        $('[data-bind="main"]').classList.toggle('fill', mode === 'order' || mode === 'checkout');
+        $('[data-action="head-back"]').hidden = BACKABLE.indexOf(mode) === -1;
+        $('[data-action="search"]').hidden = mode !== 'order';
+        closeMenu();
+        if (mode !== 'order') { closeSheet(); }
+        if (['floor', 'tiles', 'pin', 'unpaired'].indexOf(mode) !== -1) { setTitle(deviceTitle()); }
         if (mode !== 'floor') { stopFloorPolling(); }
     }
+
+    function setTitle(text) { $('[data-bind="device-name"]').textContent = text; }
+
+    function deviceTitle() { return state.info ? state.info.location.name + ' · ' + state.info.device.name : 'HorecaPOS'; }
 
     function fail(err) {
         if (err && err.code === 'staff_locked') { toTiles(); return; }
         if (err && err.code === 'device_not_paired') { show('unpaired'); return; }
         api.message(msg, api.errorText(err));
+        api.buzz();
     }
 
-    function ok(text) { api.message(msg, text, true); }
+    var toastTimer = null;
+    var toastShownAt = 0;
+
+    /** Korte bevestiging die vanzelf verdwijnt; een eerdere foutmelding is dan achterhaald. */
+    function ok(text) {
+        api.message(msg, '');
+        var t = $('[data-bind="toast"]');
+        t.textContent = text;
+        t.hidden = false;
+        toastShownAt = Date.now();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.hidden = true; }, 2800);
+    }
+
     function can(p) { return state.staff && (state.staff.permissions || []).indexOf(p) !== -1; }
 
     function button(text, cls, onClick) {
@@ -38,6 +71,44 @@
         b.type = 'button';
         b.addEventListener('click', onClick);
         return b;
+    }
+
+    function isPhone() { return PHONE.matches; }
+
+    // ---------------------------------------------------------------- menu ☰ (U8, U11, U14)
+
+    function openMenu() {
+        $('[data-bind="menu"]').hidden = false;
+        $('.menu-backdrop').hidden = false;
+        $('[data-action="menu"]').setAttribute('aria-expanded', 'true');
+        renderPrefs();
+    }
+
+    function closeMenu() {
+        $('[data-bind="menu"]').hidden = true;
+        $('.menu-backdrop').hidden = true;
+        $('[data-action="menu"]').setAttribute('aria-expanded', 'false');
+    }
+
+    function renderPrefs() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pref]'), function (seg) {
+            var current = api.pref(seg.getAttribute('data-pref'));
+            Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+                var on = b.getAttribute('data-value') === current;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        });
+    }
+
+    function headBack() {
+        switch (state.mode) {
+            case 'pin': api.message(msg, ''); renderTiles(); break;
+            case 'order': orderBack(); break;
+            case 'checkout': checkoutBack(); break;
+            case 'availability': loadCatalog().then(showFloor); break;
+            default: showFloor();
+        }
     }
 
     // ---------------------------------------------------------------- keuzevenster
@@ -72,7 +143,9 @@
     function toTiles() {
         state.staff = null;
         clearTimeout(state.lockTimer);
+        api.keepAwake(false);
         closeModal();
+        hidePaid();
         if (state.info) { renderTiles(); } else { load(); }
     }
 
@@ -117,9 +190,11 @@
         $('[data-action="tickets"]').hidden = !can('payments.take');
         $('[data-action="report"]').hidden = !can('reports.view');
         api.message(msg, '');
-        loadCatalog().then(showFloor);
+        state.favoritesAt = 0;
+        loadCatalog().then(loadFavorites).then(showFloor);
         resetLockTimer();
         loadPrinters();
+        api.keepAwake(true); // U13: scherm blijft aan zolang iemand aangemeld is
         clearInterval(state.printerTimer);
         state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); } }, 20000);
     }
@@ -155,7 +230,16 @@
 
     function groupById(id) { return state.catalog.modifier_groups.filter(function (g) { return g.id === id; })[0]; }
 
-    // ---------------------------------------------------------------- tafeloverzicht
+    /** Meest verkochte producten (laatste 30 dagen) voor de tab ★ Vaak; hoogstens elke 10 min opnieuw. */
+    function loadFavorites() {
+        if (Date.now() - state.favoritesAt < 600000) { return Promise.resolve(); }
+        return api.get('/api/v1/pos/favorites').then(function (d) {
+            state.favorites = d.product_ids || [];
+            state.favoritesAt = Date.now();
+        }, function () { /* geen ★ Vaak: geen probleem */ });
+    }
+
+    // ---------------------------------------------------------------- tafeloverzicht (U7)
 
     function showFloor() {
         state.order = null;
@@ -171,7 +255,11 @@
         if (!force && Date.now() < state.floorPauseUntil) { return Promise.resolve(); } // hosting vroeg om te wachten
         return api.getConditional('/api/v1/pos/floor', force ? null : state.floorEtag).then(function (r) {
             state.floorPauseUntil = 0;
-            if (r.notModified) { return; }
+            if (r.notModified) {
+                // Niets nieuw, maar de minuten op de tegels lopen door.
+                if (Date.now() - state.floorRenderedAt > 30000 && state.floor) { renderFloor(); }
+                return;
+            }
             state.floor = r.data;
             state.floorEtag = r.etag;
             renderFloor();
@@ -191,11 +279,18 @@
     }
 
     function orderTile(label, summary, onClick) {
-        var b = button('', 'table-tile' + (summary ? ' busy' : ' free') + (summary && summary.ready ? ' ready' : ''), onClick);
-        b.appendChild(el('span', label, 'table-name'));
+        var minutes = summary ? minutesSince(summary.last_sent_at || summary.opened_at) : 0;
+        var long = summary && !summary.ready && minutes >= LONG_MINUTES;
+        var b = button('', 'table-tile' + (summary ? ' busy' : ' free') + (summary && summary.ready ? ' ready' : '') + (long ? ' long' : ''), onClick);
+        var name = el('span', label, 'table-name');
+        if (summary && summary.ready) { name.appendChild(el('span', '🔔')); }
+        b.appendChild(name);
         if (summary) {
-            b.appendChild(el('span', '#' + summary.number + ' · ' + api.euro(summary.total_cents), 'table-info'));
-            b.appendChild(el('span', (summary.ready ? 'KLAAR · ' : '') + minutesSince(summary.opened_at) + ' min', 'table-info'));
+            var open = summary.outstanding_cents !== undefined ? summary.outstanding_cents : summary.total_cents;
+            var partial = open !== summary.total_cents;
+            b.appendChild(el('span', api.euro(open), 'table-amount'));
+            b.appendChild(el('span', summary.ready ? '🔔 Klaar in keuken' : (long ? '⏱ ' + minutes + ' min niets besteld' : (partial ? 'rest · ' + minutes + ' min' : minutes + ' min geleden')), 'table-info'));
+            b.setAttribute('aria-label', label + ', bezet, ' + api.euro(open) + (summary.ready ? ', klaar in keuken' : ''));
         } else {
             b.appendChild(el('span', 'vrij', 'table-info'));
         }
@@ -204,13 +299,17 @@
 
     function renderFloor() {
         var f = state.floor;
+        state.floorRenderedAt = Date.now();
         var zones = $('[data-bind="zones"]');
         zones.textContent = '';
-        if (state.zone === null && f.areas.length) { state.zone = f.areas[0].id; }
-        f.areas.forEach(function (a) {
-            var t = button(a.name, 'tab' + (a.id === state.zone ? ' active' : ''), function () { state.zone = a.id; renderFloor(); });
-            zones.appendChild(t);
-        });
+        if ((state.zone === null || !f.areas.some(function (a) { return a.id === state.zone; })) && f.areas.length) { state.zone = f.areas[0].id; }
+        if (f.areas.length > 1) {
+            f.areas.forEach(function (a) {
+                zones.appendChild(button(a.name, 'tab' + (a.id === state.zone ? ' active' : ''), function () { state.zone = a.id; renderFloor(); }));
+            });
+        } else if (f.areas.length === 1) {
+            zones.appendChild(el('span', f.areas[0].name, 'zone-name'));
+        }
         var grid = $('[data-bind="tables"]');
         grid.textContent = '';
         f.tables.filter(function (t) { return t.area_id === state.zone; }).forEach(function (t) {
@@ -219,9 +318,9 @@
         if (!f.tables.length) { grid.appendChild(el('p', 'Nog geen tafels. Een beheerder voegt ze toe in Beheer → Zaalplan.', 'muted')); }
         var counter = $('[data-bind="counter-orders"]');
         counter.textContent = '';
-        $('[data-bind="counter-title"]').hidden = f.counter_orders.length === 0;
+        $('[data-bind="counter-box"]').hidden = f.counter_orders.length === 0;
         f.counter_orders.forEach(function (o) {
-            counter.appendChild(orderTile(o.order_type === 'take_away' ? 'Meenemen' : 'Toog', o, function () { openExisting(o.uuid); }));
+            counter.appendChild(orderTile((o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, o, function () { openExisting(o.uuid); }));
         });
     }
 
@@ -256,12 +355,62 @@
         return state.order.meta.order_type === 'take_away' ? 'take_away' : 'eat_in';
     }
 
+    function whereLabel() {
+        var o = state.order;
+        var view = o.view;
+        if (o.meta.order_type === 'table') { return 'Tafel ' + (view && view.table ? view.table.name : o.meta.tableName); }
+        return (o.meta.order_type === 'take_away' ? 'Meenemen' : 'Toog') + (view ? ' #' + view.number : '');
+    }
+
     function showOrder() {
         api.message(msg, '');
         show('order');
-        if (!state.category && state.catalog && state.catalog.categories.length) { state.category = state.catalog.categories[0].id; }
+        state.searching = false;
+        state.search = '';
+        $('[data-bind="search-row"]').hidden = true;
+        $('[data-bind="search"]').value = '';
+        var tabs = menuTabs();
+        state.category = tabs.length ? tabs[0].id : null; // altijd beginnen bij ★ Vaak (of de eerste categorie)
+        $('[data-bind="order-scroll"]').scrollTop = 0;
         renderMenu();
         renderTicket();
+    }
+
+    function categoryById(id) { return state.catalog.categories.filter(function (c) { return c.id === id; })[0]; }
+
+    function favoriteProducts() {
+        var byId = {};
+        state.catalog.products.forEach(function (p) { byId[p.id] = p; });
+        return state.favorites.map(function (id) { return byId[id]; }).filter(Boolean);
+    }
+
+    function menuTabs() {
+        if (!state.catalog) { return []; }
+        var tabs = favoriteProducts().length ? [{ id: 'fav', name: '★ Vaak', color: null }] : [];
+        return tabs.concat(state.catalog.categories);
+    }
+
+    function productColor(p) {
+        if (p.color) { return p.color; }
+        var c = categoryById(p.category_id);
+        return c ? c.color : null;
+    }
+
+    /** Zoeken zonder hoofdletters of accenten: "creme" vindt "Crème brûlée". */
+    function fold(text) { return String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+    function visibleProducts() {
+        var all = state.catalog.products;
+        if (state.searching && state.search.trim()) {
+            var q = fold(state.search.trim());
+            return all.filter(function (p) { return fold(p.name).indexOf(q) !== -1 || fold(p.button_label).indexOf(q) !== -1; });
+        }
+        if (state.category === 'fav') { return favoriteProducts(); }
+        return all.filter(function (p) { return p.category_id === state.category; });
+    }
+
+    function draftCount(productId) {
+        return state.order.draft.filter(function (d) { return d.product_id === productId; }).reduce(function (s, d) { return s + d.quantity; }, 0);
     }
 
     function renderMenu() {
@@ -273,15 +422,55 @@
             products.appendChild(el('p', 'De catalogus is leeg. Voeg producten toe in Beheer → Catalogus.', 'muted'));
             return;
         }
-        state.catalog.categories.forEach(function (c) {
-            cats.appendChild(button(c.name, 'tab' + (c.id === state.category ? ' active' : ''), function () { state.category = c.id; renderMenu(); }));
+        var searchingText = state.searching && state.search.trim() !== '';
+        menuTabs().forEach(function (c) {
+            var t = button(c.name, 'cat-tab' + (!searchingText && c.id === state.category ? ' active' : ''), function () {
+                state.category = c.id;
+                if (state.searching) { closeSearch(); }
+                $('[data-bind="order-scroll"]').scrollTop = 0;
+                renderMenu();
+            });
+            if (c.color) { t.style.setProperty('--c', c.color); }
+            cats.appendChild(t);
         });
-        state.catalog.products.filter(function (p) { return p.category_id === state.category; }).forEach(function (p) {
-            var available = p.variants.some(function (v) { return v.is_available; });
-            var b = button(p.button_label, 'tile product-tile' + (available ? '' : ' tile-soldout'), function () { pickProduct(p); });
-            b.disabled = !available;
+        var list = visibleProducts();
+        if (!list.length) {
+            products.appendChild(el('p', searchingText ? 'Geen product gevonden voor "' + state.search.trim() + '".' : 'Geen producten in deze categorie.', 'muted'));
+        }
+        list.forEach(function (p) {
+            var available = p.variants.filter(function (v) { return v.is_available; });
+            var b = button('', 'ptile' + (available.length ? '' : ' soldout') + (state.bump === p.id ? ' bump' : ''), function () { pickProduct(p); });
+            var color = productColor(p);
+            if (color) { b.style.setProperty('--c', color); }
+            b.appendChild(el('span', p.button_label, 'ptile-name'));
+            var price = '';
+            if (!available.length) { price = 'uitverkocht'; }
+            else if (available.length === 1) { price = api.euro(priceOf(available[0])); }
+            else { price = 'vanaf ' + api.euro(Math.min.apply(null, available.map(priceOf))); }
+            b.appendChild(el('span', price, 'ptile-price'));
+            var n = draftCount(p.id);
+            if (n) { b.appendChild(el('span', String(n), 'ptile-badge')); }
+            b.disabled = !available.length;
             products.appendChild(b);
         });
+        state.bump = null;
+    }
+
+    function openSearch() {
+        state.searching = true;
+        $('[data-bind="search-row"]').hidden = false;
+        var input = $('[data-bind="search"]');
+        input.value = state.search;
+        $('[data-bind="order-scroll"]').scrollTop = 0;
+        input.focus();
+        renderMenu();
+    }
+
+    function closeSearch() {
+        state.searching = false;
+        state.search = '';
+        $('[data-bind="search"]').value = '';
+        $('[data-bind="search-row"]').hidden = true;
     }
 
     function priceOf(variant) { return serviceMode() === 'take_away' ? variant.take_away_price_cents : variant.price_cents; }
@@ -340,34 +529,92 @@
         if (existing) { existing.quantity++; }
         else {
             state.order.draft.push({
-                key: keyStr, variant_id: v.id, quantity: 1, modifiers: modifiers, note: '', course: course ? parseInt(course, 10) : null,
-                label: p.button_label + (v.name ? ' ' + v.name : ''),
+                key: keyStr, product_id: p.id, variant_id: v.id, quantity: 1, modifiers: modifiers, note: '', course: course ? parseInt(course, 10) : null,
+                label: p.button_label + (v.name ? ' ' + v.name : ''), area: areaName(p.production_area_id),
                 unit_cents: priceOf(v) + modifiers.reduce(function (s, m) { return s + m.price_delta_cents; }, 0)
             });
         }
         state.order.batch = null; // inhoud gewijzigd: nieuwe verzending
-        renderTicket();
+        state.bump = p.id;
+        draftChanged();
+    }
+
+    function areaName(id) {
+        var a = (state.catalog.areas || []).filter(function (x) { return x.id === id; })[0];
+        return a ? a.name : '';
+    }
+
+    function draftChanged() { renderMenu(); renderTicket(); }
+
+    function removeDraft(d) {
+        var o = state.order;
+        var i = o.draft.indexOf(d);
+        if (i !== -1) { o.draft.splice(i, 1); }
+        o.batch = null;
+        draftChanged();
+    }
+
+    function draftLine(d) {
+        var o = state.order;
+        var li = el('li', null, 'dline');
+        li.appendChild(button('Verwijder', 'dline-del', function () { removeDraft(d); }));
+        var inner = el('div', null, 'dline-inner');
+        var name = el('span', d.label, 'dline-name');
+        var extra = [];
+        if (d.modifiers.length) { extra.push(d.modifiers.map(function (m) { return m.name; }).join(', ')); }
+        if (d.course) { extra.push('gang ' + d.course); }
+        if (d.note) { extra.push('“' + d.note + '”'); }
+        if (!extra.length && d.area) { extra.push(d.area); }
+        name.appendChild(el('small', extra.join(' · ')));
+        inner.appendChild(name);
+        var minus = button('−', 'step-btn', function () {
+            d.quantity--;
+            if (d.quantity <= 0) { removeDraft(d); return; }
+            o.batch = null;
+            draftChanged();
+        });
+        minus.setAttribute('aria-label', 'Eén ' + d.label + ' minder');
+        inner.appendChild(minus);
+        inner.appendChild(el('span', String(d.quantity), 'qty'));
+        var plus = button('+', 'step-btn', function () { d.quantity++; o.batch = null; draftChanged(); });
+        plus.setAttribute('aria-label', 'Eén ' + d.label + ' meer');
+        inner.appendChild(plus);
+        inner.appendChild(el('span', api.euro(d.unit_cents * d.quantity), 'dline-amount'));
+        var note = button('✎', 'step-btn small', function () {
+            var text = window.prompt('Opmerking voor de keuken (bv. "zonder ui"):', d.note || '');
+            if (text !== null) { d.note = text.slice(0, 120); o.batch = null; renderTicket(); }
+        });
+        note.setAttribute('aria-label', 'Opmerking bij ' + d.label);
+        inner.appendChild(note);
+        li.appendChild(inner);
+        return li;
     }
 
     function renderTicket() {
         var o = state.order;
         var view = o.view;
-        var where = o.meta.order_type === 'table' ? 'Tafel ' + (view && view.table ? view.table.name : o.meta.tableName) : (o.meta.order_type === 'take_away' ? 'Meenemen' : 'Toog');
-        $('[data-bind="order-title"]').textContent = where + (view ? ' · #' + view.number : ' · nieuw');
+        var where = whereLabel();
+        if (state.mode === 'order') { setTitle(where); }
+        $('[data-bind="order-title"]').textContent = where + (view ? (o.meta.order_type === 'table' ? ' · #' + view.number : '') : ' · nieuw');
         $('[data-bind="order-sub"]').textContent = serviceMode() === 'take_away' ? 'Meenemen (btw meenemen)' : 'Ter plaatse';
         $('[data-bind="order-actions"]').hidden = !view;
-        $('[data-bind="pay-actions"]').hidden = !view || view.status !== 'open' || !can('payments.take') || o.draft.length > 0;
+        var canPay = !!view && view.status === 'open' && can('payments.take');
+        $('[data-action="checkout"]').hidden = !canPay || o.draft.length > 0;
+        $('[data-action="proforma"]').hidden = !canPay;
         $('[data-action="move"]').hidden = !view || view.order_type !== 'table';
         $('[data-action="merge"]').hidden = !view || view.status !== 'open' || !can('orders.create');
 
         var sent = $('[data-bind="sent-lines"]');
         sent.textContent = '';
         var total = view ? view.total_cents : 0;
+        $('[data-bind="sent-title"]').hidden = !view || !view.sends.length;
         if (view) {
             view.sends.forEach(function (s) {
                 var head = el('li', (s.area || 'Zonder bereiding') + (s.course ? ' · gang ' + s.course : '') + ' · ' + ({ new: 'nieuw', in_progress: 'in bereiding', ready: 'KLAAR', served: 'opgediend' })[s.status], 'send-head status-' + s.status);
                 if (state.printers && state.printers.problems !== undefined && can('orders.create')) {
-                    head.appendChild(button('🖨', 'btn btn-small btn-secondary', function () { reprintSend(s.id); }));
+                    var rp = button('🖨', 'btn btn-small btn-outline', function () { reprintSend(s.id); });
+                    rp.setAttribute('aria-label', 'Bon opnieuw afdrukken');
+                    head.appendChild(rp);
                 }
                 if (s.status === 'ready') {
                     head.appendChild(button('Opgediend', 'btn btn-small', function () {
@@ -376,14 +623,16 @@
                 }
                 sent.appendChild(head);
                 s.lines.forEach(function (l) {
-                    var text = l.quantity + '× ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '')
+                    var text = l.quantity + ' × ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '')
                         + (l.modifiers.length ? ' (' + l.modifiers.map(function (m) { return m.name; }).join(', ') + ')' : '')
                         + (l.note ? ' — ' + l.note : '');
                     var li = el('li', null, 'ticket-line' + (l.voided_at ? ' voided' : ''));
                     li.appendChild(el('span', text + (l.paid_quantity ? ' · ' + l.paid_quantity + ' betaald' : '')));
                     li.appendChild(el('span', api.euro(l.line_total_cents), 'amount'));
                     if (!l.voided_at && view.status === 'open' && !l.paid_quantity) {
-                        li.appendChild(button('✕', 'btn btn-small btn-secondary', function () { voidLine(l); }));
+                        var x = button('✕', 'step-btn small', function () { voidLine(l); });
+                        x.setAttribute('aria-label', 'Regel annuleren: ' + l.product_name);
+                        li.appendChild(x);
                     }
                     sent.appendChild(li);
                 });
@@ -393,30 +642,105 @@
         var draft = $('[data-bind="draft-lines"]');
         draft.textContent = '';
         $('[data-bind="draft-title"]').hidden = o.draft.length === 0;
+        $('[data-bind="swipe-tip"]').hidden = o.draft.length === 0 || !isPhone();
         o.draft.forEach(function (d) {
             total += d.unit_cents * d.quantity;
-            var li = el('li', null, 'ticket-line');
-            li.appendChild(el('span', d.quantity + '× ' + d.label + (d.modifiers.length ? ' (' + d.modifiers.map(function (m) { return m.name; }).join(', ') + ')' : '')
-                + (d.course ? ' · gang ' + d.course : '') + (d.note ? ' — ' + d.note : '')));
-            li.appendChild(el('span', api.euro(d.unit_cents * d.quantity), 'amount'));
-            li.appendChild(button('−', 'btn btn-small btn-secondary', function () {
-                d.quantity--;
-                if (d.quantity <= 0) { o.draft.splice(o.draft.indexOf(d), 1); }
-                o.batch = null;
-                renderTicket();
-            }));
-            li.appendChild(button('+', 'btn btn-small btn-secondary', function () { d.quantity++; o.batch = null; renderTicket(); }));
-            li.appendChild(button('✎', 'btn btn-small btn-secondary', function () {
-                var note = window.prompt('Opmerking voor de keuken (bv. "zonder ui"):', d.note || '');
-                if (note !== null) { d.note = note.slice(0, 120); o.batch = null; renderTicket(); }
-            }));
-            draft.appendChild(li);
+            draft.appendChild(draftLine(d));
         });
+        $('[data-bind="order-empty"]').hidden = o.draft.length > 0 || (!!view && view.sends.length > 0);
         $('[data-bind="order-total"]').textContent = api.euro(total) + (view && view.outstanding_cents !== view.total_cents ? ' · open ' + api.euro(view.outstanding_cents) : '');
-        $('[data-action="send"]').disabled = o.draft.length === 0;
         var newCount = o.draft.reduce(function (s, d) { return s + d.quantity; }, 0);
-        $('[data-bind="order-bar-total"]').textContent = api.euro(total) + (newCount ? ' · ' + newCount + ' nieuw' : '');
+        var send = $('[data-action="send"]');
+        send.disabled = o.draft.length === 0;
+        send.textContent = newCount ? 'Versturen (' + newCount + ')' : 'Versturen';
+        $('[data-bind="order-bar-total"]').textContent = where + ' · ' + api.euro(total);
+        $('[data-bind="order-bar-hint"]').textContent = (newCount ? newCount + ' nieuw' : 'niets nieuw') + ' · bekijken ▴';
         $('[data-action="order-bar-send"]').disabled = o.draft.length === 0;
+    }
+
+    // ---------------------------------------------------------------- uitschuifpaneel (gsm) en vegen
+
+    function openSheet() {
+        $('[data-bind="order-panel"]').classList.add('open');
+        $('.sheet-backdrop').hidden = false;
+    }
+
+    function closeSheet() {
+        var panel = $('[data-bind="order-panel"]');
+        panel.classList.remove('open');
+        panel.style.transform = '';
+        $('.sheet-backdrop').hidden = true;
+    }
+
+    function orderBack() {
+        if (state.order && state.order.draft.length && !window.confirm('Niet-verstuurde regels verwijderen?')) { return; }
+        showFloor();
+    }
+
+    var swipe = null;
+    var drag = null;
+    var swipeEndedAt = 0;
+
+    function setupGestures() {
+        var lines = $('[data-bind="draft-lines"]');
+        lines.addEventListener('pointerdown', function (ev) {
+            if (ev.target.closest('.dline-del')) { return; }
+            var inner = ev.target.closest('.dline-inner');
+            if (!inner) { return; }
+            swipe = { inner: inner, li: inner.parentNode, x: ev.clientX, y: ev.clientY, dx: 0, moved: false, open: inner.parentNode.classList.contains('open'), target: ev.target.closest('button') };
+            inner.style.transition = 'none';
+        });
+        // Na een veegbeweging die op een knop begon: die tik niet uitvoeren.
+        lines.addEventListener('click', function (ev) {
+            if (ev.target.closest('.dline-del')) { return; }
+            if (swipeEndedAt && Date.now() - swipeEndedAt < 350) { ev.stopPropagation(); ev.preventDefault(); }
+        }, true);
+        var grab = $('[data-bind="sheet-grab"]');
+        grab.addEventListener('pointerdown', function (ev) {
+            drag = { y: ev.clientY, dy: 0, panel: $('[data-bind="order-panel"]') };
+            drag.panel.style.transition = 'none';
+            if (grab.setPointerCapture) { grab.setPointerCapture(ev.pointerId); }
+        });
+        window.addEventListener('pointermove', function (ev) {
+            if (swipe) {
+                var raw = ev.clientX - swipe.x;
+                if (!swipe.moved && Math.abs(ev.clientY - swipe.y) > Math.abs(raw) && Math.abs(ev.clientY - swipe.y) > 8) { endSwipe(true); return; } // verticaal scrollen
+                if (Math.abs(raw) > 6) { swipe.moved = true; }
+                var w = swipe.li.querySelector('.dline-del').offsetWidth || 96;
+                swipe.dx = Math.max(-w * 1.2, Math.min(0, raw + (swipe.open ? -w : 0)));
+                swipe.inner.style.transform = 'translateX(' + swipe.dx + 'px)';
+            } else if (drag) {
+                drag.dy = Math.max(0, ev.clientY - drag.y);
+                drag.panel.style.transform = 'translateY(' + drag.dy + 'px)';
+            }
+        });
+        var end = function () {
+            if (swipe) { endSwipe(false); }
+            if (drag) {
+                var panel = drag.panel;
+                panel.style.transition = '';
+                if (drag.dy > 80) { closeSheet(); } else { panel.style.transform = ''; }
+                drag = null;
+            }
+        };
+        window.addEventListener('pointerup', end);
+        window.addEventListener('pointercancel', end);
+    }
+
+    function endSwipe(cancel) {
+        var s = swipe;
+        swipe = null;
+        s.inner.style.transition = '';
+        s.inner.style.transform = '';
+        if (cancel) { return; }
+        var w = s.li.querySelector('.dline-del').offsetWidth || 96;
+        Array.prototype.forEach.call(document.querySelectorAll('.dline.open'), function (li) { if (li !== s.li) { li.classList.remove('open'); } });
+        if (!s.moved) {
+            if (s.open && !s.target) { s.li.classList.remove('open'); }
+            return;
+        }
+        swipeEndedAt = Date.now();
+        s.li.classList.toggle('open', s.dx < -w / 2);
     }
 
     function send() {
@@ -583,10 +907,212 @@
 
     function startCheckout() {
         var view = state.order.view;
-        state.checkout = { orders: [view], lines: openLines(view), discount: null, reason: null, payments: [], uuid: null, split: null };
-        if (!state.checkout.lines.length) { ok('Alles is al afgerekend.'); return; }
-        renderCheckout();
+        state.checkout = { orders: [view], lines: openLines(view), discount: null, reason: null, payments: [], uuid: null, split: null, step: 1, cashOpen: false, cashExact: true };
+        if (!state.checkout.lines.length) { ok('Alles is al afgerekend.'); state.checkout = null; return; }
         show('checkout');
+        setTitle('Afrekenen · ' + whereLabel());
+        renderCheckout();
+    }
+
+    function orderLabel(o) { return o.table ? 'tafel ' + o.table.name : '#' + o.number; }
+
+    /** Zelfde product (zelfde prijs, zelfde bestelling) samen op één regel, ook na tafels samenvoegen (U9). */
+    function checkoutGroups() {
+        var c = state.checkout;
+        var groups = [];
+        var byKey = {};
+        c.lines.forEach(function (x) {
+            var key = lineLabel(x.line) + '|' + x.unit + '|' + x.order.uuid;
+            if (!byKey[key]) {
+                byKey[key] = { label: lineLabel(x.line), unit: x.unit, order: x.order, items: [] };
+                groups.push(byKey[key]);
+            }
+            byKey[key].items.push(x);
+        });
+        groups.forEach(function (g) {
+            g.qty = g.items.reduce(function (s, x) { return s + x.qty; }, 0);
+            g.max = g.items.reduce(function (s, x) { return s + x.max; }, 0);
+            g.discount = g.items.filter(function (x) { return x.discount; }).map(function (x) { return x.discount; })[0] || null;
+        });
+        return groups;
+    }
+
+    function groupSet(g, all) { g.items.forEach(function (x) { x.qty = all ? x.max : 0; }); changed(); renderCheckout(); }
+
+    function groupStep(g, delta) {
+        var items = delta > 0 ? g.items : g.items.slice().reverse();
+        var x = items.filter(function (i) { return delta > 0 ? i.qty < i.max : i.qty > 0; })[0];
+        if (!x) { return; }
+        x.qty += delta;
+        changed();
+        renderCheckout();
+    }
+
+    function groupDiscount(g) {
+        askDiscount('Korting op ' + g.label, g.discount, function (d) {
+            // Percentage op alle stuks; een vast bedrag één keer (op de eerste regel van de groep).
+            g.items.forEach(function (x, i) { x.discount = d && (d.type === 'percent' || i === 0) ? d : null; });
+            changed();
+            renderCheckout();
+        });
+    }
+
+    function payRow(g, locked) {
+        var c = state.checkout;
+        var row = el('div', null, 'pay-row' + (g.qty ? '' : ' off'));
+        var chk = button(g.qty ? '✓' : '', 'chk' + (g.qty ? ' on' : ''), function () { groupSet(g, !g.qty); });
+        chk.setAttribute('aria-label', g.label + (g.qty ? ': niet meenemen' : ': meenemen'));
+        chk.disabled = locked;
+        row.appendChild(chk);
+        var name = button(g.label, 'pay-name', function () { groupSet(g, !g.qty); });
+        name.disabled = locked;
+        var small = g.max > 1 ? g.qty + ' van ' + g.max : (g.qty ? 'mee' : 'niet mee');
+        if (g.order !== c.orders[0]) { small += ' · ' + orderLabel(g.order); }
+        if (g.discount) { small += ' · korting ' + (g.discount.type === 'percent' ? g.discount.value + '%' : api.euro(g.discount.value)); }
+        name.appendChild(el('small', small));
+        row.appendChild(name);
+        var ctl = el('span', null, 'pay-ctl');
+        if (g.max > 1) {
+            var step = el('span', null, 'step');
+            var minus = button('−', 'step-btn', function () { groupStep(g, -1); });
+            minus.setAttribute('aria-label', 'Eén ' + g.label + ' minder');
+            var plus = button('+', 'step-btn', function () { groupStep(g, 1); });
+            plus.setAttribute('aria-label', 'Eén ' + g.label + ' meer');
+            minus.disabled = locked || g.qty === 0;
+            plus.disabled = locked || g.qty === g.max;
+            step.appendChild(minus);
+            step.appendChild(el('span', String(g.qty), 'qty'));
+            step.appendChild(plus);
+            ctl.appendChild(step);
+        }
+        var pct = button('%', 'step-btn small', function () { groupDiscount(g); });
+        pct.setAttribute('aria-label', 'Korting op ' + g.label);
+        pct.disabled = locked;
+        ctl.appendChild(pct);
+        row.appendChild(ctl);
+        row.appendChild(el('span', api.euro(g.unit * (g.qty || g.max)), 'amount'));
+        return row;
+    }
+
+    function renderCheckout() {
+        var c = state.checkout;
+        var calc = computeCheckout();
+        var screen = $('[data-when="checkout"]');
+        screen.setAttribute('data-step', String(c.step));
+        var box = $('[data-bind="checkout-lines"]');
+        box.textContent = '';
+        var locked = c.payments.length > 0; // na een eerste betaling ligt de selectie vast
+        checkoutGroups().forEach(function (g) { box.appendChild(payRow(g, locked)); });
+        ['select-all', 'select-none', 'add-order', 'ticket-discount'].forEach(function (a) { $('[data-action="' + a + '"]').disabled = locked; });
+        $('[data-bind="step1-total"]').textContent = api.euro(calc.total);
+        $('[data-action="checkout-next"]').disabled = calc.rows.length === 0;
+
+        var remaining = Math.max(calc.remaining, 0);
+        var cashDue = roundCash(remaining);
+        $('[data-bind="due-label"]').textContent = calc.paid ? 'Nog te betalen' : 'Te betalen';
+        $('[data-bind="due-amount"]').textContent = api.euro(c.cashOpen ? cashDue : remaining);
+        $('[data-bind="due-sub"]').textContent = remaining > 0 && cashDue !== remaining
+            ? (c.cashOpen ? 'afgerond voor cash (was ' + api.euro(remaining) + ')' : 'cash: ' + api.euro(cashDue))
+            : '';
+
+        var sums = $('[data-bind="checkout-sums"]');
+        sums.textContent = '';
+        if (calc.discount) {
+            sumRow(sums, 'Subtotaal', api.euro(calc.gross));
+            sumRow(sums, 'Korting' + (c.discount ? ' (ticket ' + (c.discount.type === 'percent' ? c.discount.value + '%' : api.euro(c.discount.value)) + ')' : ''), '-' + api.euro(calc.discount));
+        }
+        if (calc.discount || calc.paid) { sumRow(sums, 'Totaal', api.euro(calc.total), 'big'); }
+        if (calc.paid) { sumRow(sums, 'Al betaald', api.euro(calc.paid)); }
+
+        var pays = $('[data-bind="checkout-payments"]');
+        pays.textContent = '';
+        $('[data-bind="payments-title"]').hidden = c.payments.length === 0;
+        c.payments.forEach(function (p, i) {
+            var row = el('div', null, 'pay-line');
+            row.appendChild(el('span', receipt.methods[p.method] + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
+            row.appendChild(el('span', api.euro(p.amount_cents), 'amount'));
+            var x = button('✕', 'step-btn small', function () { c.payments.splice(i, 1); changed(); renderCheckout(); });
+            x.setAttribute('aria-label', 'Betaling verwijderen');
+            row.appendChild(x);
+            pays.appendChild(row);
+        });
+        var nothing = calc.rows.length === 0;
+        ['pay-cash', 'pay-card', 'pay-voucher', 'pay-other'].forEach(function (a) { $('[data-action="' + a + '"]').disabled = nothing || calc.remaining <= 0; });
+        $('[data-action="pay-cash"]').classList.toggle('active', c.cashOpen);
+        if (calc.remaining <= 0) { c.cashOpen = false; }
+        $('[data-bind="cash-panel"]').hidden = !c.cashOpen;
+        if (c.cashOpen) { renderCash(cashDue); }
+        var confirm = $('[data-action="confirm-pay"]');
+        confirm.hidden = nothing || calc.remaining !== 0;
+        $('.co-foot').hidden = confirm.hidden;
+        $('[data-bind="split-hint"]').textContent = c.split ? c.split + ' personen · ' + api.euro(Math.ceil(calc.total / c.split)) + ' p.p.' : '';
+    }
+
+    function checkoutBack() {
+        var c = state.checkout;
+        if (c && c.step === 2 && isPhone()) { c.step = 1; c.cashOpen = false; renderCheckout(); return; }
+        if (c && c.payments.length && !window.confirm('Ingegeven betalingen vergeten? (Er is nog niets afgerekend.)')) { return; }
+        state.checkout = null;
+        openExisting(state.order.view.uuid);
+    }
+
+    // ---------------------------------------------------------------- cash: snelle bedragen en wisselgeld (U9)
+
+    function toggleCash() {
+        var c = state.checkout;
+        c.cashOpen = !c.cashOpen;
+        c.cashExact = true;
+        renderCheckout();
+        if (c.cashOpen && !isPhone()) { $('[data-bind="cash-given"]').focus(); }
+    }
+
+    function renderCash(due) {
+        var c = state.checkout;
+        var input = $('[data-bind="cash-given"]');
+        if (c.cashExact) { input.value = (due / 100).toFixed(2).replace('.', ','); }
+        var quick = $('[data-bind="cash-quick"]');
+        quick.textContent = '';
+        var given = parseEuro(input.value);
+        var amounts = [500, 1000, 2000, 5000, 10000].filter(function (v) { return v > due; }).slice(0, 4);
+        var exact = button('Gepast', 'btn btn-secondary' + (c.cashExact ? ' active' : ''), function () { c.cashExact = true; renderCash(due); });
+        quick.appendChild(exact);
+        amounts.forEach(function (v) {
+            quick.appendChild(button(api.euro(v).replace(',00', ''), 'btn btn-secondary' + (!c.cashExact && given === v ? ' active' : ''), function () {
+                c.cashExact = false;
+                input.value = (v / 100).toFixed(2).replace('.', ',');
+                renderCash(due);
+            }));
+        });
+        updateChange(due);
+    }
+
+    function updateChange(due) {
+        var g = parseEuro($('[data-bind="cash-given"]').value);
+        var box = $('.change-box');
+        if (g === null) {
+            $('[data-bind="change-label"]').textContent = 'Ongeldig bedrag';
+            $('[data-bind="change-amount"]').textContent = '—';
+        } else if (g >= due) {
+            $('[data-bind="change-label"]').textContent = 'Wisselgeld';
+            $('[data-bind="change-amount"]').textContent = api.euro(g - due);
+        } else {
+            $('[data-bind="change-label"]').textContent = 'Nog te ontvangen';
+            $('[data-bind="change-amount"]').textContent = api.euro(due - g);
+        }
+        box.classList.toggle('short', g === null || g < due);
+        $('[data-action="cash-confirm"]').disabled = g === null || g < due;
+        $('[data-action="cash-confirm"]').textContent = 'Bevestig cash · ' + api.euro(due);
+    }
+
+    function confirmCash() {
+        var c = state.checkout;
+        var due = roundCash(computeCheckout().remaining);
+        var g = parseEuro($('[data-bind="cash-given"]').value);
+        if (g === null || g < due) { api.message(msg, 'Gegeven bedrag is te laag.'); api.buzz(); return; }
+        c.payments.push({ method: 'cash', amount_cents: due, tendered_cents: g, tip_cents: 0, cash: true });
+        c.cashOpen = false;
+        changed();
+        submitPayment();
     }
 
     function changed() { state.checkout.uuid = null; } // inhoud gewijzigd: nieuwe ticketsleutel
@@ -614,55 +1140,6 @@
         r.appendChild(el('span', label));
         r.appendChild(el('span', amount, 'amount'));
         box.appendChild(r);
-    }
-
-    function renderCheckout() {
-        var c = state.checkout;
-        var calc = computeCheckout();
-        $('[data-bind="checkout-title"]').textContent = 'Afrekenen · ' + c.orders.map(function (o) { return o.table ? 'tafel ' + o.table.name : '#' + o.number; }).join(' + ');
-        var box = $('[data-bind="checkout-lines"]');
-        box.textContent = '';
-        var locked = c.payments.length > 0; // na een eerste betaling ligt de selectie vast
-        c.lines.forEach(function (x) {
-            var row = el('div', null, 'pay-line' + (x.qty ? '' : ' unselected'));
-            row.appendChild(el('span', lineLabel(x.line) + (x.order !== c.orders[0] ? ' · ' + (x.order.table ? 'tafel ' + x.order.table.name : '#' + x.order.number) : '') + (x.discount ? ' · korting ' + (x.discount.type === 'percent' ? x.discount.value + '%' : api.euro(x.discount.value)) : ''), 'grow'));
-            var minus = button('−', 'btn btn-small btn-secondary', function () { if (x.qty > 0) { x.qty--; changed(); renderCheckout(); } });
-            var plus = button('+', 'btn btn-small btn-secondary', function () { if (x.qty < x.max) { x.qty++; changed(); renderCheckout(); } });
-            var pct = button('%', 'btn btn-small btn-secondary', function () { askDiscount('Korting op ' + lineLabel(x.line), x.discount, function (d) { x.discount = d; changed(); renderCheckout(); }); });
-            [minus, plus, pct].forEach(function (b) { b.disabled = locked; });
-            row.appendChild(minus);
-            row.appendChild(el('span', x.qty + ' / ' + x.max, 'qty'));
-            row.appendChild(plus);
-            row.appendChild(pct);
-            row.appendChild(el('span', api.euro(x.unit * x.qty), 'amount'));
-            box.appendChild(row);
-        });
-        ['select-all', 'select-none', 'add-order', 'ticket-discount'].forEach(function (a) { $('[data-action="' + a + '"]').disabled = locked; });
-
-        var sums = $('[data-bind="checkout-sums"]');
-        sums.textContent = '';
-        if (calc.discount) {
-            sumRow(sums, 'Subtotaal', api.euro(calc.gross));
-            sumRow(sums, 'Korting' + (c.discount ? ' (ticket ' + (c.discount.type === 'percent' ? c.discount.value + '%' : api.euro(c.discount.value)) + ')' : ''), '-' + api.euro(calc.discount));
-        }
-        sumRow(sums, 'Totaal', api.euro(calc.total), 'big');
-        if (calc.paid) { sumRow(sums, 'Al betaald', api.euro(calc.paid)); }
-        sumRow(sums, 'Nog te betalen', api.euro(Math.max(calc.remaining, 0)) + (calc.remaining > 0 ? ' (cash ' + api.euro(roundCash(calc.remaining)) + ')' : ''), 'big');
-
-        var pays = $('[data-bind="checkout-payments"]');
-        pays.textContent = '';
-        $('[data-bind="payments-title"]').hidden = c.payments.length === 0;
-        c.payments.forEach(function (p, i) {
-            var row = el('div', null, 'pay-line');
-            row.appendChild(el('span', receipt.methods[p.method] + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
-            row.appendChild(el('span', api.euro(p.amount_cents), 'amount'));
-            row.appendChild(button('✕', 'btn btn-small btn-secondary', function () { c.payments.splice(i, 1); changed(); renderCheckout(); }));
-            pays.appendChild(row);
-        });
-        var nothing = calc.rows.length === 0;
-        ['pay-cash', 'pay-card', 'pay-voucher', 'pay-other'].forEach(function (a) { $('[data-action="' + a + '"]').disabled = nothing || calc.remaining <= 0; });
-        $('[data-action="confirm-pay"]').hidden = nothing || calc.remaining !== 0;
-        $('[data-bind="split-hint"]').textContent = c.split ? c.split + ' personen · ' + api.euro(Math.ceil(calc.total / c.split)) + ' p.p.' : '';
     }
 
     function askDiscount(title, current, done) {
@@ -714,7 +1191,8 @@
     function addPayment(method) {
         var calc = computeCheckout();
         var c = state.checkout;
-        if (method === 'cash') { payCash(calc.remaining); return; }
+        if (method === 'cash') { toggleCash(); return; }
+        c.cashOpen = false;
         var suggestion = c.split ? Math.min(calc.remaining, Math.ceil(calc.total / c.split)) : calc.remaining;
         var amount;
         var tip;
@@ -743,38 +1221,6 @@
         }, 'Betaald');
     }
 
-    function payCash(remaining) {
-        var due = roundCash(remaining);
-        var given;
-        var info;
-        openModal('Cash · te betalen ' + api.euro(due), function (body) {
-            if (due !== remaining) { body.appendChild(el('p', 'Afgerond op 5 cent (' + api.euro(remaining) + ' → ' + api.euro(due) + ').', 'muted small')); }
-            given = euroInput(due);
-            info = el('p', '', 'sum-row big');
-            var update = function () {
-                var g = parseEuro(given.value);
-                info.textContent = g === null ? 'Ongeldig bedrag' : (g >= due ? 'Terug: ' + api.euro(g - due) : 'Nog ' + api.euro(due - g));
-            };
-            given.addEventListener('input', update);
-            body.appendChild(labeled('Gegeven', given));
-            var quick = el('div', null, 'quick-cash');
-            [due, 500, 1000, 2000, 5000, 10000].filter(function (v, i) { return i === 0 || v > due; }).forEach(function (v, i) {
-                quick.appendChild(button(i === 0 ? 'Gepast' : api.euro(v), 'btn btn-small btn-secondary', function () { given.value = (v / 100).toFixed(2).replace('.', ','); update(); }));
-            });
-            body.appendChild(quick);
-            body.appendChild(info);
-            update();
-            setTimeout(function () { given.focus(); given.select(); }, 0);
-        }, function () {
-            var g = parseEuro(given.value);
-            if (g === null || g < due) { modalError('Gegeven bedrag is te laag.'); return false; }
-            state.checkout.payments.push({ method: 'cash', amount_cents: due, tendered_cents: g, tip_cents: 0, cash: true });
-            changed();
-            submitPayment();
-            return true;
-        }, 'Afrekenen');
-    }
-
     function paymentPayload() {
         var c = state.checkout;
         c.uuid = c.uuid || api.uuid();
@@ -799,22 +1245,55 @@
         }
         var payload = paymentPayload();
         $('[data-action="confirm-pay"]').disabled = true;
+        $('[data-action="cash-confirm"]').disabled = true;
         withApproval('Korting', '/api/v1/pos/tickets', payload, function (ticket) {
             $('[data-action="confirm-pay"]').disabled = false;
             state.checkout = null;
-            showTicket(ticket, true);
+            showPaid(ticket);
         }, function (err) {
             $('[data-action="confirm-pay"]').disabled = false;
             c.payments = c.payments.filter(function (p) { return !p.cash; }); // cash opnieuw ingeven
             renderCheckout();
             if (api.isTransient(err)) {
                 api.message(msg, (err.status === 0 ? 'Geen verbinding.' : 'De server is even druk bezet.') + ' Probeer opnieuw: er wordt niets dubbel afgerekend.');
+                api.buzz();
                 return;
             }
             if (err.code === 'approval_cancelled') { return; }
             if (err.code === 'already_paid' || err.code === 'order_closed') { c.uuid = null; }
             fail(err);
         });
+    }
+
+    // ---------------------------------------------------------------- bevestiging na betalen (U10)
+
+    function showPaid(t) {
+        fillTicket(t);
+        showFloor();
+        var methods = [];
+        t.payments.forEach(function (p) { var m = receipt.methods[p.method]; if (methods.indexOf(m) === -1) { methods.push(m); } });
+        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + ' · ' + methods.join(' + ') + ' · ticket #' + t.number;
+        var change = t.payments.filter(function (p) { return p.method === 'cash' && p.change_cents; })[0];
+        $('[data-bind="paid-change-box"]').hidden = !change;
+        $('[data-bind="paid-change"]').textContent = change ? api.euro(change.change_cents) : '';
+        var printed = !!(t.print && t.print.printed);
+        $('[data-bind="paid-print"]').textContent = (printed ? 'Ticket wordt afgedrukt.' : '') + (t.print && t.print.drawer ? ' Lade gaat open.' : '');
+        $('[data-action="paid-print"]').hidden = printed || !hasPrinter();
+        $('[data-bind="paid-hint"]').textContent = 'Sluit vanzelf…';
+        $('[data-bind="paid"]').hidden = false;
+        clearTimeout(state.paidTimer);
+        state.paidTimer = setTimeout(hidePaid, change ? 6000 : 3500);
+    }
+
+    function hidePaid() {
+        clearTimeout(state.paidTimer);
+        $('[data-bind="paid"]').hidden = true;
+    }
+
+    /** Tik op het scherm: niet meer vanzelf sluiten (bv. om het wisselgeld rustig te lezen). */
+    function holdPaid() {
+        clearTimeout(state.paidTimer);
+        $('[data-bind="paid-hint"]').textContent = '';
     }
 
     function splitEven() {
@@ -830,7 +1309,7 @@
 
     // ---------------------------------------------------------------- ticket
 
-    function showTicket(t, fresh) {
+    function fillTicket(t) {
         state.ticket = t;
         $('[data-bind="ticket-heading"]').textContent = (t.type === 'proforma' ? 'Rekening (pro forma)' : t.type === 'refund' ? 'Creditticket' : 'Ticket') + ' #' + t.number;
         var wrap = $('[data-bind="ticket-receipt"]');
@@ -840,12 +1319,12 @@
         $('[data-action="ticket-print"]').textContent = state.ticketPrinted ? 'Kopie afdrukken' : 'Afdrukken';
         var refundable = t.type === 'sale' && t.lines.some(function (l) { return l.refunded_quantity < l.quantity; });
         $('[data-action="ticket-refund"]').hidden = !refundable;
-        if (fresh) {
-            var change = t.payments.filter(function (p) { return p.method === 'cash'; })[0];
-            ok('Afgerekend: ticket #' + t.number + (change && change.change_cents ? ' · terug ' + api.euro(change.change_cents) : '') + '.'
-                + (t.print && t.print.printed ? ' Ticket wordt afgedrukt.' : '') + (t.print && t.print.drawer ? ' Lade gaat open.' : ''));
-        }
+    }
+
+    function showTicket(t) {
+        fillTicket(t);
         show('ticket');
+        setTitle($('[data-bind="ticket-heading"]').textContent);
     }
 
     function refundTicket() {
@@ -1139,7 +1618,7 @@
     function load() {
         return api.get('/api/v1/device').then(function (info) {
             state.info = info;
-            $('[data-bind="device-name"]').textContent = info.device.name + ' · ' + info.location.name;
+            setTitle(deviceTitle());
             if (info.device.type === 'kds') { window.location.href = api.base + '/kds'; return; }
             if (info.staff) { loggedIn(info.staff); } else { renderTiles(); }
         }, function (err) {
@@ -1148,71 +1627,98 @@
         });
     }
 
+    function on(action, handler) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-action="' + action + '"]'), function (b) { b.addEventListener('click', handler); });
+    }
+
     $('[data-link="koppelen"]').setAttribute('href', api.base + '/koppelen');
-    $('[data-action="lock"]').addEventListener('click', lock);
-    $('[data-action="back"]').addEventListener('click', function () { api.message(msg, ''); renderTiles(); });
-    $('[data-action="new-counter"]').addEventListener('click', function () { openNew('counter'); });
-    $('[data-action="new-takeaway"]').addEventListener('click', function () { openNew('take_away'); });
-    $('[data-action="send"]').addEventListener('click', send);
-    $('[data-action="order-bar-send"]').addEventListener('click', send);
-    $('[data-action="order-bar-view"]').addEventListener('click', function () { $('.order-ticket').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    $('[data-action="order-back"]').addEventListener('click', function () {
-        if (state.order.draft.length && !window.confirm('Niet-verstuurde regels verwijderen?')) { return; }
-        showFloor();
+    on('head-back', headBack);
+    on('lock', function () { closeMenu(); lock(); });
+    on('menu', function () { if ($('[data-bind="menu"]').hidden) { openMenu(); } else { closeMenu(); } });
+    on('menu-close', closeMenu);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pref] button'), function (b) {
+        b.addEventListener('click', function () { api.setPref(b.parentNode.getAttribute('data-pref'), b.getAttribute('data-value')); renderPrefs(); });
     });
-    $('[data-action="move"]').addEventListener('click', moveOrder);
-    $('[data-action="merge"]').addEventListener('click', mergeOrder);
-    $('[data-action="cancel-order"]').addEventListener('click', cancelOrder);
-    $('[data-action="availability"]').addEventListener('click', function () { renderAvailability(); });
-    $('[data-action="availability-close"]').addEventListener('click', function () { loadCatalog().then(showFloor); });
-    $('[data-action="modal-cancel"]').addEventListener('click', function () { var c = modal.onCancel; closeModal(); if (c) { c(); } });
-    $('[data-action="checkout"]').addEventListener('click', startCheckout);
-    $('[data-action="proforma"]').addEventListener('click', proforma);
-    $('[data-action="select-all"]').addEventListener('click', function () { state.checkout.lines.forEach(function (x) { x.qty = x.max; }); changed(); renderCheckout(); });
-    $('[data-action="select-none"]').addEventListener('click', function () { state.checkout.lines.forEach(function (x) { x.qty = 0; }); changed(); renderCheckout(); });
-    $('[data-action="add-order"]').addEventListener('click', addOrderToCheckout);
-    $('[data-action="ticket-discount"]').addEventListener('click', function () {
+    on('back', function () { api.message(msg, ''); renderTiles(); });
+    on('new-counter', function () { openNew('counter'); });
+    on('new-takeaway', function () { openNew('take_away'); });
+    on('send', send);
+    on('order-bar-send', send);
+    on('sheet-open', openSheet);
+    on('sheet-close', closeSheet);
+    on('search', function () { if (state.searching) { closeSearch(); renderMenu(); } else { openSearch(); } });
+    on('search-close', function () { closeSearch(); renderMenu(); });
+    $('[data-bind="search"]').addEventListener('input', function (ev) { state.search = ev.target.value; renderMenu(); });
+    on('move', moveOrder);
+    on('merge', mergeOrder);
+    on('cancel-order', cancelOrder);
+    on('availability', function () { closeMenu(); renderAvailability(); });
+    on('availability-close', function () { loadCatalog().then(showFloor); });
+    on('modal-cancel', function () { var c = modal.onCancel; closeModal(); if (c) { c(); } });
+    on('checkout', startCheckout);
+    on('proforma', proforma);
+    on('select-all', function () { state.checkout.lines.forEach(function (x) { x.qty = x.max; }); changed(); renderCheckout(); });
+    on('select-none', function () { state.checkout.lines.forEach(function (x) { x.qty = 0; }); changed(); renderCheckout(); });
+    on('add-order', addOrderToCheckout);
+    on('ticket-discount', function () {
         askDiscount('Korting op het hele ticket', state.checkout.discount, function (d) { state.checkout.discount = d; changed(); renderCheckout(); });
     });
-    ['cash', 'card', 'voucher', 'other'].forEach(function (m) { $('[data-action="pay-' + m + '"]').addEventListener('click', function () { addPayment(m); }); });
-    $('[data-action="split-even"]').addEventListener('click', splitEven);
-    $('[data-action="confirm-pay"]').addEventListener('click', submitPayment);
-    $('[data-action="checkout-back"]').addEventListener('click', function () {
-        if (state.checkout.payments.length && !window.confirm('Ingegeven betalingen vergeten? (Er is nog niets afgerekend.)')) { return; }
-        state.checkout = null;
-        openExisting(state.order.view.uuid);
+    on('checkout-next', function () { state.checkout.step = 2; renderCheckout(); });
+    on('pay-cash', toggleCash);
+    ['card', 'voucher', 'other'].forEach(function (m) { on('pay-' + m, function () { addPayment(m); }); });
+    $('[data-bind="cash-given"]').addEventListener('input', function () {
+        state.checkout.cashExact = false;
+        var due = roundCash(computeCheckout().remaining);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-bind="cash-quick"] .btn'), function (b) { b.classList.remove('active'); });
+        updateChange(due);
     });
-    $('[data-action="ticket-print"]').addEventListener('click', printTicket);
-    $('[data-action="ticket-refund"]').addEventListener('click', refundTicket);
-    $('[data-action="ticket-done"]').addEventListener('click', showFloor);
-    $('[data-action="drawer"]').addEventListener('click', showDrawer);
-    $('[data-action="drawer-back"]').addEventListener('click', showFloor);
-    $('[data-action="tickets"]').addEventListener('click', showTickets);
-    $('[data-action="tickets-back"]').addEventListener('click', showFloor);
+    on('cash-confirm', confirmCash);
+    on('split-even', splitEven);
+    on('confirm-pay', submitPayment);
+    on('ticket-print', printTicket);
+    on('ticket-refund', refundTicket);
+    on('ticket-done', showFloor);
+    on('drawer', function () { closeMenu(); showDrawer(); });
+    on('drawer-back', showFloor);
+    on('tickets', function () { closeMenu(); showTickets(); });
+    on('tickets-back', showFloor);
     $('[data-form="ticket-search"]').addEventListener('submit', function (ev) {
         ev.preventDefault();
         var n = parseInt(ev.target.elements.number.value, 10);
         if (!n) { showTickets(); return; }
         api.get('/api/v1/pos/tickets?type=sale&number=' + n).then(function (d) {
-            if (d.tickets.length) { showTicket(d.tickets[0], false); } else { api.message(msg, 'Ticket #' + n + ' niet gevonden.'); }
+            if (d.tickets.length) { showTicket(d.tickets[0]); } else { api.message(msg, 'Ticket #' + n + ' niet gevonden.'); }
         }, fail);
     });
-    $('[data-action="report"]').addEventListener('click', loadX);
-    $('[data-action="report-print"]').addEventListener('click', printReport);
-    $('[data-action="close-day"]').addEventListener('click', closeDay);
-    $('[data-action="report-back"]').addEventListener('click', showFloor);
-    $('[data-action="modal-ok"]').addEventListener('click', function () {
+    on('report', function () { closeMenu(); loadX(); });
+    on('report-print', printReport);
+    on('close-day', closeDay);
+    on('report-back', showFloor);
+    on('paid-done', hidePaid);
+    on('paid-ticket', function () { hidePaid(); show('ticket'); setTitle($('[data-bind="ticket-heading"]').textContent); });
+    on('paid-print', function () { holdPaid(); printTicket(); $('[data-action="paid-print"]').hidden = true; });
+    $('[data-bind="paid"]').addEventListener('pointerdown', holdPaid);
+    on('modal-ok', function () {
         var keepOpen = modal.onOk ? modal.onOk() === false : false;
         if (!keepOpen) { closeModal(); }
     });
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, resetLockTimer, { passive: true }); });
     document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') { closeMenu(); closeSheet(); }
         if ($('[data-when="pin"]').hidden) { return; }
         if (/^[0-9]$/.test(ev.key)) { key(ev.key); }
         else if (ev.key === 'Backspace') { key('⌫'); }
         else if (ev.key === 'Enter') { key('OK'); }
     });
+    // Gsm ↔ tablet (draaien, venster groter): paneel en stappen kloppen weer.
+    var onResize = function () {
+        if (!isPhone()) { closeSheet(); }
+        if (state.mode === 'order' && state.order) { renderTicket(); }
+        if (state.mode === 'checkout' && state.checkout) { renderCheckout(); }
+    };
+    if (PHONE.addEventListener) { PHONE.addEventListener('change', onResize); } else if (PHONE.addListener) { PHONE.addListener(onResize); }
 
+    setupGestures();
     buildPad();
     load();
 })();

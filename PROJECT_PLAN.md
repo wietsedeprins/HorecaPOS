@@ -25,6 +25,7 @@ product (SaaS) voor meerdere organisaties.
 | 3 *(afgerond incl. MFA; update-kit klaar, nog niet live)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
 | 4 *(afgerond incl. 4b; update-kit klaar, nog niet live)* | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
 | 5 *(afgerond; update-kit klaar, nog niet live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
+| UI *(tussensprint, afgerond; update-kit klaar)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
 | 6 | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
 | 7 | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
 | 8 | Rapportage, export boekhouding, voorraad (basis) | Beheerrapporten |

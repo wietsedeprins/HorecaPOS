@@ -2,7 +2,8 @@
 <?php
 
 /**
- * Kopieert resources/css en resources/js naar public/assets/. Geen Node.js nodig.
+ * Kopieert resources/css, resources/js en resources/app (manifest en iconen) naar public/assets/.
+ * Geen Node.js nodig.
  * Later kan hier minificatie of cache-busting (hash in bestandsnaam) bij komen.
  */
 
@@ -13,16 +14,20 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $base = dirname(__DIR__);
-$map = ['resources/css' => 'public/assets/css', 'resources/js' => 'public/assets/js'];
+$map = [
+    'resources/css' => ['public/assets/css', '*.css'],
+    'resources/js' => ['public/assets/js', '*.js'],
+    'resources/app' => ['public/assets/app', '*.{png,svg,webmanifest}'],
+];
 $count = 0;
 
-foreach ($map as $from => $to) {
+foreach ($map as $from => [$to, $pattern]) {
     $target = $base . '/' . $to;
     if (!is_dir($target) && !mkdir($target, 0755, true) && !is_dir($target)) {
         fwrite(STDERR, "Kan map niet aanmaken: $to\n");
         exit(1);
     }
-    foreach (glob($base . '/' . $from . '/*.{css,js}', GLOB_BRACE) ?: [] as $file) {
+    foreach (glob($base . '/' . $from . '/' . $pattern, GLOB_BRACE) ?: [] as $file) {
         copy($file, $target . '/' . basename($file));
         $count++;
     }

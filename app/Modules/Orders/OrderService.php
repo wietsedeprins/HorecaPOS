@@ -48,6 +48,19 @@ final class OrderService
         return $this->orders->floorOverview($device['organization_id'], $device['location_id']);
     }
 
+    /**
+     * Product-id's voor de kassatab "★ Vaak": de 12 meest verkochte producten van de laatste 30 dagen.
+     *
+     * @param array<string, mixed> $device
+     * @return list<int>
+     */
+    public function favorites(array $device): array
+    {
+        $since = $this->clock->now()->setTimezone(new DateTimeZone('UTC'))->modify('-30 days')->format('Y-m-d H:i:s');
+
+        return $this->orders->bestSellers($device['organization_id'], $device['location_id'], $since, 12);
+    }
+
     public function floorEtag(array $device): string
     {
         return '"floor-' . substr(hash('sha256', $device['location_id'] . '|' . $this->orders->maxEventId($device['location_id']) . '|'

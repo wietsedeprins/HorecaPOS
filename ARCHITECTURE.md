@@ -151,6 +151,16 @@ De frontend abstraheert dit achter één "sync"-module zodat de transportlaag la
   in CI en worden enkel de resultaten geüpload.
 - Offline-strategie (Service Worker + lokale wachtrij voor bestellingen) wordt ontworpen in de
   sprint van de kassamodule; GKS-regels bepalen wat offline mag (zie `COMPLIANCE.md`).
+- **Kassa als app (Sprint UI)**: een webmanifest en iconen (`resources/app/`, gepubliceerd naar
+  `public/assets/app/`) laten kassa en keukenscherm schermvullend openen vanaf het beginscherm.
+  Er is bewust **geen service worker**: bestellingen en prijzen komen altijd van de server.
+- **Instellingen per toestel**: thema (licht/donker/automatisch), lettergrootte en de
+  wachttijdgrenzen van het keukenscherm staan in `localStorage` van dat toestel. Het gaat
+  alleen om weergave, nooit om gegevens. `api.js` past ze toe vóór de eerste weergave.
+- **Scherm blijft aan** via de Screen Wake Lock API zolang iemand aangemeld is (kassa) of
+  altijd (keukenscherm). Ondersteunt een toestel dit niet, dan gebeurt er niets.
+- De kassa-indeling wisselt bij 760 px: daaronder de gsm-weergave (paneel onderaan, afrekenen
+  in twee stappen), daarboven de tabletweergave (twee kolommen).
 
 ## 8. Achtergrondtaken
 

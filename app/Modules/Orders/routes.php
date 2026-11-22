@@ -16,6 +16,7 @@ return static function (Router $router): void {
     $uuid = '{uuid:[0-9a-fA-F-]+}';
 
     $router->get('/api/v1/pos/floor', [P::class, 'floor'], $read);
+    $router->get('/api/v1/pos/favorites', [P::class, 'favorites'], $read);
     $router->get("/api/v1/pos/orders/$uuid", [P::class, 'show'], $read);
     $router->post("/api/v1/pos/orders/$uuid/sends", [P::class, 'send'], $write);
     $router->post("/api/v1/pos/orders/$uuid/cancel", [P::class, 'cancel'], $write);

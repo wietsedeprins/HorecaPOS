@@ -16,10 +16,12 @@ DirectoryIndex index.php
     RewriteRule ^ index.php [L]
 </IfModule>
 
+AddType application/manifest+json .webmanifest
+
 # Security headers voor statische bestanden. PHP-responses krijgen ze via
 # SecurityHeadersMiddleware (hier niet dupliceren: dubbele headers kunnen ongeldig worden).
 <IfModule mod_headers.c>
-    <FilesMatch "\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?)$">
+    <FilesMatch "\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?|webmanifest)$">
         Header set X-Content-Type-Options "nosniff"
         Header set Referrer-Policy "strict-origin-when-cross-origin"
     </FilesMatch>

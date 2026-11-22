@@ -62,6 +62,18 @@
 Nog open (volgende sprints): wachtwoordherstel per e-mail (B8; `mail()` is aanwezig op het
 pakket, aankomst nog te testen), rotatie van apparaattokens.
 
+## Kassa als app en instellingen per toestel (Sprint UI)
+
+- Het webmanifest en de iconen zijn statische bestanden. Er is **geen service worker**: niets
+  van bestellingen, prijzen of tickets wordt in een cache op het toestel bewaard.
+- `localStorage` bevat alleen weergave-instellingen (thema, lettergrootte, wachttijdgrenzen van
+  het keukenscherm). Geen namen, PIN's, sessies of toestelsleutels.
+- De Content-Security-Policy blijft ongewijzigd (`script-src 'self'`, `style-src 'self'`):
+  productkleuren worden via JavaScript (CSSOM) gezet, niet via `style="…"`.
+- **iPhone/iPad**: een app op het beginscherm heeft normaal een eigen opslag, los van Safari.
+  Vraagt de app om te koppelen, koppel ze dan met een nieuwe code en trek de oude koppeling (in
+  Safari) in via Beheer → Toestellen.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

@@ -5,6 +5,36 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint UI: aangenamere bediening op gsm en tablet
+- Voorstel U1–U16 goedgekeurd na een klikbare mock-up (`docs/mockups/kassa-ui.html`).
+  **Geen databasewijziging.**
+- **Bestellen**:
+  - productknoppen in de kleur van product of categorie, met prijs en een teller (U1);
+  - op de gsm de bestelling als uitschuifpaneel met één balk "Tafel · totaal · Versturen" (U2);
+  - op de tablet producten over de breedte en de bestelling in een vaste kolom rechts (U3);
+  - categorie-tabs in hun kleur, op de gsm onderaan bij de duim (U4);
+  - zoeken zonder accenten (🔍) en de tab **★ Vaak** met de 12 meest verkochte producten van
+    de laatste 30 dagen, nieuw endpoint `GET /api/v1/pos/favorites` (U5);
+  - knoppen − en + van 48 px; een nieuwe regel naar links vegen om te verwijderen (U6).
+- **Tafels** (U7): bedrag dat nog open staat (na een deelbetaling), minuten sinds de laatste
+  bestelling, 🔔 als de keuken klaar is, ⏱ na 45 min zonder nieuwe bestelling. De vloer-API
+  geeft daarvoor `outstanding_cents` en `last_sent_at`.
+- **Kopbalk en menu ☰** (U8): één smalle regel met terugknop. Uitverkocht, Kassalade, Tickets
+  en Rapport staan in het menu.
+- **Afrekenen** (U9): op de gsm in twee stappen (wat, dan hoe), op de tablet naast elkaar.
+  Gelijke producten op één regel. Cash met snelle bedragen (Gepast, € 20, € 50 …) en groot
+  wisselgeld, zonder apart venster.
+- **Bevestiging** (U10): groot groen scherm "Betaald" met wisselgeld; sluit vanzelf.
+- **Kleuren en thema** (U11): vaste kleurtaal, duidelijk uitgeschakelde knoppen, en thema
+  licht, donker of automatisch per toestel.
+- **Als app installeren** (U12): manifest, iconen, schermvullend met groene statusbalk. Geen
+  service worker en geen offline-modus.
+- **Scherm blijft aan** (U13) op kassa en keukenscherm (Screen Wake Lock, waar ondersteund).
+- **Letters Normaal/Groot** per toestel (U14).
+- **Keukenscherm** (U15): kop groen, oranje of rood volgens de wachttijd. De grenzen
+  (standaard 10 en 20 min) stel je per keukenscherm in met ⏱.
+- Oude Sprint 4b-stijlregels voor de bestelbalk zijn opgeruimd.
+
 ### Sprint 5: printen
 - Datamodel goedgekeurd (F1–F13). Migratie `2026_11_22_000001`:
   `POS_printers`, `POS_print_routes`, `POS_print_jobs` en het recht `printers.manage`.
