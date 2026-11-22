@@ -1,6 +1,7 @@
 # Sprint 6: GKS 2.0 voorbereiden: voorstel
 
-Status: **voorstel, wacht op akkoord**. Geen juridisch advies: de GKS-plicht en de regels moet
+Status: **uitgesteld** (uitbater, 2026-11-22: "sla voorlopig Sprint 6 over"). Het voorstel blijft
+staan voor later. Geen juridisch advies: de GKS-plicht en de regels moet
 je boekhouder bevestigen.
 
 ## 1. Wat we weten (onderzocht op 2026-11-22)
