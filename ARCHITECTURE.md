@@ -46,7 +46,16 @@ app/
     Audit/         Audit-log (Sprint 1)
     Floor/         Zaalplan: zones, tafels, bedrijfsdag, afdelingen per keukenscherm (Sprint 3)
     Orders/        Bestellen: versturen (idempotent), annuleren met goedkeuring, overzetten,
-                   tafeloverzicht en keukenscherm met gebeurtenissen-cursor en ETag (Sprint 3)
+                   tafeloverzicht en keukenscherm met gebeurtenissen-cursor en ETag (Sprint 3);
+                   ManagerApproval (PIN-goedkeuring voor annuleren, korting, terugbetalen)
+    Payments/      Afrekenen: pro forma, verkoop met splitsen/samenvoegen, korting, betaalwijzen,
+                   cash-afronding, terugbetaling; tickets met doorlopende nummering (Sprint 4)
+    Cash/          Kassalade per toestel: openen, storten/opnemen, sluiten met telling (Sprint 4)
+    Reports/       X/Z-rapporten, CSV-export, journaalcontrole (back-office) (Sprint 4)
+    Printing/      Printers, routering, printwachtrij, ESC/POS-opmaak (PC858), print-bridge-API (Sprint 5);
+                   de bridge zelf is scripts/print-bridge.php (draait in de zaak, niet op de hosting)
+    Fiscal/        Financieel journaal met SHA-256-hashketen; FiscalDevice-interface (GKS 2.0),
+                   nu NoFiscalDevice = "geen geldig btw-kasticket" (Sprint 4)
     Catalog/       Catalogus: categorieën, producten, varianten, extra's, allergenen, btw-labels,
                    prijs/uitverkocht per vestiging, CSV-import, toestelcatalogus met ETag (Sprint 2)
   Middleware/      HTTP-middleware (security headers, sessie, CSRF; later auth/rollen)

@@ -65,6 +65,8 @@ final class Bootstrap
             return new Database((array) ($connections['mysql'] ?? throw new RuntimeException('Databaseconfiguratie ontbreekt.')));
         });
         $container->set(ClockInterface::class, static fn (): ClockInterface => new SystemClock());
+        // Tot HorecaPOS GKS 2.0-gecertificeerd is: geen fiscale module (beslissing E1).
+        $container->set(\App\Modules\Fiscal\FiscalDevice::class, static fn (): \App\Modules\Fiscal\FiscalDevice => new \App\Modules\Fiscal\NoFiscalDevice());
         $container->set(SessionStore::class, static fn (Container $c): SessionStore => new NativeSessionStore($c->get(Config::class)));
         $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager(
             $c->get(SessionStore::class),

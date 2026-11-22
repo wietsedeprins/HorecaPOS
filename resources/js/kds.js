@@ -137,6 +137,15 @@
         else { openLogin(null); }
     });
     $('[data-link="koppelen"]').setAttribute('href', api.base + '/koppelen');
+    /** Printer van de keuken reageert niet: melden (het scherm zelf blijft gewoon werken). */
+    function checkPrinters() {
+        api.get('/api/v1/pos/printers/status').then(function (d) {
+            var box = $('[data-bind="printer-alert"]');
+            box.hidden = d.problems.length === 0;
+            box.textContent = d.problems.map(function (p) { return '🖨 ' + p.name + ' reageert niet' + (p.waiting ? ' (' + p.waiting + ' bon(nen) wachten)' : '') + '.'; }).join(' ');
+        }, function () {});
+    }
+
     setInterval(function () { $('[data-bind="clock"]').textContent = new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }); }, 1000);
 
     api.get('/api/v1/device').then(function (info) {
@@ -147,6 +156,8 @@
         if (info.device.type !== 'kds') { window.location.href = api.base + '/kassa'; return; }
         show('board');
         loop();
+        checkPrinters();
+        setInterval(checkPrinters, 20000);
     }, function (err) {
         if (err.code === 'device_not_paired') { show('unpaired'); return; }
         api.message(msg, api.errorText(err));

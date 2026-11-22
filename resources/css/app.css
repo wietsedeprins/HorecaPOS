@@ -34,6 +34,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh; /* iOS Safari: zichtbare hoogte zonder adres- en werkbalk */
     display: flex;
     flex-direction: column;
     font-family: var(--font);
@@ -48,8 +49,9 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: var(--space);
-    padding: .75rem max(var(--space), env(safe-area-inset-left));
+    padding: max(.75rem, env(safe-area-inset-top)) max(var(--space), env(safe-area-inset-right)) .75rem max(var(--space), env(safe-area-inset-left));
     background: var(--color-primary);
+    flex-wrap: wrap;
     color: var(--color-primary-contrast);
 }
 
@@ -111,8 +113,9 @@ body {
 .form { display: grid; gap: .75rem; margin-bottom: var(--space); }
 .grid-form { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: end; }
 .form label { display: grid; gap: .25rem; font-size: .9rem; }
-input, select {
+input, select, textarea {
     font: inherit;
+    font-size: max(16px, 1em); /* iOS zoomt in bij tikken op een veld kleiner dan 16px */
     padding: .6rem .7rem;
     min-height: 44px;
     border: 1px solid var(--color-border);
@@ -121,6 +124,9 @@ input, select {
     color: var(--color-text);
 }
 
+button, .btn, .tab, .tile, .table-tile, .pin-key { -webkit-tap-highlight-color: transparent; }
+input:not([type="checkbox"]):not([type="radio"]), textarea { -webkit-appearance: none; appearance: none; } /* geen iOS-binnenschaduw */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary); }
 .btn {
     font: inherit;
     min-height: 44px;
@@ -175,11 +181,14 @@ input, select {
 /* ---- Sprint 2: catalogus en uitverkocht ---- */
 .subtabs .tab { min-height: 38px; padding: .4rem .8rem; font-size: .9rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0 1rem; }
-.inline { display: inline-flex !important; align-items: center; gap: .35rem; }
+.toolbar .tabs { margin-bottom: 0; }
+.inline { display: inline-flex !important; align-items: center; gap: .35rem; flex-wrap: wrap; max-width: 100%; }
+.inline input { min-width: 0; max-width: 100%; }
+.container { padding-left: max(var(--space), env(safe-area-inset-left)); padding-right: max(var(--space), env(safe-area-inset-right)); padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
 .checks { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .allergen-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
 .swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: 3px; border: 1px solid var(--color-border); vertical-align: middle; }
-.csv-input { font-family: ui-monospace, monospace; font-size: .85rem; width: 100%; padding: .6rem; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
+.csv-input { font-family: ui-monospace, monospace; font-size: max(16px, .85rem); width: 100%; padding: .6rem; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .table td input, .table td select { min-height: 38px; width: 100%; min-width: 5rem; }
 input[type="checkbox"] { min-height: auto; width: 1.25rem; height: 1.25rem; }
 h4 { margin: 1rem 0 .5rem; }
@@ -204,6 +213,9 @@ h4 { margin: 1rem 0 .5rem; }
     min-height: 6rem; padding: .75rem; border-radius: var(--radius); cursor: pointer; text-align: left;
     border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-text); touch-action: manipulation;
 }
+.table-tile.busy { background: #e3ede6; }
+.table-tile.ready { background: #fbe7c2; }
+@media (prefers-color-scheme: dark) { .table-tile.busy { background: #1c3425; } .table-tile.ready { background: #4a3510; } }
 .table-tile.busy { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface)); }
 .table-tile.ready { border-color: #d97706; background: color-mix(in srgb, #f59e0b 25%, var(--color-surface)); }
 .table-name { font-size: 1.3rem; font-weight: 700; }
@@ -222,7 +234,20 @@ h4 { margin: 1rem 0 .5rem; }
 .send-head.status-ready { color: #b45309; }
 .ticket-total { font-size: 1.2rem; display: flex; justify-content: space-between; }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
-.modal-box { width: 100%; max-width: 34rem; max-height: 90vh; overflow: auto; }
+.modal { padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.modal-box { width: 100%; max-width: 34rem; max-height: 90vh; max-height: 90dvh; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* Telefoon: vaste balk onderaan met totaal en Versturen, zodat je niet hoeft te scrollen. */
+.order-bar { display: none; }
+@media (max-width: 760px) {
+    .topbar .brand { font-size: 1rem; }
+    .order-bar {
+        display: flex; align-items: center; gap: .5rem; position: sticky; bottom: 0; z-index: 20;
+        margin: 0 calc(var(--space) * -1); padding: .6rem var(--space) max(.6rem, env(safe-area-inset-bottom));
+        background: var(--color-surface); border-top: 1px solid var(--color-border); box-shadow: 0 -2px 8px rgba(0, 0, 0, .08);
+    }
+    .order-bar .grow { flex: 1; min-width: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-ticket { position: static; }
+}
 .choice-grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
 .modifier-group { border: 1px solid var(--color-border); border-radius: 8px; margin: 0 0 .75rem; padding: .5rem .75rem; }
 .choice { display: flex !important; min-height: 44px; }
@@ -242,3 +267,50 @@ h4 { margin: 1rem 0 .5rem; }
 .table-tile.inactive { opacity: .5; }
 div.table-tile { cursor: default; }
 .btn:disabled, .tile:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- Sprint 4: afrekenen, kasticket (58 mm), lade, rapporten ---- */
+.checkout-layout { display: grid; gap: var(--space); grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); align-items: start; }
+@media (max-width: 52rem) { .checkout-layout { grid-template-columns: 1fr; } }
+.pay-line { display: flex; align-items: center; gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--color-border); }
+.pay-line .grow { flex: 1; min-width: 0; }
+.pay-line.unselected .grow { opacity: .5; }
+.pay-line .qty { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-line .amount, .sum-row .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum-row { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; }
+.sum-row.big { font-size: 1.3rem; font-weight: 700; }
+.pay-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .75rem 0; }
+.pay-buttons .btn { min-height: 3.5rem; font-size: 1.1rem; }
+.quick-cash { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.denoms { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .4rem; }
+.denoms label { margin: 0; }
+.denoms input { width: 100%; }
+.list-buttons { display: grid; gap: .4rem; }
+.list-buttons .btn { justify-content: space-between; display: flex; text-align: left; }
+.receipt-wrap { display: flex; justify-content: center; padding: var(--space); background: var(--color-bg); border-radius: var(--radius); overflow-x: auto; }
+.receipt { width: 48mm; max-width: 100%; padding: 3mm; background: #fff; color: #000; font: 11px/1.35 "Courier New", ui-monospace, monospace; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+.receipt hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+.r-row { display: flex; justify-content: space-between; gap: 2mm; }
+.r-row > span:first-child { overflow-wrap: anywhere; }
+.r-amount { white-space: nowrap; text-align: right; }
+.r-center { text-align: center; }
+.r-strong { font-weight: 700; }
+.r-big { font-size: 13px; }
+.r-small { font-size: 10px; }
+.r-gap { margin-top: 2mm; }
+.r-vat { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 1mm; text-align: right; }
+.r-vat > span:first-child { text-align: left; }
+.print-area { display: none; }
+.verify-ok { color: var(--color-ok); font-weight: 700; }
+.verify-fail { color: var(--color-fail); font-weight: 700; }
+
+@page { size: 58mm auto; margin: 0; }
+@media print {
+    body > *:not(.print-area) { display: none !important; }
+    body { background: #fff; }
+    .print-area { display: block; }
+    .print-area .receipt { width: 48mm; margin: 0 5mm; padding: 2mm 0; box-shadow: none; }
+}
+
+/* ---- Sprint 5: printers ---- */
+.printer-alert { background: #fef3c7; color: #78350f; }
+.printer-alert .toolbar { margin: 0; }

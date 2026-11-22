@@ -5,10 +5,66 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 4 — afrekenen (voorstel)
-- Datamodelvoorstel `docs/datamodel/sprint-4-voorstel.md` (E1–E14): tickets met doorlopende
-  nummering, splitsen/samenvoegen, kortingen, kassalade, X/Z-rapporten, financieel journaal met
-  SHA-256-hashketen, `FiscalDevice`-interface als voorbereiding op GKS 2.0. Nog geen migraties.
+### Sprint 5: printen
+- Datamodel goedgekeurd (F1–F13). Migratie `2026_11_22_000001`:
+  `POS_printers`, `POS_print_routes`, `POS_print_jobs` en het recht `printers.manage`.
+- **ESC/POS op de server** (F2): PC858 met €, 32/48 tekens, dubbele grootte, doorvoeren of
+  snijden, ladepuls.
+  - Bonnen: keukenbon, annuleringsbon, kasticket, kopie, X/Z-rapport, testbon.
+- **Print-bridge** `scripts/print-bridge.php` (F3): één PHP-bestand voor de pc in de zaak.
+  - Koppelen met een koppelcode.
+  - Elke 2 s ophalen, afleveren via TCP 9100 of ePOS-Print, en bevestigen.
+  - Bereikbaarheid melden; wacht bij 429; logboek.
+  - `start-print-bridge.cmd` voor de Windows-taakplanner.
+- **Routering**: per afdeling scherm, printer of beide (F4); per kassatoestel een bonprinter
+  met ticket op verzoek of automatisch (F5).
+- **Kassalade** via de bonprinter bij cash, terugbetaling in cash, storten, opnemen en openen
+  zonder verkoop (F6).
+- **Betrouwbaarheid**:
+  - minstens één keer geprint, met het jobnummer op de bon (F7);
+  - claimtermijn van 30 s;
+  - oplopende wachttijd tussen pogingen;
+  - reserveprinter na 2 min;
+  - melding en knop **Opnieuw** op kassa en keukenscherm (F8);
+  - opruimen na 14 dagen (F11).
+- Beheer: tabblad **Printers** (printers, routes, testbon, status). Kassa: bonprinter of browser,
+  **Kopie afdrukken**, 🖨 keukenbon herdrukken.
+- `docs/UPDATE-SPRINT-5.md`, met de installatie op Windows en de instellingen van de TM-P20.
+
+### Sprint 4 — afrekenen, kassalade, rapporten, financieel journaal
+- Datamodel goedgekeurd (E1–E14, E13 gewijzigd naar **58 mm**). Migraties `2026_11_21_000011`–`000014`.
+- **Afrekenen** op de kassa: rekening (pro forma, genummerd), splitsen per product, samenvoegen van
+  tafels, meerdere betalingen (kaart + cash, gelijk verdelen), korting per regel of ticket (reden +
+  managergoedkeuring), cash met snelbedragen, wisselgeld en **afronding op 5 cent**, fooi apart.
+- **Tickets**: nummering zonder gaten per vestiging en type, btw per label op ticketniveau, idempotent
+  (geen dubbele afrekening na netwerkfout), vermelding "GEEN GELDIG BTW-KASTICKET", afdrukken via de
+  browser op **58 mm**. Bestelling sluit vanzelf als alles betaald is; betaalde regels niet meer annuleerbaar.
+- **Terugbetaling**: creditticket (eigen reeks) met verwijzing, volledig of per stuk, nooit meer dan betaald.
+- **Kassalade** per toestel: wisselgeld, storten/opnemen/openen zonder verkoop (reden), sluiten met
+  telling per munt/biljet en verschil.
+- **X/Z-rapporten**: Z doorlopend genummerd, onveranderlijk, vereist gesloten lades en afgewerkte
+  bestellingen; daarna geen afrekening meer op die bedrijfsdag. Back-office: tabblad **Kassa &
+  rapporten** met Z-lijst, CSV (Excel), tickets per dag en **journaalcontrole**.
+- **Financieel journaal** met SHA-256-hashketen per vestiging; controle detecteert ook wijzigingen
+  in de tickettabellen (bv. via phpMyAdmin). `FiscalDevice`-interface voorbereid op GKS 2.0 (E1).
+- Nieuwe rechten: `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`,
+  `reports.view`, `reports.close_day`.
+- `docs/UPDATE-SPRINT-4.md` en optioneel script om alle producten op btw 0 % te zetten.
+
+### Sprint 4b: tafels samenvoegen, iOS-layout
+- **Tafels samenvoegen zonder af te rekenen** (bediening, bar, manager, eigenaar: recht `orders.create`).
+  Regels en keukenbonnen van de andere tafel verhuizen, de bron krijgt status `merged` met
+  verwijzing (`merged_into_order_id`), de tafel komt vrij, en er komt een gebeurtenis en een audit.
+  Al betaalde regels blijven betaald. Ter plaatse en meenemen kunnen niet samen.
+  Migratie `2026_11_21_000015`.
+- **iPhone/iPad**:
+  - invulvelden minstens 16 px, zodat Safari niet meer inzoomt;
+  - veilige zones (inkeping, thuisbalk);
+  - `100dvh` voor de schermhoogte;
+  - geen grijze tikmarkering of binnenschaduw;
+  - kleuren voor de tafels ook op oudere iOS (zonder `color-mix`);
+  - zoekveld voor tickets past op een iPhone;
+  - vaste balk onderaan met totaal en Versturen op de telefoon.
 
 ### Sprint 3b — drukte op de hosting
 - Belastingstest op pos.omewiet.be: 429-antwoorden van de hosting (limiet per IP) bij ±11 verzoeken/s;

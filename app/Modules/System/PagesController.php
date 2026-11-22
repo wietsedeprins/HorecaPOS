@@ -20,7 +20,7 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'beheer.js']);
     }
 
     public function koppelen(Request $request): Response
@@ -35,7 +35,7 @@ final class PagesController
 
     public function kassa(Request $request): Response
     {
-        return $this->page('pages/kassa', ['api.js', 'kassa.js']);
+        return $this->page('pages/kassa', ['api.js', 'receipt.js', 'kassa.js']);
     }
 
     /** @param list<string> $scripts */

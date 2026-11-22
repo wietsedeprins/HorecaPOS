@@ -9,6 +9,7 @@
 </header>
 <main class="kds">
     <p class="alert" role="alert" hidden data-bind="message"></p>
+    <p class="alert printer-alert" role="status" hidden data-bind="printer-alert"></p>
     <section class="panel narrow" data-when="unpaired" hidden>
         <h1>Dit scherm is niet gekoppeld</h1>
         <p><a class="btn" data-link="koppelen" href="#">Toestel koppelen</a> (kies type "Keuken-/barscherm" in beheer)</p>

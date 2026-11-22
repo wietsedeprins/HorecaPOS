@@ -34,6 +34,22 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - **Actie**: vóór Sprint 4 (afrekenen) juridisch/fiscaal advies inwinnen en de officiële
   technische specificaties van de FOD Financiën bekomen.
 
+### Update 2026-11-21: GKS 2.0 (zie `docs/datamodel/sprint-4-voorstel.md` § 1 met bronnen)
+
+- **GKS 2.0 is verplicht sinds 1 juli 2026** voor GKS-plichtige horecazaken; bestaande kassa's
+  schakelen gefaseerd over (uiterlijk 1 juli 2027, 1 juli 2028 of 1 januari 2029, volgens de
+  aankoopdatum). In GKS 2.0 berekent een **gecertificeerde FDM** de btw, verbonden met de cloud van
+  de FOD Financiën; elk btw-kasticket krijgt een QR-code. **Kassasoftware én FDM moeten
+  gecertificeerd zijn.**
+- **Stand Sprint 4 (E1):** HorecaPOS draait in fiscale modus `none` en zet op elk ticket
+  "GEEN GELDIG BTW-KASTICKET — HorecaPOS is (nog) niet GKS-gecertificeerd". De interface
+  `FiscalDevice` is klaar voor een adapter naar een gecertificeerde FDM (velden `fiscal_*` op het
+  ticket). Certificering is een apart traject.
+- Geïmplementeerd: tickets append-only met nummering zonder gaten (verkoop, terugbetaling en
+  pro forma elk een eigen reeks), creditticket met verwijzing, pro forma genummerd en in het
+  journaal, Z-rapport doorlopend genummerd en onveranderlijk, financieel journaal met hashketen.
+- **Uitbater (2026-11-21):** GKS-plicht "nog niet van toepassing"; te bevestigen door de boekhouder.
+
 ## 2. Btw
 
 - Tarieven horeca (historisch): **12 %** maaltijden ter plaatse, **21 %** dranken,
@@ -44,7 +60,15 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   GKS), per product een label voor ter plaatse en voor meenemen. **De tarieven en de keuze per
   product moeten door de boekhouder bevestigd worden** vóór de kassa rekent (Sprint 3–4).
 - Ter plaatse vs. meenemen kan per product én per bestelling verschillen.
-- Afronding: per regel of per ticket — te verifiëren met de GKS-specificatie.
+- Afronding: **per btw-label op ticketniveau** (E10). In GKS 2.0 berekent de FDM de btw.
+- **Btw 2026:** bronnen spreken elkaar tegen over de wijzigingen per 1 maart 2026 (meeneemmaaltijden,
+  niet-alcoholische dranken). **Uitbater (2026-11-21): voorlopig alle producten op label D (0 %)**
+  in afwachting van de boekhouder; zie `docs/UPDATE-SPRINT-4.md` stap 3.
+- **Cash-afronding** op 5 cent bij cashbetaling (kaart niet): bevestigd door de uitbater; het
+  afrondingsverschil staat apart op het ticket en in het Z-rapport, de btw wordt berekend op het
+  niet-afgeronde bedrag.
+- **Fooien**: apart per betaling, buiten omzet en btw (uitbater: "voorlopig los van alle fiscale
+  regels"); apart in X/Z-rapporten. Fiscale behandeling te bevestigen.
 - Bedragen intern als gehele eurocenten.
 
 ## 3. Facturatie

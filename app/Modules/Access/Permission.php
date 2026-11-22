@@ -25,6 +25,13 @@ final class Permission
     public const ORDERS_VOID = 'orders.void';
     public const KDS_BUMP = 'kds.bump';
     public const FLOOR_MANAGE = 'floor.manage';
+    public const PAYMENTS_TAKE = 'payments.take';
+    public const ORDERS_DISCOUNT = 'orders.discount';
+    public const PAYMENTS_REFUND = 'payments.refund';
+    public const CASH_DRAWER = 'cash.drawer';
+    public const REPORTS_VIEW = 'reports.view';
+    public const REPORTS_CLOSE_DAY = 'reports.close_day';
+    public const PRINTERS_MANAGE = 'printers.manage';
 
     /** @return array<string, string> code => omschrijving */
     public static function catalog(): array
@@ -45,6 +52,13 @@ final class Permission
             self::ORDERS_VOID => 'Verstuurde regels en bestellingen annuleren',
             self::KDS_BUMP => 'Status op het keukenscherm wijzigen',
             self::FLOOR_MANAGE => 'Zones en tafels beheren',
+            self::PAYMENTS_TAKE => 'Rekening tonen, afrekenen, splitsen en samenvoegen',
+            self::ORDERS_DISCOUNT => 'Korting geven zonder goedkeuring',
+            self::PAYMENTS_REFUND => 'Terugbetalen zonder goedkeuring',
+            self::CASH_DRAWER => 'Kassalade openen/sluiten, storten en opnemen',
+            self::REPORTS_VIEW => 'X-rapport, tickets en rapporten bekijken',
+            self::REPORTS_CLOSE_DAY => 'Dag afsluiten (Z-rapport)',
+            self::PRINTERS_MANAGE => 'Printers, print-bridge en printroutes beheren',
         ];
     }
 
@@ -67,9 +81,11 @@ final class Permission
                 self::BACKOFFICE_ACCESS, self::POS_ACCESS, self::KDS_ACCESS,
                 self::CATALOG_MANAGE, self::CATALOG_AVAILABILITY,
                 self::ORDERS_CREATE, self::ORDERS_VOID, self::KDS_BUMP, self::FLOOR_MANAGE,
+                self::PAYMENTS_TAKE, self::ORDERS_DISCOUNT, self::PAYMENTS_REFUND, self::CASH_DRAWER,
+                self::REPORTS_VIEW, self::REPORTS_CLOSE_DAY, self::PRINTERS_MANAGE,
             ]],
-            'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS, self::ORDERS_CREATE]],
-            'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS, self::CATALOG_AVAILABILITY, self::ORDERS_CREATE, self::KDS_BUMP]],
+            'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS, self::ORDERS_CREATE, self::PAYMENTS_TAKE]],
+            'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS, self::CATALOG_AVAILABILITY, self::ORDERS_CREATE, self::KDS_BUMP, self::PAYMENTS_TAKE, self::CASH_DRAWER]],
             'kitchen' => ['name' => 'Keuken', 'permissions' => [self::KDS_ACCESS, self::CATALOG_AVAILABILITY, self::KDS_BUMP]],
         ];
     }

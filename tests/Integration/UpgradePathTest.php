@@ -15,6 +15,8 @@ final class UpgradePathTest extends DatabaseTestCase
 {
     private const LAST_SPRINT_1 = '2026_11_11_000006_create_auth_throttle';
     private const LAST_SPRINT_2 = '2026_11_21_000006_add_catalog_version_and_permissions';
+    private const LAST_SPRINT_3 = '2026_11_21_000010_add_order_permissions';
+    private const LAST_SPRINT_4 = '2026_11_21_000015_add_order_merge';
 
     protected function tearDown(): void
     {
@@ -31,7 +33,11 @@ final class UpgradePathTest extends DatabaseTestCase
         $all = Migrator::discover($dir);
         $sprint1 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_1) <= 0, ARRAY_FILTER_USE_KEY);
         $sprint2 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_1) > 0 && strcmp($v, self::LAST_SPRINT_2) <= 0, ARRAY_FILTER_USE_KEY);
-        $sprint3 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_2) > 0, ARRAY_FILTER_USE_KEY);
+        $sprint3 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_2) > 0 && strcmp($v, self::LAST_SPRINT_3) <= 0, ARRAY_FILTER_USE_KEY);
+        $sprint4 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_3) > 0 && strcmp($v, self::LAST_SPRINT_4) <= 0, ARRAY_FILTER_USE_KEY);
+        $sprint5 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_4) > 0, ARRAY_FILTER_USE_KEY);
+        self::assertCount(1, $sprint5);
+        self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
 
@@ -47,7 +53,7 @@ final class UpgradePathTest extends DatabaseTestCase
         $this->runScript(Migrator::buildManualScript($sprint2));
 
         $migrator = new Migrator($pdo, $dir);
-        self::assertSame(array_keys($sprint3), array_keys($migrator->pending()), 'Na de Sprint 2-update staan alleen de Sprint 3-migraties nog open');
+        self::assertSame(array_merge(array_keys($sprint3), array_keys($sprint4), array_keys($sprint5)), array_keys($migrator->pending()), 'Na de Sprint 2-update staan alleen de latere migraties nog open');
 
         $perms = [];
         foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
@@ -68,8 +74,7 @@ final class UpgradePathTest extends DatabaseTestCase
         // ---- Sprint 3-update (zoals in phpMyAdmin)
         $pdo->exec("INSERT INTO POS_categories (organization_id, name) VALUES (1, 'Dranken')");
         $this->runScript(Migrator::buildManualScript($sprint3));
-        self::assertSame([], $migrator->pending());
-        self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
+        self::assertSame(array_merge(array_keys($sprint4), array_keys($sprint5)), array_keys($migrator->pending()));
 
         $perms = [];
         foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
@@ -84,6 +89,35 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertSame('05:00:00', $pdo->query('SELECT business_day_starts_at FROM POS_locations WHERE id = 1')->fetchColumn());
         self::assertSame('Dranken', $pdo->query('SELECT name FROM POS_categories WHERE id = 1')->fetchColumn(), 'Catalogus blijft behouden');
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_user_mfa')->fetchColumn(), 'Nog niemand heeft MFA: instellen bij volgende aanmelding');
+
+        // ---- Sprint 4-update (afrekenen)
+        $this->runScript(Migrator::buildManualScript($sprint4));
+        self::assertSame(array_keys($sprint5), array_keys($migrator->pending()));
+        $perms = [];
+        foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
+            $perms[$row['code']][] = $row['permission'];
+        }
+        self::assertSame(['cash.drawer', 'catalog.availability', 'catalog.manage', 'floor.manage', 'kds.bump', 'orders.create', 'orders.discount', 'orders.void',
+            'organization.manage', 'payments.refund', 'payments.take', 'reports.close_day', 'reports.view'], $perms['owner']);
+        self::assertSame(['orders.create', 'payments.take', 'pos.access'], $perms['waiter']);
+        self::assertSame(['cash.drawer', 'catalog.availability', 'kds.bump', 'orders.create', 'payments.take', 'pos.access'], $perms['bar']);
+        self::assertSame(['catalog.availability', 'kds.access', 'kds.bump'], $perms['kitchen']);
+        self::assertSame(['pos.access'], $perms['runner'], 'Eigen rol blijft onaangeroerd');
+        self::assertSame('none', $pdo->query('SELECT fiscal_mode FROM POS_locations WHERE id = 1')->fetchColumn());
+        self::assertNull($pdo->query('SELECT merged_into_order_id FROM POS_orders LIMIT 1')->fetchColumn() ?: null, 'Kolom voor samenvoegen bestaat');
+        self::assertSame('Dranken', $pdo->query('SELECT name FROM POS_categories WHERE id = 1')->fetchColumn());
+
+        // ---- Sprint 5-update (printen)
+        $this->runScript(Migrator::buildManualScript($sprint5));
+        self::assertSame([], $migrator->pending());
+        self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
+        $owner = $pdo->query("SELECT GROUP_CONCAT(p.permission) FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchColumn();
+        self::assertStringContainsString('printers.manage', (string) $owner);
+        self::assertSame(['printers.manage'], array_values(array_diff(
+            $pdo->query("SELECT p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchAll(\PDO::FETCH_COLUMN),
+            $perms['owner'],
+        )), 'Alleen printers.manage komt erbij');
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_printers')->fetchColumn());
     }
 
     private function runScript(string $sql): void

@@ -78,6 +78,154 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 5 (printen)
+
+186 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.
+
+**ESC/POS (unit):**
+- PC858-codering met € (0xD5) en accenten;
+- onbekende tekens worden "?";
+- regelbreedte ≤ 32 tekens;
+- afbreken met behoud van inspringing;
+- bedrag rechts uitgelijnd;
+- kasticket: lokale tijd, ladepuls vooraan, doorvoeren zonder snijder en knippen met snijder, KOPIE;
+- keukenbon: dubbele grootte, extra's, opmerking, gang;
+- annuleringsbon;
+- alleen lokale printeradressen toegelaten.
+
+**Integratie:**
+- Beheer:
+  - adresvalidatie (extern IP of internetnaam → 422);
+  - alleen een print-bridge als bridge;
+  - modus printer vraagt een printer;
+  - testbon en audit;
+  - een andere zaak krijgt 403/404.
+- Wachtrij en bridge:
+  - versturen geeft één bon per afdeling, met de juiste inhoud en het juiste adres;
+  - geclaimde jobs komen niet dubbel;
+  - dubbele bevestiging is onschadelijk;
+  - zonder bevestiging na 30 s volgt een nieuwe poging;
+  - na een mislukking volgt eerst een wachttijd;
+  - een bevestiging voor een job die niet geclaimd is → 409;
+  - de printermelding verschijnt op de kassa;
+  - na 2 min gaat de job naar de reserveprinter, en de oorspronkelijke printer blijft bewaard.
+- Kassa:
+  - cash in manuele modus geeft alleen een ladepuls;
+  - afdrukken op verzoek, een kopie met KOPIE en audit;
+  - automatisch: ticket en ladepuls in één job;
+  - openen zonder verkoop geeft een ladepuls;
+  - X-rapport afdrukken;
+  - een toestel zonder bonprinter krijgt 409 `no_printer`.
+- Annulering geeft een ANNULERING-bon. In de modus scherm komt er geen bon, maar een herdruk
+  (KOPIE) kan wel.
+- Isolatie:
+  - een tablet is geen bridge (403);
+  - de bridge van een andere zaak krijgt niets en kan niets bevestigen;
+  - eerst claimen, dan bevestigen.
+- Na 10 mislukte pogingen staat de job op `failed`; **Opnieuw** zet hem terug.
+- Opruimen na 14 dagen.
+- Upgradepad Sprint 1 → 5: alleen `printers.manage` komt erbij.
+
+**End-to-end (lokaal):**
+- de **echte print-bridge** (opdrachtregel, koppelen met koppelcode);
+- twee nepprinters: een TCP 9100-printer en een Epson ePOS-HTTP-printer die het XML-formaat controleert;
+- het tabblad Printers in Chromium.
+
+Resultaat:
+- printers en routes ingesteld via de UI;
+- een internetadres geweigerd;
+- de testbon met € kwam uit;
+- de barbon kwam via TCP 9100, de keukenbon via ePOS-Print, allebei binnen enkele seconden;
+- cash afrekenen in automatische modus gaf een ticket met de ladepuls vooraan;
+- **Kopie afdrukken** gaf KOPIE.
+
+Keukenprinter uitgezet:
+- de kassa meldt "Keuken TM-P20 reageert niet · 1 bon(nen) wachten";
+- de bridge probeert opnieuw met oplopende wachttijd. Eerder probeerde ze 10 keer in dezelfde
+  seconde; dat is gevonden en verbeterd.
+
+Geen JavaScript- of CSP-fouten.
+
+**Bij de uitbater (2026-11-22):**
+- echte Epson TM-P20 via wifi;
+- `print-bridge.php test` met de **rechtstreekse verbinding (`raw`, poort 9100)** werkt;
+- de testbon kwam correct uit, ook é en €.
+
+PHP op Windows vroeg eerst een nieuwere Visual C++ Redistributable; die stap staat nu in het stappenplan.
+
+**Nog niet getest:**
+- de Windows-taakplanner;
+- PHP op Windows.
+
+## Resultaten Sprint 4b (tafels samenvoegen, iOS-layout)
+
+175 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.
+
+**Samenvoegen (integratie):**
+- bediening voegt tafel 3 (deels betaald) bij tafel 2;
+- totaal en openstaand bedrag kloppen;
+- keukenbonnen verhuizen mee;
+- de bron verwijst naar het doel en de tafel is vrij;
+- verder bestellen op de oude bestelling geeft 409 `order_merged`;
+- twee keer samenvoegen geeft 409;
+- alles in één keer afrekenen sluit de bestelling;
+- meenemen bij een tafel geeft 409;
+- met zichzelf samenvoegen geeft 422;
+- toog bij een tafel kan, ook voor een manager;
+- zonder aangemelde medewerker geeft het 401.
+
+**Layout:** iPhone 13 en iPad landscape, geëmuleerd in Chromium. Er is hier geen Safari/WebKit
+beschikbaar. Op 15 kassaschermen en alle beheertabbladen gecontroleerd:
+- geen horizontale overloop;
+- geen elementen buiten beeld;
+- geen invulvelden kleiner dan 16 px.
+
+Vóór de correctie zoomden select- en invulvelden in (13,6–14,4 px), en liep het ticketzoekveld
+op de iPhone 35 px buiten beeld.
+
+**Niet getest:** echte Safari op een iPhone of iPad.
+
+## Resultaten Sprint 4 (afrekenen, kassalade, rapporten, journaal)
+
+173 tests, 16 175 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:
+- **Rekenwerk** (unit): cash-afronding op 5 cent (alle eindcijfers, negatief), korting % en bedrag
+  (half naar boven, nooit meer dan het bedrag), verdeling met grootste rest (500 willekeurige gevallen:
+  som exact, geen deel groter dan zijn gewicht), btw per label op ticketniveau, canonieke JSON en hash.
+- **Afrekenen** (integratie): cash met afronding en wisselgeld; idempotent (zelfde `ticket_uuid` →
+  niets dubbel); bestelling sluit en tafel komt vrij; zonder open lade 409; bediening mag geen lade
+  openen; één open lade per toestel; splitsen per product met kaart + fooi en rest kaart + cash;
+  te veel kiezen 409; onvolledige betaling 422 zonder verloren ticketnummer; samenvoegen van twee
+  tafels; korting: reden verplicht, `approval_required`, eigen goedkeuring geweigerd, manager-PIN
+  ok, regels en btw tellen exact op tot het totaal, audit; pro forma genummerd zonder betaling;
+  terugbetaling per stuk en de rest, nooit meer dan betaald, cash uit de lade (afgerond);
+  annuleren van een (deels) betaalde regel of bestelling geweigerd; lade: storten/opnemen (te veel
+  opnemen geweigerd), openen zonder verkoop, sluiten met telling en verschil.
+- **X/Z**: X met betaalwijzen netto na terugbetaling en fooien apart; Z geweigerd met open lade of
+  open bestelling en voor bediening; Z #1, daarna afrekenen en tweede Z op dezelfde dag geweigerd;
+  volgende bedrijfsdag: nummering loopt door, Z #2 bevat alleen het nieuwe; back-office-lijst en CSV.
+- **Journaal**: intact na lade + 3 tickets; wijziging van een ticket in de tabel → breuk bij die
+  positie ("brontabel"); wijziging in het journaal → "Inhoud gewijzigd"; verwijderde laatste rij → breuk.
+  **Gelijktijdigheid**: met twee databaseverbindingen wacht het tweede toestel op de eerste
+  (lock wait), daarna sluit de keten lineair aan.
+- **Tenant-isolatie**: ander bedrijf ziet geen tickets/rapporten (404/403), kan niet terugbetalen
+  en kent de bestelregels niet.
+- **Upgradepad** Sprint 1 → 2 → 3 → 4 via phpMyAdmin-scripts: gegevens en eigen rollen blijven,
+  nieuwe rechten alleen op standaardrollen, `fiscal_mode = none`.
+
+Controle van de tests (mutaties, telkens teruggezet): zonder brontabelcontrole, zonder
+cash-afronding, zonder hoeveelheidscontrole, zonder Z-blokkade of zonder "betaalde regel niet
+annuleren" faalt telkens minstens één test.
+
+End-to-end in Chromium (lokaal, `php -S`): MFA in beheer, catalogus op btw D (0 %), lade openen
+(manager), bediening bestelt en rekent cash af (€ 20,97 → € 20,95, terug € 29,05), afdrukweergave
+toont alleen de bon (48 mm breed op 58 mm-papier), pro forma, twee tafels samengevoegd en gesplitst
+met 10 % korting goedgekeurd met manager-PIN, kaart + fooi, rest met een bon, terugbetaling van één
+pils, X-rapport, Z geweigerd zolang de lade open is, lade sluiten met telling (verschil € 2,45),
+Z-rapport #1, back-office: Z bekijken, journaal intact (8 registraties), CSV-download.
+Geen JavaScript- of CSP-fouten.
+
+Niet getest: echte bonprinter (Sprint 5), het printvenster zelf (alleen de afdrukweergave).
+
 ## Resultaten Sprint 3 (bestellen, keukenscherm, MFA)
 
 141 tests, 6498 asserties, alle geslaagd op PHP 8.3.6 en 8.5.12 (geen deprecations) met MariaDB 10.11. Nieuw:

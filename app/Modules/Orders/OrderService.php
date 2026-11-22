@@ -10,14 +10,10 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Input;
 use App\Core\Http\ValidationException;
 use App\Core\Uuid;
-use App\Modules\Access\AccessRepository;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Catalog\TaxRateRepository;
 use App\Modules\Organization\OrganizationRepository;
-use App\Modules\Users\UserRepository;
-use App\Services\Security\PinHasher;
-use App\Services\Security\RateLimiter;
 use DateTimeZone;
 use PDOException;
 use RuntimeException;
@@ -37,11 +33,9 @@ final class OrderService
         private OrderRepository $orders,
         private OrganizationRepository $organizations,
         private TaxRateRepository $taxRates,
-        private UserRepository $users,
-        private AccessRepository $access,
-        private PinHasher $pins,
-        private RateLimiter $limiter,
+        private ManagerApproval $approval,
         private AuditLogger $audit,
+        private \App\Modules\Printing\PrintService $printing,
         private ClockInterface $clock,
     ) {
     }
@@ -110,6 +104,8 @@ final class OrderService
                     $order = $this->openOrder($device, $staff, $orderUuid, is_array($payload['order'] ?? null) ? $payload['order'] : [], $businessDate);
                 } elseif ($order['location_id'] !== $device['location_id']) {
                     throw HttpException::notFound();
+                } elseif ($order['status'] === 'merged') {
+                    throw HttpException::conflict('order_merged', 'Deze tafel is samengevoegd met een andere tafel. Open die tafel.');
                 } elseif ($order['status'] !== 'open') {
                     throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
                 }
@@ -130,6 +126,8 @@ final class OrderService
                         $this->orders->insertLine($org, $order['id'], $sendId, $line);
                     }
                     $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'], ['lines' => count($groupLines)]);
+                    // Keukenbon in dezelfde transactie: geen verzending zonder bon en omgekeerd (F4, F7).
+                    $this->printing->kitchenSend($org, $device['location_id'], $sendId, $staff['display_name'] ?? null, $staff['id']);
                 }
 
                 return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
@@ -322,10 +320,15 @@ final class OrderService
         $approverId = $this->approver($device, $staff, $data);
 
         $this->db->transaction(function () use ($org, $device, $staff, $line, $lineId, $reason, $approverId): void {
+            $this->orders->findOrder($org, (int) $line['order_id'], true); // vergrendelt t.o.v. gelijktijdig afrekenen
+            if (($this->orders->paidQuantities($org, [$lineId])[$lineId] ?? 0) > 0) {
+                throw HttpException::conflict('line_paid', 'Deze regel is al (deels) afgerekend en kan niet meer geannuleerd worden.');
+            }
             if (!$this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
                 throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
             }
             $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $line['send_id'], $lineId, $staff['id'], $device['id'], ['reason' => $reason]);
+            $this->printing->voids($org, $device['location_id'], [$lineId], $reason, $staff['display_name'] ?? null, $staff['id']);
             $this->audit->record($org, 'order.line.voided', $device['location_id'], $staff['id'], $device['id'], 'order_line', $lineId, [
                 'product' => trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')), 'quantity' => (int) $line['quantity'],
                 'reason' => $reason, 'approved_by' => $approverId,
@@ -349,9 +352,19 @@ final class OrderService
             if ($locked === null || $locked['status'] !== 'open') {
                 throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
             }
+            if (array_sum($this->orders->paidQuantities($org, $this->orders->activeLineIds($org, $order['id']))) > 0) {
+                throw HttpException::conflict('order_partly_paid', 'Deze bestelling is al deels afgerekend; annuleer alleen de onbetaalde regels.');
+            }
             $voided = 0;
+            $voidedIds = [];
             foreach ($this->orders->activeLineIds($org, $order['id']) as $lineId) {
-                $voided += $this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason) ? 1 : 0;
+                if ($this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
+                    $voided++;
+                    $voidedIds[] = $lineId;
+                }
+            }
+            if ($voidedIds !== []) {
+                $this->printing->voids($org, $device['location_id'], $voidedIds, $reason, $staff['display_name'] ?? null, $staff['id']);
             }
             $this->orders->setOrderStatus($org, $order['id'], 'cancelled');
             $this->orders->event($org, $device['location_id'], 'order.cancelled', $order['id'], null, null, $staff['id'], $device['id'], ['reason' => $reason]);
@@ -391,6 +404,46 @@ final class OrderService
         }
 
         return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Tafels samenvoegen zonder af te rekenen: alle regels van de bronbestelling (bv. tafel 3) gaan
+     * naar deze bestelling (bv. tafel 2). De bron krijgt status 'merged'; de tafel komt vrij.
+     * Ook al (deels) betaalde regels verhuizen mee: wat betaald is, blijft betaald.
+     *
+     * @return array<string, mixed> de doelbestelling
+     */
+    public function mergeOrder(array $device, array $staff, string $targetUuid, string $sourceUuid): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $target = $this->orderAtDevice($device, $targetUuid);
+        $source = $this->orderAtDevice($device, $sourceUuid);
+        $org = $device['organization_id'];
+        if ($target['id'] === $source['id']) {
+            throw ValidationException::field('source_uuid', 'Kies een andere bestelling.');
+        }
+        if ($target['service_mode'] !== $source['service_mode']) {
+            throw HttpException::conflict('mode_mismatch', 'Een meeneembestelling en een bestelling ter plaatse kunnen niet samengevoegd worden (andere prijs en btw).');
+        }
+
+        $this->db->transaction(function () use ($org, $device, $staff, $target, $source): void {
+            // Vaste volgorde van vergrendelen: geen deadlock als twee toestellen tegelijk samenvoegen.
+            $locked = [];
+            foreach ($target['id'] < $source['id'] ? [$target['id'], $source['id']] : [$source['id'], $target['id']] as $id) {
+                $locked[$id] = $this->orders->findOrder($org, $id, true);
+            }
+            if ($locked[$target['id']]['status'] !== 'open' || $locked[$source['id']]['status'] !== 'open') {
+                throw HttpException::conflict('order_closed', 'Een van beide bestellingen is intussen afgesloten.');
+            }
+            $covers = $target['covers'] !== null || $source['covers'] !== null ? min(99, (int) $target['covers'] + (int) $source['covers']) : null;
+            $moved = $this->orders->mergeInto($org, $source['id'], $target['id'], $covers);
+            $payload = ['from_order' => $source['order_number'], 'from_table' => $source['table_id'], 'into_order' => $target['order_number'], 'into_table' => $target['table_id'], 'lines' => $moved];
+            $this->orders->event($org, $device['location_id'], 'order.merged', $source['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->orders->event($org, $device['location_id'], 'order.merged_in', $target['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->audit->record($org, 'order.merged', $device['location_id'], $staff['id'], $device['id'], 'order', $target['id'], $payload);
+        });
+
+        return $this->orders->orderView($org, $target['id']);
     }
 
     /**
@@ -435,46 +488,10 @@ final class OrderService
         return (string) $reason;
     }
 
-    /**
-     * Wie keurt de annulering goed: de medewerker zelf (met orders.void), anders een manager
-     * met PIN op hetzelfde toestel.
-     *
-     * @param array<string, mixed> $data
-     */
+    /** @param array<string, mixed> $data */
     private function approver(array $device, array $staff, array $data): int
     {
-        if (in_array(Permission::ORDERS_VOID, $staff['permissions'], true)) {
-            return $staff['id'];
-        }
-        $in = new Input($data);
-        $approverId = $in->int('approver_user_id', false, 1);
-        $pin = $in->secret('approver_pin', false, 6);
-        $in->validate();
-        if ($approverId === null || $pin === null) {
-            throw new HttpException(403, 'approval_required', 'Annuleren vraagt goedkeuring van een manager (PIN).');
-        }
-        $key = 'pin:' . $device['id'] . ':' . $approverId;
-        $locked = $this->limiter->lockedFor($key);
-        if ($locked > 0) {
-            throw HttpException::tooManyAttempts($locked);
-        }
-        $org = $device['organization_id'];
-        $user = $this->users->find($org, $approverId);
-        $permissions = $user !== null ? ($this->access->locationsForUser($org, $approverId)[$device['location_id']]['permissions'] ?? []) : [];
-        $ok = false;
-        if ($user !== null && $user['status'] === 'active' && $user['pin_hash'] !== null && in_array(Permission::ORDERS_VOID, $permissions, true)) {
-            $ok = $this->pins->verify($pin, (string) $user['pin_hash']);
-        } else {
-            $this->pins->verifyDummy($pin);
-        }
-        if (!$ok) {
-            $this->limiter->hit($key, 5, 300, 300);
-            $this->audit->record($org, 'order.void_approval.failed', $device['location_id'], $staff['id'], $device['id'], 'user', $user !== null ? $approverId : null);
-            throw new HttpException(403, 'approval_failed', 'Goedkeuring mislukt: onjuiste PIN of geen recht om te annuleren.');
-        }
-        $this->limiter->clear($key);
-
-        return $approverId;
+        return $this->approval->approve($device, $staff, $data, Permission::ORDERS_VOID, 'annuleren');
     }
 
     /** @return array<string, mixed> */

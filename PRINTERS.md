@@ -1,50 +1,78 @@
-# Printers — HorecaPOS
+# Printers: HorecaPOS
 
-> Sprint 0 bevat **geen** printerintegratie. Dit document legt de beoogde aanpak en de
-> beperkingen vast, zodat de rest van de architectuur er rekening mee houdt.
+Status: **Sprint 5 gebouwd** (goedgekeurd F1–F13, zie `docs/datamodel/sprint-5-voorstel.md`).
+Installatie: `docs/UPDATE-SPRINT-5.md`.
 
-## Kernprobleem
+## Kernprobleem en oplossing
 
-De applicatie draait bij one.com (internet). Bon- en keukenprinters staan in het lokale netwerk
-van de zaak (bv. `192.168.1.50:9100`). De webserver kan die printers **niet** bereiken
-(geen route, NAT/firewall), en mag dat ook niet via port forwarding (beveiligingsrisico).
-Printen moet dus vanuit het **lokale netwerk** gebeuren.
+De applicatie draait bij one.com, de printers staan in het lokale netwerk van de zaak. De server
+kan ze niet bereiken. Een kleine **print-bridge** (`scripts/print-bridge.php`, één PHP-bestand)
+draait daarom op een toestel in de zaak:
+- ze vraagt elke 2 s via uitgaande HTTPS of er printjobs zijn;
+- ze levert de jobs af bij de printers in het lokale netwerk.
 
-## Opties
+Er zijn geen inkomende poorten, geen daemons op de hosting en geen WebSocket nodig.
 
-| Optie | Werking | Voordelen | Nadelen |
-|---|---|---|---|
-| **A. Lokale print-bridge** (voorkeur) | Klein programma op een lokaal toestel (mini-pc, Raspberry Pi of de vaste kassa) haalt printjobs op via de REST API (polling, uitgaande HTTPS) en stuurt ESC/POS naar printers via TCP 9100 / USB | Werkt met elke ESC/POS-printer; geen inkomende poorten; kan ook FDM/GKS-koppeling en lade-opening bedienen | Extra lokaal toestel en software om te onderhouden |
-| B. Cloud-printers (printer met ingebouwde cloud-polling, bv. "Server Direct Print"/vergelijkbaar) | Printer haalt zelf periodiek jobs op bij een URL | Geen extra toestel | Merkgebonden; beperkte modellen; protocol per fabrikant |
-| C. Printen vanuit de browser van de kassa (bv. leveranciers-SDK via lokaal IP) | JavaScript op de tablet stuurt naar printer in hetzelfde netwerk | Geen extra toestel | Mixed-content (HTTPS→HTTP) en CORS-problemen; afhankelijk van één tablet; onbetrouwbaar |
-| D. Systeemprintdialoog (`window.print()`) | Gewone print | Simpel | Niet geschikt voor bonprinters (snelheid, opmaak, automatisch printen) |
+```
+kassa/tablet ──HTTPS──► pos.omewiet.be (POS_print_jobs) ◄──HTTPS poll── print-bridge ──TCP 9100 / ePOS-HTTP──► printer
+```
 
-**Voorstel**: A als standaard, B als optionele driver voor ondersteunde printermodellen.
-De keuze wordt definitief gemaakt in Sprint 5 na inventaris van de aanwezige printers.
+## Onderdelen
 
-## Ontwerp printjobs (voorbereiding)
+| Onderdeel | Waar | Wat |
+|---|---|---|
+| `EscPos`, `Cp858` | `app/Modules/Printing` | ESC/POS-bytes, codetabel PC858 (met €, `ESC t 19`), 32/48 tekens, dubbele grootte, snijden of doorvoeren, ladepuls (`ESC p 0`) |
+| `Layouts` | idem | Keukenbon, annulering, kasticket (58/80 mm), X/Z-rapport, testbon; tijden in de tijdzone van de vestiging |
+| `PrintService` | idem | Jobs aanmaken, routering, uitleveren aan de bridge, resultaat, reserveprinter, opruimen |
+| `print-bridge.php` | `scripts/` | Koppelen (koppelcode), poll, afleveren, bevestigen, bereikbaarheid melden, logboek |
 
-- Tabel `print_jobs` (Sprint 5): id, organization_id, location_id, printer_id, type
-  (`kitchen_ticket`, `bar_ticket`, `receipt`, `report`), payload (gestructureerde JSON, **niet**
-  vooraf gerenderde ESC/POS), status (`pending`, `claimed`, `printed`, `failed`), attempts,
-  claimed_by (bridge-id), timestamps.
-- Bridge claimt jobs atomair (`UPDATE … WHERE status='pending' … LIMIT n`), print, en bevestigt.
-  Na time-out terug naar `pending` → **at-least-once**; dubbele keukenbon vermijden via
-  idempotente job-id die op de bon staat.
-- Routering: product → productiegroep → printer per locatie (bv. dranken → bar, warme
-  gerechten → keuken). Fallback-printer bij storing.
-- Rendering (lettergrootte, tekenset CP858/€-teken, logo, QR-code) gebeurt in de bridge per
-  printermodel.
-- Kassalade wordt doorgaans via de bonprinter (RJ11/RJ12-kick) geopend → ook een printjob,
-  met audit-log.
-- Keukendisplays (KDS) zijn een alternatief/aanvulling op keukenbonnen en gebruiken dezelfde
-  ticketstroom via de API.
+## Drivers (F1)
 
-## Te verzamelen informatie
+- **`raw`**: TCP-verbinding naar poort 9100 (of de opgegeven poort), de ESC/POS-bytes gaan
+  rechtstreeks naar de printer.
+- **`epos`**: Epson ePOS-Print. Een HTTP-POST naar
+  `http://IP/cgi-bin/epos/service.cgi?devid=local_printer`, met dezelfde ESC/POS-bytes als hex in
+  `<command>`.
+- **Browser** (`window.print()`, 58 mm) blijft de terugvaloptie als een toestel geen bonprinter heeft.
+- Niet gebouwd: Star CloudPRNT en Epson Server Direct Print (de TM-P20 van de uitbater ondersteunt
+  die niet). Het datamodel laat ze later toe (`driver`).
 
-1. Merk en model van alle printers (bon, keuken, bar, label).
-2. Aansluiting: netwerk (LAN/Wi-Fi), USB, Bluetooth.
-3. Papierbreedte (58/80 mm), snijder ja/nee.
-4. Kassalade aanwezig en gekoppeld aan welke printer?
-5. Is er een toestel dat permanent aan kan staan in de zaak (voor de bridge)?
-6. Netwerk: vaste IP-adressen of DHCP-reservaties mogelijk?
+## Betrouwbaarheid (F7, F8)
+
+- Jobs worden aangemaakt **in dezelfde transactie** als de verzending, annulering of betaling.
+- De bridge claimt maximaal 5 jobs met een **termijn van 30 s**. Zonder bevestiging gaat een job
+  terug in de wachtrij: **minstens één keer geprint**, met het jobnummer op de bon.
+- Mislukt een poging, dan volgt een nieuwe na 5, 10, 15 … (max. 60) s. Na 10 pogingen staat de
+  job op `failed`, met de knop **Opnieuw** op de kassa en in beheer.
+- Wacht een job langer dan **2 min** op een printer die niet gezien wordt, dan gaat hij naar de
+  **reserveprinter**. Ladepulsen gaan nooit naar een andere printer.
+- Kassa en keukenscherm tonen "printer reageert niet" als er jobs langer dan 20 s wachten of
+  mislukten.
+- Afgedrukte jobs worden na **14 dagen** opgeruimd (F11). Er is geen cron: dat gebeurt af en toe
+  tijdens een poll.
+
+## Veiligheid
+
+- De bridge is een **toestel van type `print_bridge`**, gekoppeld met een koppelcode zoals een
+  tablet (F9). Ze ziet alleen de jobs van de printers die aan haar hangen. Intrekken kan in Beheer
+  → Toestellen.
+- Printeradressen zijn beperkt tot **lokale netwerken** (privé-IPv4, `.local`/`.lan` of een
+  naam zonder punt). Zo kan niemand de bridge naar een adres op internet laten sturen.
+- Printers beheren vraagt `printers.manage` (eigenaar, manager). Herdrukken gebeurt met de
+  bestaande rechten en komt als `print.reprint` in de audit-log.
+- `print-bridge.json` op de pc bevat de toestelsleutel. Het staat in `.gitignore` en hoort niet
+  gedeeld te worden.
+
+## Belasting
+
+Eén bridge die elke 2 s pollt, geeft +0,5 verzoeken/s. Met een drukke dienst (±1,3/s) blijft het
+totaal onder de grens van ±3/s per IP van de hosting. Bij 429/503 wacht de bridge de
+`Retry-After` af.
+
+## Nog open
+
+- ~~Kassalade bij de TM-P20~~: **opgelost (2026-11-22)**. De uitbater gebruikt geen kassalade, dus
+  "Kassalade aangesloten" blijft uit en er worden geen ladepulsen verstuurd.
+- Logo op het ticket (F13: later).
+- **Getest bij de uitbater (2026-11-22)**: echte Epson TM-P20 via wifi, verbinding **rechtstreeks
+  (TCP 9100)**, testbon correct, inclusief é en €.

@@ -1,6 +1,9 @@
 # Datamodelvoorstel Sprint 4 — afrekenen, kassalade, rapporten en financieel journaal
 
-- Status: **VOORSTEL — wacht op beoordeling**. Er zijn nog geen migraties gemaakt.
+- Status: **GOEDGEKEURD** (2026-11-21): E1–E12 en E14 volgens aanbeveling; **E13 gewijzigd: bonbreedte 58 mm**.
+- Antwoorden uitbater (voorlopig, boekhouder volgt): GKS-plicht nog niet van toepassing; alle
+  producten voorlopig op btw 0 % (label D); fooi voorlopig volledig los van de fiscale regels;
+  cash-afronding op 5 cent klopt.
 - Datum: 2026-11-21
 - Conventies zoals Sprint 1–3: voorvoegsel `POS_`, `organization_id` + samengestelde FK's,
   bedragen in eurocent (incl. btw), UTC-tijden, append-only voor alles wat financieel is.
@@ -193,7 +196,7 @@ Korting of terugbetaling door iemand zonder recht: **managergoedkeuring met PIN*
   regelselectie (splitsen), korting, betaalknoppen (cash met snelbedragen en wisselgeld, kaart,
   bon), "gelijk verdelen over N personen" (meerdere betalingen), ticket tonen/afdrukken.
   Lade openen/sluiten op het toestel; tafels samenvoegen.
-- **Ticket**: schermweergave + afdrukken via de browser (80 mm-bonopmaak) tot de bonprinter er is.
+- **Ticket**: schermweergave + afdrukken via de browser (58 mm-bonopmaak) tot de bonprinter er is.
 - **Beheer**: tickets zoeken en bekijken, X/Z-rapporten, Z-rapport afdrukken/exporteren (CSV),
   journaalcontrole.
 
@@ -215,7 +218,7 @@ Korting of terugbetaling door iemand zonder recht: **managergoedkeuring met PIN*
 | E10 | Btw-berekening | **Per btw-label op ticketniveau** (in modus `none`); in GKS-modus neemt de FDM over | Per regel |
 | E11 | Z-rapport | **Per vestiging per bedrijfsdag, doorlopend genummerd, onveranderlijk; vereist gesloten lades en afgewerkte bestellingen** | Z per lade |
 | E12 | Journaal | **SHA-256-hashketen per vestiging + controle in beheer** | Alleen append-only zonder hashketen |
-| E13 | Ticket tonen | **Scherm + afdrukken via browser (80 mm) tot de bonprinter (Sprint 5)** | Wachten op Sprint 5 |
+| E13 | Ticket tonen | ~~80 mm~~ → **Scherm + afdrukken via browser, 58 mm** (goedgekeurd), tot de bonprinter (Sprint 5) | Wachten op Sprint 5 |
 | E14 | Terugbetaling | **Creditticket met verwijzing, volledig of per regel, recht `payments.refund` of managergoedkeuring; cash via de lade** | Alleen volledige terugbetaling |
 
 **Ter bevestiging door de boekhouder (geen keuze voor mij):** GKS-plicht en overgangsdatum van je

@@ -28,3 +28,8 @@
 Thumbs.db
 *.swp
 /installatiekit/
+
+# Lokale bestanden van de print-bridge (koppeling = geheim)
+print-bridge.json
+print-bridge.log*
+cacert.pem
