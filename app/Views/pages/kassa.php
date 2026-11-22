@@ -36,6 +36,7 @@
 <main class="pos-main" data-bind="main">
     <p class="alert" role="alert" hidden data-bind="message"></p>
     <div class="alert printer-alert" role="status" hidden data-bind="printer-alert"></div>
+    <div class="alert printer-alert" role="status" hidden data-bind="terminal-alert"></div>
 
     <section class="panel narrow" data-when="unpaired" hidden>
         <h1>Dit toestel is niet gekoppeld</h1>
@@ -175,6 +176,29 @@
                     <div class="change-box"><span data-bind="change-label">Wisselgeld</span><strong data-bind="change-amount">€ 0,00</strong></div>
                     <button type="button" class="btn btn-big btn-block" data-action="cash-confirm">Bevestig cash</button>
                 </div>
+                <!-- Kaart via de terminal (Sprint 7): fooi, versturen, wachten, resultaat -->
+                <div class="term-panel" hidden data-bind="term-panel">
+                    <div data-bind="term-setup">
+                        <h3 class="line-group">Fooi</h3>
+                        <div class="quick-cash" data-bind="tip-quick"></div>
+                        <div class="change-box"><span data-bind="term-label">Op de terminal</span><strong data-bind="term-total"></strong></div>
+                        <button type="button" class="btn btn-big btn-block" data-action="term-send">Naar terminal</button>
+                        <button type="button" class="btn btn-outline btn-small btn-block" data-action="card-manual">Kaart manueel (terminal werkt niet)</button>
+                    </div>
+                    <div hidden data-bind="term-wait">
+                        <div class="term-wait" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><strong data-bind="term-wait-text"></strong></div>
+                        <p class="muted small" data-bind="term-wait-sub"></p>
+                        <button type="button" class="btn btn-danger-outline btn-block" data-action="term-cancel">Annuleren op de terminal</button>
+                    </div>
+                    <div hidden data-bind="term-result">
+                        <p class="alert" data-bind="term-error"></p>
+                        <div class="toolbar">
+                            <button type="button" class="btn" data-action="term-retry">Opnieuw proberen</button>
+                            <button type="button" class="btn btn-outline" data-action="card-manual">Kaart manueel</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="unattached-use" data-bind="unattached-use"></div>
                 <div class="toolbar">
                     <button type="button" class="btn btn-outline btn-small" data-action="split-even">Gelijk verdelen</button>
                     <span class="muted small" data-bind="split-hint"></span>

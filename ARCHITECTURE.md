@@ -162,6 +162,13 @@ De frontend abstraheert dit achter één "sync"-module zodat de transportlaag la
 - De kassa-indeling wisselt bij 760 px: daaronder de gsm-weergave (paneel onderaan, afrekenen
   in twee stappen), daarboven de tabletweergave (twee kolommen).
 
+### Betaalterminal (Sprint 7)
+
+De server stuurt de SumUp Solo aan via de Cloud API (uitgaande HTTPS, `HttpTransport`; in tests
+een nagebootste SumUp). Er is geen achtergrondproces: de kassa vraagt elke 2 s de status bij
+HorecaPOS, en HorecaPOS vraagt ze hoogstens om de 2 s door aan SumUp. Een webhook van SumUp is
+een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een ticket.
+
 ## 8. Achtergrondtaken
 
 Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:

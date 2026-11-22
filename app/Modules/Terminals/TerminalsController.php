@@ -116,7 +116,7 @@ final class TerminalsController
     public function status(Request $request, string $id): JsonResponse
     {
         $ctx = $request->attribute('auth');
-        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE);
+        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE, $this->terminals->locationOf($ctx->organizationId, 'terminal', (int) $id));
 
         return JsonResponse::data($this->terminals->terminalStatus($ctx->organizationId, (int) $id));
     }
@@ -124,7 +124,7 @@ final class TerminalsController
     public function remove(Request $request, string $id): JsonResponse
     {
         $ctx = $request->attribute('auth');
-        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE);
+        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE, $this->terminals->locationOf($ctx->organizationId, 'terminal', (int) $id));
         $this->terminals->removeTerminal($ctx->organizationId, $ctx->userId, (int) $id);
 
         return JsonResponse::data(['removed' => true]);
@@ -150,7 +150,7 @@ final class TerminalsController
     public function resolve(Request $request, string $id): JsonResponse
     {
         $ctx = $request->attribute('auth');
-        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE);
+        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE, $this->terminals->locationOf($ctx->organizationId, 'payment', (int) $id));
         $in = new Input($request->all());
         $note = (string) $in->string('note', true, 200, 3);
         $in->validate();

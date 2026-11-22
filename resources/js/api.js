@@ -178,6 +178,7 @@
         post: function (p, d) { return request('POST', p, d || {}); },
         put: function (p, d) { return request('PUT', p, d || {}); },
         patch: function (p, d) { return request('PATCH', p, d || {}); },
+        del: function (p) { return request('DELETE', p); },
         resetCsrf: function () { csrf = null; },
         getConditional: getConditional,
         uuid: uuid,

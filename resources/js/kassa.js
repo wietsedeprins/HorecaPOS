@@ -15,7 +15,8 @@
         catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null, floorPauseUntil: 0, floorRenderedAt: 0,
         order: null, category: null, checkout: null, ticket: null, report: null,
         printers: null, printerTimer: null, ticketPrinted: false,
-        favorites: [], favoritesAt: 0, searching: false, search: '', bump: null, paidTimer: null
+        favorites: [], favoritesAt: 0, searching: false, search: '', bump: null, paidTimer: null,
+        terminal: null, termTimer: null
     };
 
     // ---------------------------------------------------------------- algemeen
@@ -194,13 +195,15 @@
         loadCatalog().then(loadFavorites).then(showFloor);
         resetLockTimer();
         loadPrinters();
+        loadTerminal();
         api.keepAwake(true); // U13: scherm blijft aan zolang iemand aangemeld is
         clearInterval(state.printerTimer);
-        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); } }, 20000);
+        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); loadTerminal(); } }, 20000);
     }
 
     function lock() {
         clearTimeout(state.lockTimer);
+        clearTimeout(state.termTimer);
         clearInterval(state.printerTimer);
         state.order = null;
         api.post('/api/v1/device/staff/lock').then(toTiles, toTiles);
@@ -907,7 +910,7 @@
 
     function startCheckout() {
         var view = state.order.view;
-        state.checkout = { orders: [view], lines: openLines(view), discount: null, reason: null, payments: [], uuid: null, split: null, step: 1, cashOpen: false, cashExact: true };
+        state.checkout = { orders: [view], lines: openLines(view), discount: null, reason: null, payments: [], uuid: null, split: null, step: 1, cashOpen: false, cashExact: true, termOpen: false, term: null, termError: null, tipMode: 'none', tipCustom: 0 };
         if (!state.checkout.lines.length) { ok('Alles is al afgerekend.'); state.checkout = null; return; }
         show('checkout');
         setTitle('Afrekenen · ' + whereLabel());
@@ -1029,9 +1032,14 @@
         $('[data-bind="payments-title"]').hidden = c.payments.length === 0;
         c.payments.forEach(function (p, i) {
             var row = el('div', null, 'pay-line');
-            row.appendChild(el('span', receipt.methods[p.method] + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
+            row.appendChild(el('span', receipt.methods[p.method] + (p.terminal_payment_uuid ? ' (terminal)' : '') + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
             row.appendChild(el('span', api.euro(p.amount_cents), 'amount'));
-            var x = button('✕', 'step-btn small', function () { c.payments.splice(i, 1); changed(); renderCheckout(); });
+            var x = button('✕', 'step-btn small', function () {
+                if (p.terminal_payment_uuid && !window.confirm('Deze kaartbetaling is al betaald op de terminal. Weghalen? Ze blijft bewaard als "betaald zonder ticket" en kan later nog gebruikt of terugbetaald worden.')) { return; }
+                c.payments.splice(i, 1);
+                changed();
+                renderCheckout();
+            });
             x.setAttribute('aria-label', 'Betaling verwijderen');
             row.appendChild(x);
             pays.appendChild(row);
@@ -1042,6 +1050,11 @@
         if (calc.remaining <= 0) { c.cashOpen = false; }
         $('[data-bind="cash-panel"]').hidden = !c.cashOpen;
         if (c.cashOpen) { renderCash(cashDue); }
+        $('[data-action="pay-card"]').classList.toggle('active', !!c.termOpen);
+        if (calc.remaining <= 0 && !c.term) { c.termOpen = false; }
+        $('[data-bind="term-panel"]').hidden = !c.termOpen;
+        if (c.termOpen) { renderTerminal(remaining); }
+        renderUnattachedUse(calc.remaining);
         var confirm = $('[data-action="confirm-pay"]');
         confirm.hidden = nothing || calc.remaining !== 0;
         $('.co-foot').hidden = confirm.hidden;
@@ -1050,6 +1063,11 @@
 
     function checkoutBack() {
         var c = state.checkout;
+        if (c && c.term) {
+            if (!window.confirm('De terminal wacht nog op de betaling. Annuleren op de terminal?')) { return; }
+            cancelTerminal();
+            return;
+        }
         if (c && c.step === 2 && isPhone()) { c.step = 1; c.cashOpen = false; renderCheckout(); return; }
         if (c && c.payments.length && !window.confirm('Ingegeven betalingen vergeten? (Er is nog niets afgerekend.)')) { return; }
         state.checkout = null;
@@ -1060,6 +1078,8 @@
 
     function toggleCash() {
         var c = state.checkout;
+        if (c.term) { return; } // eerst de terminal afronden
+        c.termOpen = false;
         c.cashOpen = !c.cashOpen;
         c.cashExact = true;
         renderCheckout();
@@ -1188,11 +1208,14 @@
         }, function () { return true; }, 'Sluiten');
     }
 
-    function addPayment(method) {
+    function addPayment(method, manual) {
         var calc = computeCheckout();
         var c = state.checkout;
         if (method === 'cash') { toggleCash(); return; }
+        if (method === 'card' && hasTerminal() && !manual) { toggleTerminal(); return; }
         c.cashOpen = false;
+        c.termOpen = false;
+        var why;
         var suggestion = c.split ? Math.min(calc.remaining, Math.ceil(calc.total / c.split)) : calc.remaining;
         var amount;
         var tip;
@@ -1204,6 +1227,12 @@
                 tip = euroInput(0);
                 body.appendChild(labeled('Fooi (optioneel)', tip));
                 body.appendChild(el('p', 'Reken af op de betaalterminal en bevestig hier pas als de betaling gelukt is.', 'muted small'));
+                if (hasTerminal()) {
+                    // H9: manueel naast een gekoppelde terminal alleen met reden.
+                    why = document.createElement('input');
+                    why.maxLength = 30;
+                    body.appendChild(labeled('Waarom manueel? (verplicht)', why));
+                }
             }
             ref = document.createElement('input');
             ref.maxLength = 40;
@@ -1213,7 +1242,9 @@
             var cents = parseEuro(amount.value);
             var tipCents = tip ? (parseEuro(tip.value) || 0) : 0;
             if (!cents || cents > calc.remaining) { modalError('Bedrag tussen € 0,01 en ' + api.euro(calc.remaining) + '. Fooi apart ingeven.'); return false; }
-            c.payments.push({ method: method, amount_cents: cents, tip_cents: tipCents, reference: ref.value.trim() || null });
+            if (why && why.value.trim().length < 3) { modalError('Geef kort aan waarom de terminal niet gebruikt wordt.'); return false; }
+            var reference = why ? ('manueel: ' + why.value.trim()).slice(0, 40) : (ref.value.trim() || null);
+            c.payments.push({ method: method, amount_cents: cents, tip_cents: tipCents, reference: reference });
             changed();
             renderCheckout();
             if (cents === calc.remaining) { submitPayment(); }
@@ -1230,9 +1261,181 @@
             discount: c.discount,
             reason: c.reason,
             payments: c.payments.map(function (p) {
-                return p.method === 'cash' ? { method: 'cash', tendered_cents: p.tendered_cents } : { method: p.method, amount_cents: p.amount_cents, tip_cents: p.tip_cents || 0, reference: p.reference };
+                if (p.method === 'cash') { return { method: 'cash', tendered_cents: p.tendered_cents }; }
+                var out = { method: p.method, amount_cents: p.amount_cents, tip_cents: p.tip_cents || 0, reference: p.reference };
+                if (p.terminal_payment_uuid) { out.terminal_payment_uuid = p.terminal_payment_uuid; }
+                return out;
             })
         };
+    }
+
+
+    // ---------------------------------------------------------------- kaart via de terminal (Sprint 7)
+
+    /** UTC-tijd uit de database → lokale klok (uu:mm). */
+    function clock(iso) {
+        var t = Date.parse(String(iso).replace(' ', 'T') + 'Z');
+        return isNaN(t) ? '' : new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function hasTerminal() { return !!(state.terminal && state.terminal.terminal); }
+
+    function loadTerminal() {
+        return api.get('/api/v1/pos/terminal').then(function (d) { state.terminal = d; renderTerminalAlert(); }, function () {});
+    }
+
+    /** Betaald op de terminal maar aan geen ticket gekoppeld (H7): melding op de kassa. */
+    function renderTerminalAlert() {
+        var box = $('[data-bind="terminal-alert"]');
+        var list = state.terminal ? state.terminal.unattached : [];
+        box.hidden = list.length === 0;
+        box.textContent = list.length ? '💳 ' + list.length + ' kaartbetaling(en) betaald op de terminal maar nog niet afgerekend: '
+            + list.map(function (p) { return api.euro(p.amount_cents + p.tip_cents) + ' (' + clock(p.created_at) + ')'; }).join(', ')
+            + '. Gebruik ze bij Afrekenen, of laat een manager ze afhandelen in Beheer → Betaalterminal.' : '';
+    }
+
+    function toggleTerminal() {
+        var c = state.checkout;
+        if (c.term) { return; }
+        c.cashOpen = false;
+        c.termOpen = !c.termOpen;
+        c.termError = null;
+        c.tipMode = c.tipMode || 'none';
+        renderCheckout();
+    }
+
+    function tipFor(mode, amount) {
+        if (mode === 'round') { return Math.ceil(amount / 100) * 100 - amount; }
+        if (mode === '5') { return Math.round(amount * 0.05); }
+        if (mode === '10') { return Math.round(amount * 0.10); }
+        if (mode === 'custom') { return state.checkout.tipCustom || 0; }
+        return 0;
+    }
+
+    function renderTerminal(remaining) {
+        var c = state.checkout;
+        var waiting = !!c.term;
+        $('[data-bind="term-setup"]').hidden = waiting || !!c.termError;
+        $('[data-bind="term-wait"]').hidden = !waiting;
+        $('[data-bind="term-result"]').hidden = waiting || !c.termError;
+        $('[data-bind="term-error"]').textContent = c.termError || '';
+        if (waiting) { return; }
+        var quick = $('[data-bind="tip-quick"]');
+        quick.textContent = '';
+        [['none', 'Geen'], ['round', 'Afronden'], ['5', '5 %'], ['10', '10 %'], ['custom', 'Bedrag…']].forEach(function (o) {
+            var t = tipFor(o[0], remaining);
+            var b = button(o[1], 'btn btn-secondary tip-btn' + (c.tipMode === o[0] ? ' active' : ''), function () {
+                if (o[0] === 'custom') {
+                    var v = parseEuro(window.prompt('Fooi (bv. 2,50):', c.tipCustom ? (c.tipCustom / 100).toFixed(2).replace('.', ',') : ''));
+                    if (v === null) { return; }
+                    c.tipCustom = v;
+                }
+                c.tipMode = o[0];
+                renderCheckout();
+            });
+            if (o[0] !== 'none') { b.appendChild(el('small', o[0] === 'custom' ? (c.tipMode === 'custom' ? api.euro(t) : '') : api.euro(t))); }
+            b.disabled = o[0] === 'round' && t === 0;
+            quick.appendChild(b);
+        });
+        var tip = tipFor(c.tipMode, remaining);
+        $('[data-bind="term-label"]').textContent = 'Op de terminal' + (tip ? ' (incl. fooi ' + api.euro(tip) + ')' : '');
+        $('[data-bind="term-total"]').textContent = api.euro(remaining + tip);
+        $('[data-action="term-send"]').textContent = 'Naar ' + state.terminal.terminal.name + (state.terminal.terminal.simulator ? ' (oefening)' : '');
+    }
+
+    function sendToTerminal() {
+        var c = state.checkout;
+        var calc = computeCheckout();
+        var amount = calc.remaining;
+        if (amount <= 0 || c.term) { return; }
+        var tip = tipFor(c.tipMode, amount);
+        var where = whereLabel();
+        c.term = { uuid: api.uuid(), amount: amount, tip: tip, started: Date.now() };
+        c.termError = null;
+        setWaitText();
+        renderCheckout();
+        api.post('/api/v1/pos/terminal-payments', { uuid: c.term.uuid, amount_cents: amount, tip_cents: tip, description: where }).then(handleTerminal, function (err) {
+            if (api.isTransient(err)) { pollTerminal(); return; } // zelfde uuid: veilig opnieuw opvragen
+            terminalFailed(api.errorText(err));
+        });
+    }
+
+    function setWaitText() {
+        var c = state.checkout;
+        var secs = Math.round((Date.now() - c.term.started) / 1000);
+        $('[data-bind="term-wait-text"]').textContent = 'Klant betaalt ' + api.euro(c.term.amount + c.term.tip) + ' op de terminal…';
+        $('[data-bind="term-wait-sub"]').textContent = secs > 180
+            ? 'Nog geen antwoord na 3 minuten. Kijk op de terminal; annuleer als de klant niet betaalt.'
+            : (state.terminal.terminal.simulator ? 'Oefenterminal: lukt na 4 s (bedrag op ,13 wordt geweigerd).' : 'Wacht tot de terminal "betaald" meldt.');
+    }
+
+    function handleTerminal(p) {
+        var c = state.checkout;
+        if (!c || !c.term || p.uuid !== c.term.uuid) { return; }
+        if (p.status === 'pending') {
+            setWaitText();
+            clearTimeout(state.termTimer);
+            state.termTimer = setTimeout(pollTerminal, 2000);
+            return;
+        }
+        var term = c.term;
+        c.term = null;
+        clearTimeout(state.termTimer);
+        if (p.status === 'succeeded') {
+            c.termOpen = false;
+            c.payments.push({ method: 'card', amount_cents: p.amount_cents, tip_cents: p.tip_cents, reference: p.reference, terminal_payment_uuid: p.uuid });
+            changed();
+            ok('Betaald op de terminal: ' + api.euro(term.amount + term.tip) + '.');
+            if (computeCheckout().remaining === 0) { submitPayment(); } else { renderCheckout(); }
+            return;
+        }
+        if (p.cancel_requested && (p.status === 'failed' || p.status === 'cancelled')) { terminalFailed('Geannuleerd op de terminal. Er is niets betaald.'); return; }
+        terminalFailed(({ failed: 'Betaling mislukt', cancelled: 'Geannuleerd', expired: 'Geen antwoord van de terminal' })[p.status] + (p.reason ? ': ' + p.reason : '.'));
+    }
+
+    function terminalFailed(text) {
+        var c = state.checkout;
+        if (!c) { return; }
+        c.term = null;
+        clearTimeout(state.termTimer);
+        c.termError = text;
+        api.buzz();
+        renderCheckout();
+    }
+
+    function pollTerminal() {
+        var c = state.checkout;
+        if (!c || !c.term) { return; }
+        api.get('/api/v1/pos/terminal-payments/' + c.term.uuid).then(handleTerminal, function (err) {
+            if (err.code === 'staff_locked') { fail(err); return; }
+            // Verbinding of drukte: rustig opnieuw; de betaling op de terminal loopt gewoon door.
+            clearTimeout(state.termTimer);
+            state.termTimer = setTimeout(pollTerminal, err.retryAfter ? err.retryAfter * 1000 : 4000);
+        });
+    }
+
+    function cancelTerminal() {
+        var c = state.checkout;
+        if (!c || !c.term) { return; }
+        $('[data-bind="term-wait-sub"]').textContent = 'Annuleren gevraagd… (lukt alleen zolang de klant nog niet betaald heeft)';
+        api.post('/api/v1/pos/terminal-payments/' + c.term.uuid + '/cancel').then(handleTerminal, function () { pollTerminal(); });
+    }
+
+    /** Eerder betaalde, nog vrije kaartbetalingen (bv. na een storing) bij dit ticket gebruiken. */
+    function renderUnattachedUse(remaining) {
+        var box = $('[data-bind="unattached-use"]');
+        box.textContent = '';
+        var c = state.checkout;
+        var used = c.payments.map(function (p) { return p.terminal_payment_uuid; });
+        (state.terminal ? state.terminal.unattached : []).filter(function (p) {
+            return p.kind === 'sale' && used.indexOf(p.uuid) === -1 && p.amount_cents <= remaining;
+        }).forEach(function (p) {
+            box.appendChild(button('💳 Betaalde kaartbetaling gebruiken: ' + api.euro(p.amount_cents) + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + ' (' + clock(p.created_at) + ')', 'btn btn-outline', function () {
+                c.payments.push({ method: 'card', amount_cents: p.amount_cents, tip_cents: p.tip_cents, reference: p.reference, terminal_payment_uuid: p.uuid });
+                changed();
+                if (computeCheckout().remaining === 0) { submitPayment(); } else { renderCheckout(); }
+            }));
+        });
     }
 
     function submitPayment() {
@@ -1249,7 +1452,9 @@
         withApproval('Korting', '/api/v1/pos/tickets', payload, function (ticket) {
             $('[data-action="confirm-pay"]').disabled = false;
             state.checkout = null;
+            clearTimeout(state.termTimer);
             showPaid(ticket);
+            loadTerminal();
         }, function (err) {
             $('[data-action="confirm-pay"]').disabled = false;
             c.payments = c.payments.filter(function (p) { return !p.cash; }); // cash opnieuw ingeven
@@ -1272,7 +1477,7 @@
         showFloor();
         var methods = [];
         t.payments.forEach(function (p) { var m = receipt.methods[p.method]; if (methods.indexOf(m) === -1) { methods.push(m); } });
-        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + ' · ' + methods.join(' + ') + ' · ticket #' + t.number;
+        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + (t.tip_cents ? ' + fooi ' + api.euro(t.tip_cents) : '') + ' · ' + methods.join(' + ') + ' · ticket #' + t.number;
         var change = t.payments.filter(function (p) { return p.method === 'cash' && p.change_cents; })[0];
         $('[data-bind="paid-change-box"]').hidden = !change;
         $('[data-bind="paid-change"]').textContent = change ? api.euro(change.change_cents) : '';
@@ -1345,7 +1550,12 @@
                 body.appendChild(labeled(l.product_name + (l.variant_name ? ' ' + l.variant_name : '') + ' (max. ' + left + ')', i));
             });
             method = document.createElement('select');
-            ['cash', 'card', 'voucher', 'other'].forEach(function (m) { var o = el('option', receipt.methods[m]); o.value = m; method.appendChild(o); });
+            var viaTerminal = hasTerminal() && t.payments.some(function (p) { return p.method === 'card'; });
+            (viaTerminal ? ['card_terminal'] : []).concat(['cash', 'card', 'voucher', 'other']).forEach(function (m) {
+                var o = el('option', m === 'card_terminal' ? 'Kaart, via de terminal (SumUp)' : (m === 'card' ? 'Kaart (manueel)' : receipt.methods[m]));
+                o.value = m;
+                method.appendChild(o);
+            });
             body.appendChild(labeled('Terugbetalen via', method));
             reason = document.createElement('input');
             reason.maxLength = 120;
@@ -1359,7 +1569,8 @@
             }
             if (!lines.length) { modalError('Kies minstens één stuk.'); return false; }
             if (reason.value.trim().length < 3) { modalError('Geef een reden.'); return false; }
-            var payload = { ticket_uuid: api.uuid(), lines: lines, method: method.value, reason: reason.value.trim() };
+            var payload = { ticket_uuid: api.uuid(), lines: lines, method: method.value === 'card_terminal' ? 'card' : method.value, reason: reason.value.trim() };
+            if (method.value === 'card_terminal') { payload.via_terminal = true; }
             closeModal();
             withApproval('Terugbetalen', '/api/v1/pos/tickets/' + t.id + '/refund', payload, function (credit) {
                 ok('Terugbetaald: creditticket #' + credit.number + ' (' + api.euro(credit.paid_cents) + ').');
@@ -1666,6 +1877,10 @@
     on('checkout-next', function () { state.checkout.step = 2; renderCheckout(); });
     on('pay-cash', toggleCash);
     ['card', 'voucher', 'other'].forEach(function (m) { on('pay-' + m, function () { addPayment(m); }); });
+    on('term-send', sendToTerminal);
+    on('term-cancel', cancelTerminal);
+    on('term-retry', function () { state.checkout.termError = null; renderCheckout(); });
+    on('card-manual', function () { state.checkout.termError = null; addPayment('card', true); });
     $('[data-bind="cash-given"]').addEventListener('input', function () {
         state.checkout.cashExact = false;
         var due = roundCash(computeCheckout().remaining);

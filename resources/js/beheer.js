@@ -175,7 +175,8 @@
             catalog: function () { if (window.HorecaCatalog) { window.HorecaCatalog.open(state.me, msg); } },
             floor: function () { if (window.HorecaFloor) { window.HorecaFloor.open(state.me, msg); } },
             reports: function () { if (window.HorecaReports) { window.HorecaReports.open(state.me, msg); } },
-            printers: function () { if (window.HorecaPrinters) { window.HorecaPrinters.open(state.me, msg); } } })[name]();
+            printers: function () { if (window.HorecaPrinters) { window.HorecaPrinters.open(state.me, msg); } },
+            terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -217,6 +218,7 @@
         $('[data-tab="floor"]').hidden = !can('floor.manage');
         $('[data-tab="reports"]').hidden = !can('reports.view');
         $('[data-tab="printers"]').hidden = !can('printers.manage');
+        $('[data-tab="terminals"]').hidden = !can('terminals.manage');
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');

@@ -74,6 +74,25 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   Vraagt de app om te koppelen, koppel ze dan met een nieuwe code en trek de oude koppeling (in
   Safari) in via Beheer → Toestellen.
 
+## Betaalterminal (Sprint 7)
+
+- **Geen kaartgegevens** in HorecaPOS: de kaart wordt alleen op de SumUp Solo gelezen. HorecaPOS
+  ziet alleen bedrag, status en de transactiecode van SumUp.
+- De **API-sleutel en affiliate key** van SumUp staan versleuteld in de database (`SecretBox`,
+  sleutel afgeleid van `APP_KEY`, apart doel per geheim). Beheer kan ze niet teruglezen, alleen
+  vervangen. Ze staan niet in logs of de audit-log.
+- **Webhook**: het adres bevat een willekeurig geheim van 256 bit; in de database staat de hash
+  om op te zoeken en een versleutelde kopie om het adres mee te sturen. De inhoud van een
+  webhook wordt **niet vertrouwd**: de server vraagt de status altijd zelf op bij SumUp. Rate
+  limit per IP.
+- Een terminalbetaling hangt **in dezelfde transactie** als het ticket aan dat ticket; de unieke
+  sleutel op `POS_ticket_payments.terminal_payment_id` en een voorwaardelijke update verhinderen
+  dubbel gebruik.
+- Uitgaande verzoeken alleen naar `https://api.sumup.com` (of `SUMUP_BASE_URL`, dat buiten
+  local/testing https moet zijn), met korte time-outs (8 s).
+- Rechten: terminal-betaling met `payments.take`; aanbieder, terminals en "betaald zonder ticket"
+  met `terminals.manage` (eigenaar, manager), per vestiging gecontroleerd.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

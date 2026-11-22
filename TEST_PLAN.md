@@ -78,6 +78,61 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 7 (betaalterminal SumUp)
+
+**197 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Integratie** (nagebootste SumUp met de paden en velden van de officiële SDK):
+- aanbieder en geheimen:
+  - API-sleutel versleuteld, nooit teruggegeven, niet in de audit-log;
+  - koppelcode genormaliseerd;
+  - verbinding testen;
+  - foute sleutel → duidelijke fout;
+- betaling:
+  - bedrag + fooi naar de terminal, met affiliate en `foreign_transaction_id`;
+  - idempotent op uuid;
+  - een tweede betaling op een bezette terminal → 409;
+- ticket:
+  - pas na "betaald";
+  - fooi moet kloppen;
+  - één terminalbetaling nooit aan twee tickets;
+  - alleen bij kaart;
+- annuleren, terminal offline, SumUp onbereikbaar, kaart geweigerd: telkens een duidelijke reden;
+- lopende betaling na 4 min gestopt, na 10 min verlopen, en daarna toch "betaald" via de
+  webhook → betaald zonder ticket → afgehandeld in beheer (eenmalig, met audit);
+- webhook:
+  - geheim in `return_url`;
+  - verkeerd geheim genegeerd;
+  - inhoud niet vertrouwd (SumUp zegt nog "pending" → niets gewijzigd);
+- terugbetalen op de kaart:
+  - SumUp weigert → geen creditticket;
+  - lukt → creditticket, bedrag naar SumUp;
+  - cashticket kan niet via de terminal;
+- oefenterminal: lukt na 4 s, ,13 geweigerd, niets naar SumUp;
+- rechten: keukenscherm en niet-aangemelde kassa geweigerd, ongeldige invoer 422;
+- kassa herladen tijdens het wachten → de betaling wordt toch gevonden;
+- upgradepad: database van Sprint 5 → Sprint 7, met alleen `terminals.manage` erbij.
+
+**End-to-end** (Chromium, beheer op laptop, kassa als iPhone 13, nep-SumUp-server die na 3 s
+betaald meldt):
+1. SumUp instellen, verbinding testen, Solo koppelen, aan "Gsm Mia" hangen, status (online,
+   batterij); de API-sleutel staat nergens in de pagina.
+2. Betaling met 10 % fooi (€ 7,80 + € 0,78 = € 8,58 op de terminal) → "Betaald".
+3. Geweigerd ("Kaart geweigerd door de bank") → Opnieuw → betaald.
+4. Annuleren tijdens het wachten → "Geannuleerd op de terminal. Er is niets betaald."
+5. Kassa herladen tijdens het wachten:
+   - melding "betaald maar nog niet afgerekend";
+   - bij afrekenen "Betaalde kaartbetaling gebruiken" → ticket;
+   - melding verdwijnt.
+6. Terugbetalen "Kaart, via de terminal" → creditticket; bij SumUp één terugbetaling van € 7,80.
+7. Geen JavaScript-fouten.
+
+**Niet getest:**
+- echte SumUp-API en echte Solo: geen toegang vanuit deze omgeving en geen testsleutel (stap 7
+  van `docs/UPDATE-SPRINT-7.md`);
+- de echte webhook van SumUp;
+- uitgaande HTTPS vanaf one.com.
+
 ## Resultaten Sprint UI (bediening gsm en tablet)
 
 **188 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.

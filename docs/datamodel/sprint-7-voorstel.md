@@ -1,7 +1,21 @@
 # Sprint 7: betaalterminal koppelen: voorstel
 
-Status: **voorstel, wacht op akkoord en op je antwoorden in § 6**. Sprint 6 (GKS 2.0) is
+Status: **goedgekeurd (H1–H12) en gebouwd (2026-11-23)** met **SumUp Solo** (Cloud API).
+Installatie: `docs/UPDATE-SPRINT-7.md`. Sprint 6 (GKS 2.0) is
 uitgesteld op vraag van de uitbater (2026-11-22).
+
+## 0. Keuzes bij het bouwen
+
+- Aanbieder: **SumUp** (de uitbater heeft één SumUp-terminal). Alleen de **Solo** is via de Cloud
+  API aan te sturen. Paden en velden komen uit de officiële SDK `@sumup/sdk` 0.2.5, want de
+  documentatiewebsite was vanuit de bouwomgeving niet bereikbaar.
+- De fooi wordt op de kassa gekozen (H3). SumUp kan ook fooi op de Solo vragen (`tip_rates`);
+  dat is niet gebruikt.
+- Een lopende betaling wordt na 4 min op de terminal gestopt en na 10 min "verlopen". Ze kan
+  daarna nog altijd "betaald" blijken (webhook of controle) en komt dan bij "betaald zonder
+  ticket".
+- Terugbetalen via SumUp gebeurt **vóór** het creditticket; lukt het creditticket daarna niet,
+  dan staat de terugbetaling bij "zonder ticket" in beheer.
 
 ## 1. Nu
 

@@ -393,6 +393,22 @@ final class TerminalApiTest extends ApiTestCase
         self::assertSame([], $this->sumup->requests, 'Oefenterminal stuurt niets naar SumUp');
     }
 
+    public function testKassaReloadedWhileWaitingStillFindsThePaidPayment(): void
+    {
+        $this->setUpShop();
+        $tablet = $this->device();
+        $this->configureSumUp();
+        $this->as($tablet, 'waiter');
+        $uuid = Uuid::v7();
+        $tablet->json('POST', '/api/v1/pos/terminal-payments', ['uuid' => $uuid, 'amount_cents' => 450]);
+        // De kassa herlaadt en vergeet de betaling; intussen betaalt de klant.
+        $this->sumup->checkouts[$this->sumup->lastCheckoutId()]['status'] = 'successful';
+        $this->clock->advance(3);
+        $info = $tablet->json('GET', '/api/v1/pos/terminal')['data'];
+        self::assertCount(1, $info['unattached'], 'Lopende betaling van de terminal wordt bij het ophalen van de terminalinfo gecontroleerd');
+        self::assertSame($uuid, $info['unattached'][0]['uuid']);
+    }
+
     public function testOnlyPosDevicesAndStaffWithPaymentRightCanStart(): void
     {
         $this->setUpShop();

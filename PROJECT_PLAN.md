@@ -27,7 +27,7 @@ product (SaaS) voor meerdere organisaties.
 | 5 *(afgerond; update-kit klaar, nog niet live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
 | UI *(tussensprint, afgerond; update-kit klaar)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
 | 6 *(uitgesteld; voorstel in `docs/datamodel/sprint-6-voorstel.md`)* | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
-| 7 *(voorstel, wacht op keuze aanbieder)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
+| 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
 | 8 | Rapportage, export boekhouding, voorraad (basis) | Beheerrapporten |
 | 9+ | Multi-tenant SaaS: onboarding, facturatie, isolatie, schaalbaarheid; eventueel hostingmigratie | Commercieel product |
 

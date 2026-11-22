@@ -221,6 +221,17 @@ final class TerminalService
         });
     }
 
+    /** Vestiging van een terminal of terminalbetaling (voor de rechtencontrole in beheer). */
+    public function locationOf(int $org, string $kind, int $id): int
+    {
+        $row = $kind === 'terminal' ? $this->repo->terminal($org, $id) : $this->repo->payment($org, $id);
+        if ($row === null) {
+            throw HttpException::notFound();
+        }
+
+        return (int) $row['location_id'];
+    }
+
     /** @return array<string, mixed>|null */
     public function terminalOfDeviceForAdmin(int $org, int $deviceId): ?array
     {
@@ -233,6 +244,11 @@ final class TerminalService
     public function deviceInfo(array $device): array
     {
         $t = $this->repo->deviceTerminal($device['organization_id'], $device['id']);
+        if ($t !== null && ($pending = $this->repo->pendingOnTerminal($device['organization_id'], $t['id'])) !== null) {
+            // Bv. kassa herladen tijdens het wachten: niemand vraagt die betaling nog op. Zo komt
+            // ze toch op "betaald" (en dus in de lijst hieronder) of "mislukt".
+            $this->refresh($pending, false);
+        }
 
         return [
             'terminal' => $t === null ? null : ['id' => $t['id'], 'name' => $t['name'], 'simulator' => $t['provider'] === 'simulator'],

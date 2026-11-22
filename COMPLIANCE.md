@@ -84,6 +84,9 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   geval. Integratie met betaalterminals verloopt via een PSP; kaartgegevens worden **nooit**
   door HorecaPOS verwerkt of opgeslagen (PCI DSS buiten scope houden).
 - Fooien: aparte registratie (fiscale/sociale behandeling te verifiëren).
+- **Stand Sprint 7:** SumUp Solo via de Cloud API. De kaart wordt alleen op de terminal gelezen;
+  HorecaPOS bewaart geen kaartgegevens (PCI DSS blijft buiten scope). Kaart-terugbetalingen lopen
+  via SumUp en krijgen een creditticket.
 
 ## 5. Gegevensbescherming (GDPR/AVG)
 

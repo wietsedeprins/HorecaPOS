@@ -57,6 +57,7 @@
             <button type="button" class="tab" data-tab="reports">Kassa &amp; rapporten</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
+            <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
             <button type="button" class="tab" data-tab="account">Mijn account</button>
@@ -166,6 +167,14 @@
                 Maak eerst bij <em>Toestellen</em> een toestel van type <em>Print-bridge</em> aan en koppel het (zie <code>docs/UPDATE-SPRINT-5.md</code>).</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="printer-location"></select></label></div>
             <div data-printers-body></div>
+        </section>
+
+        <section class="panel" data-panel="terminals" hidden>
+            <h2>Betaalterminal</h2>
+            <p class="muted small">De kassa stuurt het bedrag zelf naar de terminal (SumUp Solo). Het ticket wordt pas gemaakt als de terminal
+                "betaald" meldt. Zie <code>docs/UPDATE-SPRINT-7.md</code>.</p>
+            <div class="toolbar"><label class="inline">Vestiging <select data-bind="terminal-location"></select></label></div>
+            <div data-terminals-body></div>
         </section>
 
         <section class="panel" data-panel="audit" hidden>
