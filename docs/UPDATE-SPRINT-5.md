@@ -68,6 +68,9 @@ Daarna `https://pos.omewiet.be/api/health` → `"status":"ok"`.
 1. Ga naar **windows.php.net/download**. Download de **zip** van de nieuwste PHP-versie, variant
    *VS17 x64 Non Thread Safe*.
 2. Pak de zip uit naar **`C:\php`**. Daarna staat er `C:\php\php.exe`.
+   Installeer ook de nieuwste **Microsoft Visual C++ Redistributable (x64)**:
+   **https://aka.ms/vs/17/release/vc_redist.x64.exe** (kies *Installeren* of *Herstellen*).
+   Zonder die installatie meldt PHP: *"vcruntime140.dll 14.0 is not compatible with this PHP build"*.
 3. Kopieer in `C:\php` het bestand `php.ini-production` naar een nieuw bestand **`php.ini`**.
 4. Open `php.ini` met Kladblok:
    - zoek `;extension=openssl` en verwijder de puntkomma vooraan → `extension=openssl`;
@@ -185,6 +188,7 @@ de pc, een sleutel, …), laat het ons weten: dan zoeken we een oplossing.
 |---|---|
 | Niets komt uit, status "nog niet gezien" | Draait de bridge? Kijk in `print-bridge.log`. Taakplanner → taak → Uitvoeren. |
 | `Toegang geweigerd` in het logboek | De bridge is ingetrokken. Maak een nieuwe koppelcode en doe stap 6 opnieuw. |
+| `vcruntime140.dll … is not compatible` | Visual C++ Redistributable bijwerken (stap 4.2), daarna een nieuwe opdrachtprompt openen. |
 | `SSL`/`certificate` in het logboek | `cacert.pem` ontbreekt naast `print-bridge.php` (stap 4.6). |
 | "Printer niet bereikbaar" | Printer uit of in slaap (stap B2), ander IP-adres, of pc op een ander wifi-netwerk. |
 | Rare tekens in plaats van é of € | Laat het weten met een foto van de bon. |
