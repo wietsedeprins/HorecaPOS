@@ -31,6 +31,18 @@ Duur: ongeveer 15 minuten, plus 5 minuten per toestel als je de kassa als app in
 - **Als app**: zet de kassa op het beginscherm (zie stap 3). Het scherm blijft aan zolang
   iemand aangemeld is.
 
+## Voorwaarde
+
+De updates van Sprint 4, 4b en 5 moeten al geïnstalleerd zijn. Controle in phpMyAdmin
+(tabblad SQL):
+
+```sql
+SELECT COUNT(*) FROM POS_schema_migrations;
+```
+
+Verwacht: **22**. Zie je minder? Volg dan eerst `UPDATE-SPRINT-4.md` en `UPDATE-SPRINT-5.md`.
+Deze release bevat ook alles van die sprints.
+
 ## Wat je nodig hebt
 
 - De update-kit: `horecapos-release-….zip`.
