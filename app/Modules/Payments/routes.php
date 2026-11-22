@@ -18,6 +18,8 @@ return static function (Router $router): void {
     $router->post('/api/v1/pos/tickets/proforma', [P::class, 'proforma'], $write);
     $router->get('/api/v1/pos/tickets/{id:\d+}', [P::class, 'ticket'], $read);
     $router->post('/api/v1/pos/tickets/{id:\d+}/refund', [P::class, 'refund'], $write);
+    $router->post('/api/v1/pos/tickets/{id:\d+}/print', [P::class, 'printTicket'], $write);
+    $router->post('/api/v1/pos/reports/print', [P::class, 'printReport'], $write);
 
     $router->get('/api/v1/pos/cash', [P::class, 'cash'], $read);
     $router->post('/api/v1/pos/cash/open', [P::class, 'cashOpen'], $write);

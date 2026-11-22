@@ -16,4 +16,5 @@ return [
     'Orders',
     'Payments',
     'Reports',
+    'Printing',
 ];

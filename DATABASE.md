@@ -98,11 +98,11 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 4)
+## Huidig schema (Sprint 1 t/m 5)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
-`docs/datamodel/sprint-4-voorstel.md` (E1–E14),
+`docs/datamodel/sprint-4-voorstel.md` (E1–E14) en `docs/datamodel/sprint-5-voorstel.md` (F1–F13),
 met voorvoegsel `POS_`:
 
 | Tabel | Migratie | Inhoud |
@@ -127,6 +127,7 @@ met voorvoegsel `POS_`:
 | `POS_ticket_counters`, `POS_tickets`, `POS_ticket_lines`, `POS_ticket_vat`, `POS_ticket_payments` | 2026_11_21_000012 | Tickets (verkoop, terugbetaling, pro forma) met nummering zonder gaten per vestiging en type; regel = (deel van) een bestelregel; btw per label op ticketniveau; betalingen met wisselgeld en fooi |
 | `POS_journal_heads`, `POS_fiscal_journal`, `POS_z_reports`, `POS_locations.fiscal_mode` | 2026_11_21_000013 | Financieel journaal met SHA-256-hashketen, Z-rapporten (onveranderlijke momentopname), fiscale modus (`none`) |
 | `POS_orders.merged_into_order_id`, status `merged` | 2026_11_21_000015 | Tafels samenvoegen zonder afrekenen |
+| `POS_printers`, `POS_print_routes`, `POS_print_jobs` + `printers.manage` | 2026_11_22_000001 | Printers (bridge, raw/ePOS, 58/80 mm, lade, reserveprinter, laatst gezien), routering afdeling/toestel → printer, printwachtrij (ESC/POS in base64, claim met termijn, pogingen) |
 | rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):

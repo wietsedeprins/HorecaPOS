@@ -310,3 +310,7 @@ div.table-tile { cursor: default; }
     .print-area { display: block; }
     .print-area .receipt { width: 48mm; margin: 0 5mm; padding: 2mm 0; box-shadow: none; }
 }
+
+/* ---- Sprint 5: printers ---- */
+.printer-alert { background: #fef3c7; color: #78350f; }
+.printer-alert .toolbar { margin: 0; }

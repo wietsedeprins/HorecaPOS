@@ -174,7 +174,8 @@
         ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {},
             catalog: function () { if (window.HorecaCatalog) { window.HorecaCatalog.open(state.me, msg); } },
             floor: function () { if (window.HorecaFloor) { window.HorecaFloor.open(state.me, msg); } },
-            reports: function () { if (window.HorecaReports) { window.HorecaReports.open(state.me, msg); } } })[name]();
+            reports: function () { if (window.HorecaReports) { window.HorecaReports.open(state.me, msg); } },
+            printers: function () { if (window.HorecaPrinters) { window.HorecaPrinters.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -215,6 +216,7 @@
         $('[data-tab="catalog"]').hidden = !can('catalog.manage');
         $('[data-tab="floor"]').hidden = !can('floor.manage');
         $('[data-tab="reports"]').hidden = !can('reports.view');
+        $('[data-tab="printers"]').hidden = !can('printers.manage');
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');

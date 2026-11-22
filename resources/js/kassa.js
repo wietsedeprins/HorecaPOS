@@ -9,7 +9,8 @@
     var state = {
         info: null, staff: null, selected: null, pin: '', lockTimer: null,
         catalog: null, catalogEtag: null, floor: null, floorEtag: null, zone: null, floorTimer: null, floorPauseUntil: 0,
-        order: null, category: null, checkout: null, ticket: null, report: null
+        order: null, category: null, checkout: null, ticket: null, report: null,
+        printers: null, printerTimer: null, ticketPrinted: false
     };
 
     // ---------------------------------------------------------------- algemeen
@@ -118,10 +119,14 @@
         api.message(msg, '');
         loadCatalog().then(showFloor);
         resetLockTimer();
+        loadPrinters();
+        clearInterval(state.printerTimer);
+        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); } }, 20000);
     }
 
     function lock() {
         clearTimeout(state.lockTimer);
+        clearInterval(state.printerTimer);
         state.order = null;
         api.post('/api/v1/device/staff/lock').then(toTiles, toTiles);
     }
@@ -361,6 +366,9 @@
         if (view) {
             view.sends.forEach(function (s) {
                 var head = el('li', (s.area || 'Zonder bereiding') + (s.course ? ' · gang ' + s.course : '') + ' · ' + ({ new: 'nieuw', in_progress: 'in bereiding', ready: 'KLAAR', served: 'opgediend' })[s.status], 'send-head status-' + s.status);
+                if (state.printers && state.printers.problems !== undefined && can('orders.create')) {
+                    head.appendChild(button('🖨', 'btn btn-small btn-secondary', function () { reprintSend(s.id); }));
+                }
                 if (s.status === 'ready') {
                     head.appendChild(button('Opgediend', 'btn btn-small', function () {
                         api.post('/api/v1/pos/sends/' + s.id + '/status', { status: 'served' }).then(function () { openExisting(view.uuid); }, fail);
@@ -828,11 +836,14 @@
         var wrap = $('[data-bind="ticket-receipt"]');
         wrap.textContent = '';
         wrap.appendChild(receipt.ticket(t));
+        state.ticketPrinted = !!(t.print && t.print.printed);
+        $('[data-action="ticket-print"]').textContent = state.ticketPrinted ? 'Kopie afdrukken' : 'Afdrukken';
         var refundable = t.type === 'sale' && t.lines.some(function (l) { return l.refunded_quantity < l.quantity; });
         $('[data-action="ticket-refund"]').hidden = !refundable;
         if (fresh) {
             var change = t.payments.filter(function (p) { return p.method === 'cash'; })[0];
-            ok('Afgerekend: ticket #' + t.number + (change && change.change_cents ? ' · terug ' + api.euro(change.change_cents) : '') + '.');
+            ok('Afgerekend: ticket #' + t.number + (change && change.change_cents ? ' · terug ' + api.euro(change.change_cents) : '') + '.'
+                + (t.print && t.print.printed ? ' Ticket wordt afgedrukt.' : '') + (t.print && t.print.drawer ? ' Lade gaat open.' : ''));
         }
         show('ticket');
     }
@@ -948,7 +959,7 @@
             if (reason.value.trim().length < 3) { modalError('Geef een reden.'); return false; }
             api.post('/api/v1/pos/cash/movements', { type: type, amount_cents: cents, reason: reason.value.trim() }).then(function (r) {
                 closeModal();
-                ok(title + ': geregistreerd.');
+                ok(title + ': geregistreerd.' + (r.drawer ? ' Lade gaat open.' : ''));
                 renderDrawer(r.session);
             }, function (e) { modalError(api.errorText(e)); });
             return false;
@@ -1045,6 +1056,62 @@
         }, fail);
     }
 
+    // ---------------------------------------------------------------- printers (Sprint 5)
+
+    function hasPrinter() { return !!(state.printers && state.printers.receipt_printer); }
+
+    function loadPrinters() {
+        return api.get('/api/v1/pos/printers/status').then(function (d) { state.printers = d; renderPrinterAlert(); }, function () {});
+    }
+
+    /** Melding als een printer niet reageert of jobs mislukten (F8), met "Opnieuw". */
+    function renderPrinterAlert() {
+        var box = $('[data-bind="printer-alert"]');
+        box.textContent = '';
+        var problems = state.printers ? state.printers.problems : [];
+        box.hidden = problems.length === 0;
+        problems.forEach(function (p) {
+            var line = el('div', null, 'toolbar');
+            line.appendChild(el('span', '🖨 ' + p.name + ' reageert niet' + (p.waiting ? ' · ' + p.waiting + ' bon(nen) wachten' : '') + (p.failed ? ' · ' + p.failed + ' mislukt' : '')
+                + (p.error ? ' (' + p.error + ')' : '') + '. Staat de printer aan, met papier, en draait de print-bridge?'));
+            if (p.failed) {
+                line.appendChild(button('Opnieuw', 'btn btn-small', function () {
+                    api.post('/api/v1/pos/printers/' + p.printer_id + '/retry').then(function () { ok('Opnieuw in de wachtrij gezet.'); loadPrinters(); }, fail);
+                }));
+            }
+            box.appendChild(line);
+        });
+    }
+
+    /** Ticket op de bonprinter (kopie na de eerste keer); zonder bonprinter via de browser. */
+    function printTicket() {
+        var t = state.ticket;
+        if (!hasPrinter()) { receipt.print($('[data-bind="ticket-receipt"]').firstChild); return; }
+        api.post('/api/v1/pos/tickets/' + t.id + '/print', { copy: state.ticketPrinted }).then(function () {
+            ok((state.ticketPrinted ? 'Kopie' : 'Ticket') + ' wordt afgedrukt op ' + state.printers.receipt_printer.name + '.');
+            state.ticketPrinted = true;
+            $('[data-action="ticket-print"]').textContent = 'Kopie afdrukken';
+        }, function (err) {
+            if (err.code === 'no_printer') { receipt.print($('[data-bind="ticket-receipt"]').firstChild); return; }
+            fail(err);
+        });
+    }
+
+    function printReport() {
+        var r = state.report;
+        if (!hasPrinter()) { receipt.print($('[data-bind="report-receipt"]').firstChild); return; }
+        api.post('/api/v1/pos/reports/print', r.kind === 'Z' ? { kind: 'z', id: r.id } : { kind: 'x' }).then(function () {
+            ok('Rapport wordt afgedrukt op ' + state.printers.receipt_printer.name + '.');
+        }, function (err) {
+            if (err.code === 'no_printer') { receipt.print($('[data-bind="report-receipt"]').firstChild); return; }
+            fail(err);
+        });
+    }
+
+    function reprintSend(sendId) {
+        api.post('/api/v1/pos/sends/' + sendId + '/print').then(function () { ok('Bon wordt opnieuw afgedrukt (KOPIE).'); }, fail);
+    }
+
     // ---------------------------------------------------------------- uitverkocht
 
     function renderAvailability() {
@@ -1115,7 +1182,7 @@
         state.checkout = null;
         openExisting(state.order.view.uuid);
     });
-    $('[data-action="ticket-print"]').addEventListener('click', function () { receipt.print($('[data-bind="ticket-receipt"]').firstChild); });
+    $('[data-action="ticket-print"]').addEventListener('click', printTicket);
     $('[data-action="ticket-refund"]').addEventListener('click', refundTicket);
     $('[data-action="ticket-done"]').addEventListener('click', showFloor);
     $('[data-action="drawer"]').addEventListener('click', showDrawer);
@@ -1131,7 +1198,7 @@
         }, fail);
     });
     $('[data-action="report"]').addEventListener('click', loadX);
-    $('[data-action="report-print"]').addEventListener('click', function () { receipt.print($('[data-bind="report-receipt"]').firstChild); });
+    $('[data-action="report-print"]').addEventListener('click', printReport);
     $('[data-action="close-day"]').addEventListener('click', closeDay);
     $('[data-action="report-back"]').addEventListener('click', showFloor);
     $('[data-action="modal-ok"]').addEventListener('click', function () {

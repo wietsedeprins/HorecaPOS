@@ -56,6 +56,7 @@
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
             <button type="button" class="tab" data-tab="reports">Kassa &amp; rapporten</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
+            <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="roles">Rollen</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
             <button type="button" class="tab" data-tab="account">Mijn account</button>
@@ -157,6 +158,14 @@
                     <div class="receipt-wrap" data-bind="bo-receipt"><p class="muted">Kies een rapport of ticket.</p></div>
                 </div>
             </div>
+        </section>
+
+        <section class="panel" data-panel="printers" hidden>
+            <h2>Printers</h2>
+            <p class="muted small">Bonprinters in je zaak krijgen hun opdrachten via de <strong>print-bridge</strong> op een pc die altijd aan staat.
+                Maak eerst bij <em>Toestellen</em> een toestel van type <em>Print-bridge</em> aan en koppel het (zie <code>docs/UPDATE-SPRINT-5.md</code>).</p>
+            <div class="toolbar"><label class="inline">Vestiging <select data-bind="printer-location"></select></label></div>
+            <div data-printers-body></div>
         </section>
 
         <section class="panel" data-panel="audit" hidden>

@@ -1,6 +1,14 @@
 # Datamodelvoorstel Sprint 5: printen (keukenbonnen, kastickets, kassalade)
 
-- Status: **VOORSTEL, wacht op beoordeling**. Er zijn nog geen migraties gemaakt.
+- Status: **GOEDGEKEURD** (2026-11-22): F1–F13 volgens aanbeveling.
+- Inventaris van de uitbater: 
+  - Epson **TM-P20**, via wifi, 58 mm, geen snijder, vaste IP-adressen;
+  - een pc die altijd aan staat;
+  - een kassalade "aan de kassa".
+- Uitwerking van F1:
+  - bridge met twee leveringen: TCP 9100 (`raw`) en Epson ePOS-Print (`epos`);
+  - geen cloud-driver (de TM-P20 ondersteunt geen Server Direct Print/CloudPRNT);
+  - migratie `2026_11_22_000001`.
 - Datum: 2026-11-21.
 - Conventies blijven zoals in Sprint 1–4:
   - voorvoegsel `POS_`;

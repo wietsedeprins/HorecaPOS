@@ -78,6 +78,80 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 5 (printen)
+
+186 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.
+
+**ESC/POS (unit):**
+- PC858-codering met € (0xD5) en accenten;
+- onbekende tekens worden "?";
+- regelbreedte ≤ 32 tekens;
+- afbreken met behoud van inspringing;
+- bedrag rechts uitgelijnd;
+- kasticket: lokale tijd, ladepuls vooraan, doorvoeren zonder snijder en knippen met snijder, KOPIE;
+- keukenbon: dubbele grootte, extra's, opmerking, gang;
+- annuleringsbon;
+- alleen lokale printeradressen toegelaten.
+
+**Integratie:**
+- Beheer:
+  - adresvalidatie (extern IP of internetnaam → 422);
+  - alleen een print-bridge als bridge;
+  - modus printer vraagt een printer;
+  - testbon en audit;
+  - een andere zaak krijgt 403/404.
+- Wachtrij en bridge:
+  - versturen geeft één bon per afdeling, met de juiste inhoud en het juiste adres;
+  - geclaimde jobs komen niet dubbel;
+  - dubbele bevestiging is onschadelijk;
+  - zonder bevestiging na 30 s volgt een nieuwe poging;
+  - na een mislukking volgt eerst een wachttijd;
+  - een bevestiging voor een job die niet geclaimd is → 409;
+  - de printermelding verschijnt op de kassa;
+  - na 2 min gaat de job naar de reserveprinter, en de oorspronkelijke printer blijft bewaard.
+- Kassa:
+  - cash in manuele modus geeft alleen een ladepuls;
+  - afdrukken op verzoek, een kopie met KOPIE en audit;
+  - automatisch: ticket en ladepuls in één job;
+  - openen zonder verkoop geeft een ladepuls;
+  - X-rapport afdrukken;
+  - een toestel zonder bonprinter krijgt 409 `no_printer`.
+- Annulering geeft een ANNULERING-bon. In de modus scherm komt er geen bon, maar een herdruk
+  (KOPIE) kan wel.
+- Isolatie:
+  - een tablet is geen bridge (403);
+  - de bridge van een andere zaak krijgt niets en kan niets bevestigen;
+  - eerst claimen, dan bevestigen.
+- Na 10 mislukte pogingen staat de job op `failed`; **Opnieuw** zet hem terug.
+- Opruimen na 14 dagen.
+- Upgradepad Sprint 1 → 5: alleen `printers.manage` komt erbij.
+
+**End-to-end (lokaal):**
+- de **echte print-bridge** (opdrachtregel, koppelen met koppelcode);
+- twee nepprinters: een TCP 9100-printer en een Epson ePOS-HTTP-printer die het XML-formaat controleert;
+- het tabblad Printers in Chromium.
+
+Resultaat:
+- printers en routes ingesteld via de UI;
+- een internetadres geweigerd;
+- de testbon met € kwam uit;
+- de barbon kwam via TCP 9100, de keukenbon via ePOS-Print, allebei binnen enkele seconden;
+- cash afrekenen in automatische modus gaf een ticket met de ladepuls vooraan;
+- **Kopie afdrukken** gaf KOPIE.
+
+Keukenprinter uitgezet:
+- de kassa meldt "Keuken TM-P20 reageert niet · 1 bon(nen) wachten";
+- de bridge probeert opnieuw met oplopende wachttijd. Eerder probeerde ze 10 keer in dezelfde
+  seconde; dat is gevonden en verbeterd.
+
+Geen JavaScript- of CSP-fouten.
+
+**Niet getest:**
+- een echte Epson TM-P20, en welke van `raw` of `epos` op die firmware werkt. De testbon bij de
+  uitbater is de eerste controle;
+- de Windows-taakplanner;
+- PHP op Windows.
+
 ## Resultaten Sprint 4b (tafels samenvoegen, iOS-layout)
 
 175 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.

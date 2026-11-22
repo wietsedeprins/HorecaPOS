@@ -35,6 +35,7 @@ final class OrderService
         private TaxRateRepository $taxRates,
         private ManagerApproval $approval,
         private AuditLogger $audit,
+        private \App\Modules\Printing\PrintService $printing,
         private ClockInterface $clock,
     ) {
     }
@@ -125,6 +126,8 @@ final class OrderService
                         $this->orders->insertLine($org, $order['id'], $sendId, $line);
                     }
                     $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'], ['lines' => count($groupLines)]);
+                    // Keukenbon in dezelfde transactie: geen verzending zonder bon en omgekeerd (F4, F7).
+                    $this->printing->kitchenSend($org, $device['location_id'], $sendId, $staff['display_name'] ?? null, $staff['id']);
                 }
 
                 return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
@@ -325,6 +328,7 @@ final class OrderService
                 throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
             }
             $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $line['send_id'], $lineId, $staff['id'], $device['id'], ['reason' => $reason]);
+            $this->printing->voids($org, $device['location_id'], [$lineId], $reason, $staff['display_name'] ?? null, $staff['id']);
             $this->audit->record($org, 'order.line.voided', $device['location_id'], $staff['id'], $device['id'], 'order_line', $lineId, [
                 'product' => trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')), 'quantity' => (int) $line['quantity'],
                 'reason' => $reason, 'approved_by' => $approverId,
@@ -352,8 +356,15 @@ final class OrderService
                 throw HttpException::conflict('order_partly_paid', 'Deze bestelling is al deels afgerekend; annuleer alleen de onbetaalde regels.');
             }
             $voided = 0;
+            $voidedIds = [];
             foreach ($this->orders->activeLineIds($org, $order['id']) as $lineId) {
-                $voided += $this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason) ? 1 : 0;
+                if ($this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
+                    $voided++;
+                    $voidedIds[] = $lineId;
+                }
+            }
+            if ($voidedIds !== []) {
+                $this->printing->voids($org, $device['location_id'], $voidedIds, $reason, $staff['display_name'] ?? null, $staff['id']);
             }
             $this->orders->setOrderStatus($org, $order['id'], 'cancelled');
             $this->orders->event($org, $device['location_id'], 'order.cancelled', $order['id'], null, null, $staff['id'], $device['id'], ['reason' => $reason]);

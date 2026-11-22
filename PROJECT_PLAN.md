@@ -24,7 +24,7 @@ product (SaaS) voor meerdere organisaties.
 | 2 *(afgerond; update-kit klaar, nog niet live)* | Catalogus: categorieën, producten, varianten/modifiers, prijzen, btw-tarieven (6/12/21/0 %), allergenen | Productbeheer |
 | 3 *(afgerond incl. MFA; update-kit klaar, nog niet live)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
 | 4 *(afgerond incl. 4b; update-kit klaar, nog niet live)* | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
-| 5 *(datamodelvoorstel ter goedkeuring: `docs/datamodel/sprint-5-voorstel.md`)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
+| 5 *(afgerond; update-kit klaar, nog niet live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
 | 6 | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
 | 7 | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
 | 8 | Rapportage, export boekhouding, voorraad (basis) | Beheerrapporten |

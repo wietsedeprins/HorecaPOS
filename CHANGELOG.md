@@ -5,10 +5,31 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
-### Sprint 5: printen (voorstel)
-- Datamodelvoorstel `docs/datamodel/sprint-5-voorstel.md` (F1–F13): printjobs met drivers (lokale
-  print-bridge voor ESC/POS, Star CloudPRNT, Epson Server Direct Print, browser), keukenbonnen per
-  afdeling, kastickets, kassalade, herdruk, offline-melding. Wacht op printerinventaris. Nog geen migraties.
+### Sprint 5: printen
+- Datamodel goedgekeurd (F1–F13). Migratie `2026_11_22_000001`:
+  `POS_printers`, `POS_print_routes`, `POS_print_jobs` en het recht `printers.manage`.
+- **ESC/POS op de server** (F2): PC858 met €, 32/48 tekens, dubbele grootte, doorvoeren of
+  snijden, ladepuls.
+  - Bonnen: keukenbon, annuleringsbon, kasticket, kopie, X/Z-rapport, testbon.
+- **Print-bridge** `scripts/print-bridge.php` (F3): één PHP-bestand voor de pc in de zaak.
+  - Koppelen met een koppelcode.
+  - Elke 2 s ophalen, afleveren via TCP 9100 of ePOS-Print, en bevestigen.
+  - Bereikbaarheid melden; wacht bij 429; logboek.
+  - `start-print-bridge.cmd` voor de Windows-taakplanner.
+- **Routering**: per afdeling scherm, printer of beide (F4); per kassatoestel een bonprinter
+  met ticket op verzoek of automatisch (F5).
+- **Kassalade** via de bonprinter bij cash, terugbetaling in cash, storten, opnemen en openen
+  zonder verkoop (F6).
+- **Betrouwbaarheid**:
+  - minstens één keer geprint, met het jobnummer op de bon (F7);
+  - claimtermijn van 30 s;
+  - oplopende wachttijd tussen pogingen;
+  - reserveprinter na 2 min;
+  - melding en knop **Opnieuw** op kassa en keukenscherm (F8);
+  - opruimen na 14 dagen (F11).
+- Beheer: tabblad **Printers** (printers, routes, testbon, status). Kassa: bonprinter of browser,
+  **Kopie afdrukken**, 🖨 keukenbon herdrukken.
+- `docs/UPDATE-SPRINT-5.md`, met de installatie op Windows en de instellingen van de TM-P20.
 
 ### Sprint 4 — afrekenen, kassalade, rapporten, financieel journaal
 - Datamodel goedgekeurd (E1–E14, E13 gewijzigd naar **58 mm**). Migraties `2026_11_21_000011`–`000014`.

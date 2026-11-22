@@ -8,6 +8,7 @@
 </header>
 <main class="container pos">
     <p class="alert" role="alert" hidden data-bind="message"></p>
+    <div class="alert printer-alert" role="status" hidden data-bind="printer-alert"></div>
 
     <section class="panel narrow" data-when="unpaired" hidden>
         <h1>Dit toestel is niet gekoppeld</h1>
