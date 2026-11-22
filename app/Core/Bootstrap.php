@@ -67,6 +67,8 @@ final class Bootstrap
         $container->set(ClockInterface::class, static fn (): ClockInterface => new SystemClock());
         // Tot HorecaPOS GKS 2.0-gecertificeerd is: geen fiscale module (beslissing E1).
         $container->set(\App\Modules\Fiscal\FiscalDevice::class, static fn (): \App\Modules\Fiscal\FiscalDevice => new \App\Modules\Fiscal\NoFiscalDevice());
+        // Uitgaande HTTP naar de betaalaanbieder (Sprint 7); tests zetten hier een nep-transport.
+        $container->set(\App\Services\Http\HttpTransport::class, static fn (): \App\Services\Http\HttpTransport => new \App\Services\Http\CurlTransport());
         $container->set(SessionStore::class, static fn (Container $c): SessionStore => new NativeSessionStore($c->get(Config::class)));
         $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager(
             $c->get(SessionStore::class),

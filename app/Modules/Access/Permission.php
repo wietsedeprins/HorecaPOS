@@ -32,6 +32,7 @@ final class Permission
     public const REPORTS_VIEW = 'reports.view';
     public const REPORTS_CLOSE_DAY = 'reports.close_day';
     public const PRINTERS_MANAGE = 'printers.manage';
+    public const TERMINALS_MANAGE = 'terminals.manage';
 
     /** @return array<string, string> code => omschrijving */
     public static function catalog(): array
@@ -59,6 +60,7 @@ final class Permission
             self::REPORTS_VIEW => 'X-rapport, tickets en rapporten bekijken',
             self::REPORTS_CLOSE_DAY => 'Dag afsluiten (Z-rapport)',
             self::PRINTERS_MANAGE => 'Printers, print-bridge en printroutes beheren',
+            self::TERMINALS_MANAGE => 'Betaalterminal en aanbieder (SumUp) beheren, betalingen zonder ticket afhandelen',
         ];
     }
 
@@ -82,7 +84,7 @@ final class Permission
                 self::CATALOG_MANAGE, self::CATALOG_AVAILABILITY,
                 self::ORDERS_CREATE, self::ORDERS_VOID, self::KDS_BUMP, self::FLOOR_MANAGE,
                 self::PAYMENTS_TAKE, self::ORDERS_DISCOUNT, self::PAYMENTS_REFUND, self::CASH_DRAWER,
-                self::REPORTS_VIEW, self::REPORTS_CLOSE_DAY, self::PRINTERS_MANAGE,
+                self::REPORTS_VIEW, self::REPORTS_CLOSE_DAY, self::PRINTERS_MANAGE, self::TERMINALS_MANAGE,
             ]],
             'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS, self::ORDERS_CREATE, self::PAYMENTS_TAKE]],
             'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS, self::CATALOG_AVAILABILITY, self::ORDERS_CREATE, self::KDS_BUMP, self::PAYMENTS_TAKE, self::CASH_DRAWER]],

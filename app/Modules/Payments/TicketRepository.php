@@ -77,8 +77,8 @@ final class TicketRepository
     public function insertPayment(int $org, int $ticketId, array $p): void
     {
         $this->db->query(
-            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tendered_cents, change_cents, tip_cents, reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference']],
+            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tendered_cents, change_cents, tip_cents, reference, terminal_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference'], $p['terminal_payment_id'] ?? null],
         );
     }
 

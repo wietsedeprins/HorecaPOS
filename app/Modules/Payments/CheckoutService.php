@@ -19,6 +19,7 @@ use App\Modules\Orders\BusinessDay;
 use App\Modules\Orders\ManagerApproval;
 use App\Modules\Orders\OrderRepository;
 use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Terminals\TerminalService;
 use PDOException;
 
 /**
@@ -47,6 +48,7 @@ final class CheckoutService
         private AuditLogger $audit,
         private ClockInterface $clock,
         private TicketView $view,
+        private TerminalService $terminals,
     ) {
     }
 
@@ -159,8 +161,27 @@ final class CheckoutService
                 $hasDiscount = false;
             }
             [$payments, $rounding] = $this->settle($total, $rawPayments);
+            // Kaart via de terminal (Sprint 7): alleen een geslaagde, nog vrije terminalbetaling met
+            // exact dit bedrag; vergrendeld tot het ticket er is (dezelfde transactie).
+            $seenTerminal = [];
+            foreach ($payments as $k => $p) {
+                if (($p['terminal_uuid'] ?? null) !== null) {
+                    if (isset($seenTerminal[$p['terminal_uuid']])) {
+                        throw ValidationException::field('payments', 'Dezelfde terminalbetaling staat er twee keer op.');
+                    }
+                    $seenTerminal[$p['terminal_uuid']] = true;
+                    $tp = $this->terminals->lockForTicket($org, $device['location_id'], $p['terminal_uuid'], (int) $p['amount_cents'], (int) $p['tip_cents']);
+                    $payments[$k]['terminal_payment_id'] = $tp['id'];
+                    $payments[$k]['reference'] ??= $tp['provider_reference'];
+                }
+            }
             $ticketId = $this->insertTicket($device, $staff, $position, $uuid, 'sale', $businessDate, $lines, $rounding, $payments,
                 $hasDiscount ? $reason : null, $hasDiscount ? $approvedBy : null, null, $session['id']);
+            foreach ($payments as $p) {
+                if (isset($p['terminal_payment_id'])) {
+                    $this->terminals->attach($org, (int) $p['terminal_payment_id'], $ticketId);
+                }
+            }
             $cash = $this->cashInDrawer($payments);
             if ($cash !== 0) {
                 $this->cash->recordTicket($org, $session['id'], 'sale', $cash, $ticketId, $staff['id']);
@@ -211,42 +232,27 @@ final class CheckoutService
         $businessDate = $this->openBusinessDate($device);
         $approvedBy = $this->approval->approve($device, $staff, $data, Permission::PAYMENTS_REFUND, 'terugbetalen');
 
-        return $this->issue($device, $uuid, function (array $position) use ($device, $staff, $org, $uuid, $businessDate, $original, $requested, $method, $reason, $approvedBy): int {
-            $origLines = $this->tickets->lines($org, $original['id']);
-            $done = $this->tickets->refunded($org, array_column($origLines, 'id'));
-            $byId = array_column($origLines, null, 'id');
-            foreach (array_keys($requested) as $id) {
-                if (!isset($byId[$id])) {
-                    throw ValidationException::field('lines', 'Regel hoort niet bij dit ticket.');
-                }
-            }
-            $lines = [];
-            foreach ($origLines as $l) {
-                $already = $done[$l['id']] ?? ['quantity' => 0, 'gross_cents' => 0, 'total_cents' => 0];
-                $left = $l['quantity'] - $already['quantity'];
-                $qty = $requested === [] ? $left : ($requested[$l['id']] ?? 0);
-                if ($qty === 0) {
-                    continue;
-                }
-                if ($qty > $left) {
-                    throw ValidationException::field('lines', sprintf('Van "%s" kan nog maximaal %d terugbetaald worden.', $l['product_name'], $left));
-                }
-                // Laatste stuks: exact het restbedrag, zodat de som nooit afwijkt van het origineel.
-                $gross = $qty === $left ? $l['gross_cents'] - $already['gross_cents'] : TicketMath::proportional($l['gross_cents'], $qty, $l['quantity']);
-                $totalCents = $qty === $left ? $l['total_cents'] - $already['total_cents'] : TicketMath::proportional($l['total_cents'], $qty, $l['quantity']);
-                $lines[] = [
-                    'order_line_id' => $l['order_line_id'], 'refund_of_ticket_line_id' => $l['id'], 'quantity' => $qty,
-                    'product_name' => $l['product_name'], 'variant_name' => $l['variant_name'], 'modifiers_text' => $l['modifiers_text'],
-                    'unit_gross_cents' => $l['unit_gross_cents'], 'gross_cents' => $gross, 'discount_cents' => $gross - $totalCents, 'total_cents' => $totalCents,
-                    'tax_label' => $l['tax_label'], 'tax_rate_basis_points' => $l['tax_rate_basis_points'],
-                ];
-            }
-            if ($lines === []) {
-                throw HttpException::conflict('nothing_to_refund', 'Dit ticket is al volledig terugbetaald.');
-            }
+        $terminalRefund = null;
+        if ($method === 'card' && ($data['via_terminal'] ?? false) === true) {
+            // Eerst op de kaart terugbetalen via de aanbieder (H8), dan pas het creditticket. Eerst
+            // nagaan wat het creditticket nodig heeft, zodat het niet achteraf mislukt.
+            $this->cash->requireOpen($device, true);
+            $amount = array_sum(array_column($this->refundLines($org, $original, $requested), 'total_cents'));
+            $terminalRefund = $this->terminals->refundForTicket($device, $staff, $original['id'], $amount, $uuid);
+        }
+
+        return $this->issue($device, $uuid, function (array $position) use ($device, $staff, $org, $uuid, $businessDate, $original, $requested, $method, $reason, $approvedBy, $terminalRefund): int {
+            $lines = $this->refundLines($org, $original, $requested);
             $total = array_sum(array_column($lines, 'total_cents'));
             $amount = $method === 'cash' ? TicketMath::roundCash($total) : $total;
             $payments = [['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => null, 'change_cents' => null, 'tip_cents' => 0, 'reference' => null]];
+            if ($terminalRefund !== null) {
+                if ($terminalRefund['amount_cents'] !== $amount) {
+                    throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Betaalterminal.');
+                }
+                $payments[0]['terminal_payment_id'] = $terminalRefund['id'];
+                $payments[0]['reference'] = $terminalRefund['provider_reference'];
+            }
             $session = $this->cash->requireOpen($device, true);
             if ($method === 'cash' && $this->cash->expected($org, $session['id']) < $amount) {
                 throw HttpException::conflict('drawer_insufficient', 'Er zit niet genoeg geld in de lade voor deze terugbetaling.');
@@ -255,8 +261,12 @@ final class CheckoutService
             if ($method === 'cash') {
                 $this->cash->recordTicket($org, $session['id'], 'refund', -$amount, $ticketId, $staff['id']);
             }
+            if ($terminalRefund !== null) {
+                $this->terminals->attach($org, (int) $terminalRefund['id'], $ticketId);
+            }
             $this->audit->record($org, 'ticket.refund', $device['location_id'], $staff['id'], $device['id'], 'ticket', $ticketId, [
                 'refund_of' => $original['number'], 'total_cents' => $total, 'method' => $method, 'reason' => $reason, 'approved_by' => $approvedBy,
+                'via_terminal' => $terminalRefund !== null,
             ]);
 
             return $ticketId;
@@ -264,6 +274,52 @@ final class CheckoutService
     }
 
     // ---------------------------------------------------------------- intern
+
+    /**
+     * Regels van een terugbetaling (alles wat nog kan, of de gevraagde stuks).
+     *
+     * @param array<string, mixed> $original
+     * @param array<int, int> $requested ticket_line_id => aantal
+     * @return list<array<string, mixed>>
+     */
+    private function refundLines(int $org, array $original, array $requested): array
+    {
+        $origLines = $this->tickets->lines($org, $original['id']);
+        $done = $this->tickets->refunded($org, array_column($origLines, 'id'));
+        $byId = array_column($origLines, null, 'id');
+        foreach (array_keys($requested) as $id) {
+            if (!isset($byId[$id])) {
+                throw ValidationException::field('lines', 'Regel hoort niet bij dit ticket.');
+            }
+        }
+        $lines = [];
+        foreach ($origLines as $l) {
+            $already = $done[$l['id']] ?? ['quantity' => 0, 'gross_cents' => 0, 'total_cents' => 0];
+            $left = $l['quantity'] - $already['quantity'];
+            $qty = $requested === [] ? $left : ($requested[$l['id']] ?? 0);
+            if ($qty === 0) {
+                continue;
+            }
+            if ($qty > $left) {
+                throw ValidationException::field('lines', sprintf('Van "%s" kan nog maximaal %d terugbetaald worden.', $l['product_name'], $left));
+            }
+            // Laatste stuks: exact het restbedrag, zodat de som nooit afwijkt van het origineel.
+            $gross = $qty === $left ? $l['gross_cents'] - $already['gross_cents'] : TicketMath::proportional($l['gross_cents'], $qty, $l['quantity']);
+            $totalCents = $qty === $left ? $l['total_cents'] - $already['total_cents'] : TicketMath::proportional($l['total_cents'], $qty, $l['quantity']);
+            $lines[] = [
+                'order_line_id' => $l['order_line_id'], 'refund_of_ticket_line_id' => $l['id'], 'quantity' => $qty,
+                'product_name' => $l['product_name'], 'variant_name' => $l['variant_name'], 'modifiers_text' => $l['modifiers_text'],
+                'unit_gross_cents' => $l['unit_gross_cents'], 'gross_cents' => $gross, 'discount_cents' => $gross - $totalCents, 'total_cents' => $totalCents,
+                'tax_label' => $l['tax_label'], 'tax_rate_basis_points' => $l['tax_rate_basis_points'],
+            ];
+        }
+        if ($lines === []) {
+            throw HttpException::conflict('nothing_to_refund', 'Dit ticket is al volledig terugbetaald.');
+        }
+
+        return $lines;
+    }
+
 
     /**
      * Voert de uitgifte uit in één transactie met journaalvergrendeling; vangt een gelijktijdige
@@ -403,6 +459,7 @@ final class CheckoutService
             $tendered = $in->int('tendered_cents', false, 0, self::MAX_CENTS);
             $tip = $in->int('tip_cents', false, 0, self::MAX_CENTS) ?? 0;
             $reference = $in->string('reference', false, 40);
+            $terminalUuid = $in->string('terminal_payment_uuid', false, 36);
             try {
                 $in->validate();
             } catch (ValidationException $e) {
@@ -424,7 +481,11 @@ final class CheckoutService
                 $errors["payments.$i.amount_cents"] = 'Bedrag moet groter dan 0 zijn.';
                 continue;
             }
-            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference];
+            if ($terminalUuid !== null && $method !== 'card') {
+                $errors["payments.$i.terminal_payment_uuid"] = 'Alleen bij een kaartbetaling.';
+                continue;
+            }
+            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference, 'terminal_uuid' => $terminalUuid];
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
