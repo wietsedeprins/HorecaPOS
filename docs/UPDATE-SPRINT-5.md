@@ -4,7 +4,8 @@ Duur: ongeveer 45–60 minuten, waarvan de meeste tijd op de pc in de zaak. Je g
 behouden. Deel nergens wachtwoorden, sleutels of koppelcodes in een chat.
 
 **Jouw opstelling (2026-11-22):** Epson **TM-P20** via wifi, 58 mm, zonder snijder, vaste
-IP-adressen, en een **pc** in de zaak die altijd aan staat.
+IP-adressen, en een **pc** in de zaak die altijd aan staat. De verbinding **rechtstreeks (poort 9100)**
+werkt; de testbon met é en € is in orde. Er is **geen kassalade**: laat "Kassalade aangesloten" uit.
 
 ## Hoe het werkt
 

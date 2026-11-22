@@ -71,8 +71,8 @@ totaal onder de grens van ±3/s per IP van de hosting. Bij 429/503 wacht de brid
 
 ## Nog open
 
-- **Kassalade bij de TM-P20.** Voor zover bekend heeft dit mobiele model geen aansluiting voor
-  een kassalade. Te bevestigen met de uitbater (hoe hangt de lade nu aan?).
+- ~~Kassalade bij de TM-P20~~: **opgelost (2026-11-22)**. De uitbater gebruikt geen kassalade, dus
+  "Kassalade aangesloten" blijft uit en er worden geen ladepulsen verstuurd.
 - Logo op het ticket (F13: later).
-- Een **echte** TM-P20 is niet getest (alleen nepprinters). De testbon in beheer is de eerste
-  controle bij de uitbater.
+- **Getest bij de uitbater (2026-11-22)**: echte Epson TM-P20 via wifi, verbinding **rechtstreeks
+  (TCP 9100)**, testbon correct, inclusief é en €.

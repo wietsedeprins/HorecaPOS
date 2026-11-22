@@ -146,9 +146,14 @@ Keukenprinter uitgezet:
 
 Geen JavaScript- of CSP-fouten.
 
-**Niet getest:**
-- een echte Epson TM-P20, en welke van `raw` of `epos` op die firmware werkt. De testbon bij de
-  uitbater is de eerste controle;
+**Bij de uitbater (2026-11-22):**
+- echte Epson TM-P20 via wifi;
+- `print-bridge.php test` met de **rechtstreekse verbinding (`raw`, poort 9100)** werkt;
+- de testbon kwam correct uit, ook é en €.
+
+PHP op Windows vroeg eerst een nieuwere Visual C++ Redistributable; die stap staat nu in het stappenplan.
+
+**Nog niet getest:**
 - de Windows-taakplanner;
 - PHP op Windows.
 
