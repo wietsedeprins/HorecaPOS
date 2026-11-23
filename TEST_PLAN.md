@@ -78,6 +78,79 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten live-sprint (verenigingen, startcontrole, nulstelling)
+
+**208 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11. De tests van
+Sprint 2–8 draaien op een btw-plichtige organisatie en controleren dus nog het oude gedrag.
+
+**Integratie** (`LiveSprintTest`):
+- instellingen:
+  - alleen de eigenaar wijzigt, de penningmeester krijgt 403;
+  - ongeldige invoer → 422;
+  - de wijziging staat in de audit-log;
+  - naar niet btw-plichtig → alle producten op D en een nieuwe catalogusversie;
+  - een product met btw A wordt toch D;
+  - CSV zonder btw-kolommen wordt geïmporteerd;
+  - terug naar btw-plichtig → btw-kolommen weer verplicht;
+- niet btw-plichtig:
+  - ticket zonder btw, met de eigen naam, "TICKET" en de tekst "Betalingsbewijs";
+  - ESC/POS-bon zonder "Btw" en zonder "KASTICKET";
+  - Z-rapport, Z-CSV en printbon van het rapport zonder btw;
+  - dagboek per hoofdcategorie (een subcategorie telt bij de hoofdcategorie), met als som de
+    netto omzet;
+  - CSV-koppen;
+  - detailexport zonder btw-kolommen;
+  - archief met "niet btw-plichtig";
+- overschakelen naar btw-plichtig: het oude ticket blijft een betalingsbewijs, een nieuw ticket
+  toont btw;
+- startcontrole:
+  - 12 punten met de juiste kleur (bv. geen toestel = rood, eigenaar zonder PIN = oranje);
+  - na een verkoop en een telling worden de punten bijgewerkt;
+  - geen wachtwoorden, hashes, sleutels of serverpaden in de uitvoer;
+  - de penningmeester mag kijken maar niet wijzigen; een kelner wordt geweigerd;
+- nulstelling:
+  - weigert zonder datum, met een datum in de toekomst en met tickets na de laatste proefdag;
+  - na een weigering is niets gewist;
+  - met een geldige datum: de 20 transactietabellen zijn leeg, en instellingen, audit-log en
+    regime blijven behouden;
+  - daarna ticket 1, Z 1, journaal intact, en de voorraad telt opnieuw;
+- upgradepad: van Sprint 1 t/m de live-sprint, met daarin regime `exempt`, producten op D en
+  geen nieuwe rechten.
+
+**Op een kopie van de e2e-database van Sprint 8** (met proefgegevens), via de mariadb-client:
+- `09-migratie-live.sql`: 25 migraties, de organisatie wordt `exempt`, de producten gaan van A/B/C
+  naar D, en de 2 bestaande tickets houden hun btw-weergave (regime leeg);
+- nulstelling:
+  - zonder datum geweigerd;
+  - met de dag vóór het laatste ticket geweigerd;
+  - met de juiste dag uitgevoerd: tickets, bestellingen, journaal en bewegingen op 0;
+  - producten en gebruikers behouden;
+  - één `trial.reset` in de audit-log.
+
+**End-to-end** (Chromium, beheer op laptop en op iPhone 13, kassa als iPhone 13, lege database):
+1. Beheer opent op **Start**:
+   - rood: catalogus, kassatoestellen, personeel met PIN, https (de testserver draait op http);
+   - het regime staat op niet btw-plichtig.
+2. Naam op het ticket ingevuld; de voorbeeldtekst klopt.
+3. Catalogus zonder kolom Btw en een productformulier zonder btw-velden.
+4. Op de kassa rekent Tom € 12,00 cash af. Het ticket toont de naam van de vereniging en
+   "Betalingsbewijs — … is niet btw-plichtig", zonder btw, "KASTICKET" of GKS.
+5. Rapporten:
+   - geen tabblad Btw;
+   - dagboek met de kolommen Dranken en Eten;
+   - geen GKS-opmerking bij Kassa (X/Z).
+6. Start na het inrichten: alleen https blijft rood (zie 1). Op de gsm scrolt de pagina niet
+   horizontaal.
+7. Geen JavaScript-fouten. De enige 401 is de normale aanmeldcontrole vóór het inloggen.
+
+**Niet getest:**
+- de update en de nulstelling op je echte database (alleen op lokale kopieën);
+- de import van het nulstellingsscript in phpMyAdmin zelf (getest met de mariadb-client, die net
+  als phpMyAdmin stopt bij de eerste fout);
+- de belastingstest op pos.omewiet.be (alleen jij kunt die starten; deel B van
+  `docs/UPDATE-LIVE.md`);
+- de printbon op een echte printer (alleen de ESC/POS-tekst is gecontroleerd).
+
 ## Resultaten Sprint 8 (rapporten, export, archief, voorraad, activiteit)
 
 **204 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.

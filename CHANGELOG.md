@@ -5,6 +5,33 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Live-sprint: in gebruik nemen bij verenigingen
+- Voorstel L1–L7 goedgekeurd. Doelgroep: verenigingen die niet btw-plichtig zijn; geen officiële
+  kassa en geen GKS-integratie. De btw- en GKS-onderdelen blijven bestaan.
+- Migratie `2026_11_23_000003`:
+  - `POS_organizations.vat_regime` (`exempt`, de standaard, of `liable`) en `receipt_name`;
+  - `POS_tickets.vat_regime` (momentopname);
+  - bij niet btw-plichtig: alle producten op label D (0 %).
+- **Niet btw-plichtig:**
+  - catalogus zonder btw-velden; de server zet altijd D, ook bij CSV-import (btw-kolommen
+    optioneel);
+  - ticket (scherm en ESC/POS) zonder btw, met de eigen naam en "Betalingsbewijs — [naam] is niet
+    btw-plichtig";
+  - Z/X-rapport en Z-CSV zonder btw;
+  - Rapporten zonder tabblad Btw;
+  - dagboek per (hoofd)categorie, detailexport zonder btw-kolommen;
+  - archief zonder GKS-tekst.
+  - Tickets en Z-rapporten bewaren het regime, zodat een latere wijziging ze niet verandert.
+- **Beheer → Start**: controlelijst (alleen lezen) en de instellingen *Btw* en *Naam op het ticket*.
+  - Bekijken: eigenaar en penningmeester.
+  - Wijzigen: alleen met `organization.manage`, met audit.
+- **Nulstelling na het proefdraaien** (`scripts/reset-proef.php`, SQL voor phpMyAdmin):
+  - drie beveiligingen;
+  - één transactie;
+  - wist alleen transactiegegevens.
+- `docs/UPDATE-LIVE.md` (update, proefdraaien, belastingstest, nulstelling) en
+  `docs/TERUGVALPLAN.md`.
+
 ### Sprint 8: rapporten, boekhoudexport, archief, voorraad en activiteit
 - Voorstel I1–I14 goedgekeurd, met drie keuzes van de uitbater:
   - een algemeen dagboek (geen specifiek boekhoudpakket);

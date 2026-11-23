@@ -1,6 +1,7 @@
 # Live-sprint: HorecaPOS in gebruik nemen: voorstel (versie 2)
 
-Status: **voorstel, wacht op akkoord**.
+Status: **goedgekeurd (2026-11-23)**: L1–L7. Alle sprints t/m 8 staan online; er zijn alleen
+proefgegevens; op het ticket komt een andere naam dan die van de organisatie (instelbaar).
 
 Versie 2 (2026-11-23), na twee mededelingen van de uitbater:
 - **Alle eerdere sprints staan al online.** De gecombineerde update (vroeger onderdeel A) vervalt.

@@ -181,6 +181,19 @@ een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een
 - De voorraadmelding op de kassa vraagt elke 20 s `GET /api/v1/pos/stock/low` op (alleen op het
   tafeloverzicht).
 
+### Btw-regime (live-sprint)
+
+`OrganizationSettings` geeft het regime (`exempt` of `liable`) en de naam op het ticket.
+- **Niet btw-plichtig:** de btw-berekening blijft ongewijzigd (alles op D = 0 %). Alleen de
+  weergave en de invoer veranderen:
+  - `TicketView`, `Layouts` en `receipt.js` tonen geen btw;
+  - de Z-totalen krijgen `vat_exempt`;
+  - het dagboek telt per categorie;
+  - de catalogus verbergt de btw-velden.
+- Tickets en Z-rapporten bewaren het regime als momentopname. De journaalinhoud van een ticket is
+  ongewijzigd. Bij niet btw-plichtig staat `vat_exempt` in de Z-totalen, en dus ook in het
+  journaal van dat Z-rapport.
+
 ## 8. Achtergrondtaken
 
 Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:

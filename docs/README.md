@@ -7,4 +7,6 @@
 - `../PRINTERS.md` — printers
 - `../COMPLIANCE.md` — Belgische wettelijke aandachtspunten
 - `../TEST_PLAN.md` — testen
+- `UPDATE-*.md` — stappenplannen per update (de laatste: `UPDATE-LIVE.md`)
+- `TERUGVALPLAN.md` — wat te doen bij een storing (afdrukken voor aan de toog)
 - `adr/` — Architecture Decision Records (0001 architectuur, 0002 hostingprofiel one.com)

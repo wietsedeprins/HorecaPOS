@@ -105,6 +105,16 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - De periode is begrensd (400 dagen voor rapporten, één maand of jaar voor het archief) om de
   4 PHP-processen van de hosting niet te blokkeren.
 
+## Live-sprint
+
+- Het btw-regime en de naam op het ticket wijzigen vereist `organization.manage` (eigenaar), met
+  audit (oud → nieuw).
+- De startcontrole leest alleen. Ze toont aantallen, namen van personeel, toestellen en printers en
+  "ja/nee" voor https, maar geen hashes, sleutels, paden of serverinstellingen (getest).
+- De nulstelling is **geen knop in de app**: alleen een script dat de uitbater zelf in phpMyAdmin
+  uitvoert, met drie beveiligingen en één transactie. Het verandert niets aan de audit-log en voegt
+  er `trial.reset` aan toe.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.
