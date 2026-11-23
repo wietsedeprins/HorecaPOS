@@ -169,6 +169,18 @@ een nagebootste SumUp). Er is geen achtergrondproces: de kassa vraagt elke 2 s d
 HorecaPOS, en HorecaPOS vraagt ze hoogstens om de 2 s door aan SumUp. Een webhook van SumUp is
 een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een ticket.
 
+### Rapporten, archief en voorraad (Sprint 8)
+
+- Modules `Analytics` (rapporten, dagboek, detailexport, archief, activiteit) en `Stock`.
+- Rapporten rekenen per **bedrijfsdag** (wisseluur van de vestiging) en zetten de grenzen om naar
+  UTC voor de queries, op de nieuwe indexen.
+- Het archief is een ZIP met "stored" entries, gemaakt door een eigen `ZipWriter` (geen
+  zip-extensie nodig) en verstuurd als `FileResponse`.
+- De voorraad wordt bijgewerkt **in dezelfde transactie** als het versturen of annuleren. De rijen
+  worden in een vaste volgorde (per product) vergrendeld om deadlocks te vermijden.
+- De voorraadmelding op de kassa vraagt elke 20 s `GET /api/v1/pos/stock/low` op (alleen op het
+  tafeloverzicht).
+
 ## 8. Achtergrondtaken
 
 Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:

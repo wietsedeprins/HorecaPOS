@@ -297,45 +297,31 @@ final class AnalyticsApiTest extends ApiTestCase
         $o->json('GET', '/api/v1/archive/download?location_id=' . $this->o['location'] . '&period=2026-11');
         self::assertSame(200, $o->status());
         self::assertSame('application/zip', $o->last->header('content-type'));
-        $zipPath = tempnam(sys_get_temp_dir(), 'zt');
-        file_put_contents($zipPath, $o->last->content());
-        $zip = new \ZipArchive();
-        self::assertTrue($zip->open($zipPath, \ZipArchive::CHECKCONS));
-        $names = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $names[] = $zip->getNameIndex($i);
-        }
+        $files = self::unzip($o->last->content());
+        $names = array_keys($files);
         foreach (['LEESMIJ.txt', 'CONTROLE.txt', 'tickets.csv', 'tickets.json', 'ticket_lines.json', 'ticket_vat.csv', 'ticket_payments.csv', 'z_reports.json',
             'fiscal_journal.csv', 'fiscal_journal.json', 'cash_sessions.csv', 'cash_movements.csv', 'terminal_payments.json', 'stock_movements.csv'] as $f) {
             self::assertContains($f, $names, $f);
         }
-        $control = (string) $zip->getFromName('CONTROLE.txt');
+        $control = $files['CONTROLE.txt'];
         self::assertStringContainsString('Journaalcontrole: OK', $control);
         self::assertStringContainsString('tickets: 4', $control, '3 verkopen en 1 terugbetaling');
         self::assertStringContainsString('Journaalposities: 1 t/m 8', $control);
         preg_match_all('/^  ([0-9a-f]{64})  (\S+)\r?$/m', $control, $m, PREG_SET_ORDER);
         self::assertCount(20, $m);
         foreach ($m as [$all, $hash, $file]) {
-            self::assertSame($hash, hash('sha256', (string) $zip->getFromName($file)), $file);
+            self::assertSame($hash, hash('sha256', $files[$file] ?? ''), $file);
         }
-        $tickets = json_decode((string) $zip->getFromName('tickets.json'), true);
+        $tickets = json_decode($files['tickets.json'], true);
         self::assertSame(['sale', 'sale', 'refund', 'sale'], array_column($tickets, 'ticket_type'));
         self::assertTrue(Uuid::isValid($tickets[0]['uuid']));
-        self::assertStringStartsWith("\xEF\xBB\xBFid;uuid;ticket_type;number", (string) $zip->getFromName('tickets.csv'));
-        $zip->close();
-        unlink($zipPath);
+        self::assertStringStartsWith("\xEF\xBB\xBFid;uuid;ticket_type;number", $files['tickets.csv']);
         self::assertSame(1, (int) $this->db->query("SELECT COUNT(*) FROM POS_audit_log WHERE action = 'archive.downloaded'")->fetchColumn());
 
         // Iemand past een ticket aan in de database: het archief meldt het.
         $this->db->query("UPDATE POS_ticket_lines SET product_name = 'Water' WHERE product_name = 'Steak'");
         $o->json('GET', '/api/v1/archive/download?location_id=' . $this->o['location'] . '&period=2026');
-        $zipPath = tempnam(sys_get_temp_dir(), 'zt');
-        file_put_contents($zipPath, $o->last->content());
-        $zip = new \ZipArchive();
-        $zip->open($zipPath);
-        self::assertStringContainsString('Journaalcontrole: BROKEN', (string) $zip->getFromName('CONTROLE.txt'));
-        $zip->close();
-        unlink($zipPath);
+        self::assertStringContainsString('Journaalcontrole: BROKEN', self::unzip($o->last->content())['CONTROLE.txt']);
 
         $o->json('GET', '/api/v1/archive/download?location_id=' . $this->o['location'] . '&period=2026-13');
         self::assertSame(422, $o->status());
@@ -408,5 +394,32 @@ final class AnalyticsApiTest extends ApiTestCase
         $k = $this->login('k2@example.test');
         $k->json('POST', "/api/v1/stock/products/$wine/delivery?location_id=$loc", ['quantity' => '1']);
         self::assertContains($k->status(), [401, 403]);
+    }
+
+    /**
+     * Leest een ZIP met "stored" entries via de centrale directory en controleert de CRC32 van elk bestand.
+     * Bewust zonder ZipArchive: die extensie is niet overal aanwezig.
+     *
+     * @return array<string, string>
+     */
+    private static function unzip(string $zip): array
+    {
+        $eocd = strrpos($zip, "PK\x05\x06");
+        self::assertNotFalse($eocd, 'einde van de centrale directory');
+        $end = unpack('vdisk/vcdisk/ventries/vtotal/Vsize/Voffset', substr($zip, $eocd + 4, 16));
+        $pos = $end['offset'];
+        $files = [];
+        for ($i = 0; $i < $end['total']; $i++) {
+            self::assertSame("PK\x01\x02", substr($zip, $pos, 4));
+            $c = unpack('vmade/vneed/vflags/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vnlen/velen/vclen/vdisk/vint/Vext/Vlocal', substr($zip, $pos + 4, 42));
+            $name = substr($zip, $pos + 46, $c['nlen']);
+            self::assertSame(0, $c['method'], $name . ' is stored');
+            $l = unpack('vnlen/velen', substr($zip, $c['local'] + 26, 4));
+            $data = substr($zip, $c['local'] + 30 + $l['nlen'] + $l['elen'], $c['csize']);
+            self::assertSame($c['crc'], crc32($data), 'CRC ' . $name);
+            $files[$name] = $data;
+            $pos += 46 + $c['nlen'] + $c['elen'] + $c['clen'];
+        }
+        return $files;
     }
 }

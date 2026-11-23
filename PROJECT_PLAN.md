@@ -28,7 +28,7 @@ product (SaaS) voor meerdere organisaties.
 | UI *(tussensprint, afgerond; update-kit klaar)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
 | 6 *(uitgesteld; voorstel in `docs/datamodel/sprint-6-voorstel.md`)* | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
 | 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
-| 8 *(voorstel, wacht op akkoord)* | Rapportage, export boekhouding, archief (bewaarplicht), voorraad (basis) | Beheerrapporten |
+| 8 *(afgerond; update-kit klaar)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
 | 9+ | Multi-tenant SaaS: onboarding, facturatie, isolatie, schaalbaarheid; eventueel hostingmigratie | Commercieel product |
 
 De volgorde van 4–6 kan wijzigen na juridisch advies over de GKS-plicht (zie `COMPLIANCE.md`):

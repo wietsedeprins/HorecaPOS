@@ -107,6 +107,11 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - Gevolg: geen fysieke verwijdering van financiële data; archivering en exportfunctie.
 - De back-ups van one.com worden maar **7 dagen** bewaard: ze dekken de bewaarplicht niet.
   Eigen archivering buiten de hosting is nodig (zie `DATABASE.md` § Back-ups).
+- **Sprint 8:** Beheer → Rapporten → Boekhouding & archief maakt een ZIP per maand of jaar
+  (CSV + JSON + `CONTROLE.txt` met de hashketen en SHA-256 per bestand). Zolang de vorige maand
+  niet gedownload is, toont Beheer een herinnering. **Bewaar elk archief buiten de hosting**
+  (bv. een externe schijf én een clouddienst). Of dit formaat volstaat voor een controle door de
+  fiscus, is nog te verifiëren.
 
 ## 7. Voedselinformatie
 

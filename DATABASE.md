@@ -98,12 +98,12 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 7)
+## Huidig schema (Sprint 1 t/m 8)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
 `docs/datamodel/sprint-4-voorstel.md` (E1–E14), `docs/datamodel/sprint-5-voorstel.md` (F1–F13) en
-`docs/datamodel/sprint-7-voorstel.md` (H1–H12),
+`docs/datamodel/sprint-7-voorstel.md` (H1–H12) en `docs/datamodel/sprint-8-voorstel.md` (I1–I14),
 met voorvoegsel `POS_`:
 
 | Tabel | Migratie | Inhoud |
@@ -130,6 +130,7 @@ met voorvoegsel `POS_`:
 | `POS_orders.merged_into_order_id`, status `merged` | 2026_11_21_000015 | Tafels samenvoegen zonder afrekenen |
 | `POS_printers`, `POS_print_routes`, `POS_print_jobs` + `printers.manage` | 2026_11_22_000001 | Printers (bridge, raw/ePOS, 58/80 mm, lade, reserveprinter, laatst gezien), routering afdeling/toestel → printer, printwachtrij (ESC/POS in base64, claim met termijn, pogingen) |
 | `POS_payment_providers`, `POS_payment_terminals`, `POS_terminal_payments`, `POS_devices.payment_terminal_id`, `POS_ticket_payments.terminal_payment_id` + `terminals.manage` | 2026_11_23_000001 | Betaalterminal (SumUp/oefenterminal): versleutelde API-sleutel, gehasht webhookgeheim, terminal per toestel, terminalbetalingen (max. 1 lopende per terminal via gegenereerde kolom + unieke sleutel), koppeling ticketbetaling ↔ terminalbetaling (uniek), terugbetalingen |
+| `POS_stock_items`, `POS_stock_movements`, `POS_product_variants.stock_factor_milli`, indexen op `POS_order_events` en `POS_tickets` + `stock.manage` | 2026_11_23_000002 | Voorraad per vestiging en product (in duizendsten, mag negatief), minimum, automatisch uitverkocht, append-only bewegingen (verkoop, annulering, levering, telling, correctie) met stand daarna, wie en welk toestel; verbruik per variant |
 | rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):

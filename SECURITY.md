@@ -93,6 +93,18 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - Rechten: terminal-betaling met `payments.take`; aanbieder, terminals en "betaald zonder ticket"
   met `terminals.manage` (eigenaar, manager), per vestiging gecontroleerd.
 
+## Rapporten, archief en activiteit (Sprint 8)
+
+- Rapporten, exports, archief en activiteit vereisen `reports.view` voor die vestiging; voorraad
+  wijzigen vereist `stock.manage`. Elke query filtert op organisatie en vestiging.
+- CSV-cellen die met `=`, `+`, `-`, `@`, tab of CR beginnen, krijgen een `'` ervoor (geen
+  formule-injectie in Excel).
+- Archiefdownloads komen in de audit-log (`archive.downloaded`, met de periode).
+- Het archief bevat geen wachtwoorden, PIN-hashes, sleutels of geheimen van de betaalterminal,
+  alleen kassagegevens en namen van medewerkers.
+- De periode is begrensd (400 dagen voor rapporten, één maand of jaar voor het archief) om de
+  4 PHP-processen van de hosting niet te blokkeren.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

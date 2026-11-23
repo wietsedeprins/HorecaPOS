@@ -5,6 +5,50 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 8: rapporten, boekhoudexport, archief, voorraad en activiteit
+- Voorstel I1–I14 goedgekeurd, met drie keuzes van de uitbater:
+  - een algemeen dagboek (geen specifiek boekhoudpakket);
+  - voorraad voor **alle** producten;
+  - extra onderdeel **E: Activiteit** ("wie deed wat, wie bediende welke tafel").
+- Migratie `2026_11_23_000002`:
+  - `POS_stock_items` en `POS_stock_movements` (aantallen in duizendsten);
+  - `POS_product_variants.stock_factor_milli`;
+  - indexen op `POS_order_events (location_id, created_at)` en `POS_tickets (location_id, issued_at)`;
+  - recht `stock.manage` voor eigenaar en manager.
+- **Rapporten** (Beheer → Rapporten), per bedrijfsdag, met vergelijking met de vorige periode:
+  - overzicht (KPI's);
+  - producten;
+  - tijd (per uur en per weekdag);
+  - personeel;
+  - betalingen;
+  - btw.
+  - Elk rapport is ook te downloaden als CSV voor Excel (`;`, decimale komma, BOM, bescherming
+    tegen formules).
+- **Boekhouding**:
+  - dagboek per bedrijfsdag (omzet per btw-label, betaalwijzen, fooien, afronding);
+  - detailexport per ticketregel.
+- **Archief-ZIP** per maand of jaar:
+  - CSV + JSON van tickets, regels, btw, betalingen, Z-rapporten, journaal, kassalade,
+    terminalbetalingen en voorraadbewegingen;
+  - `LEESMIJ.txt`;
+  - `CONTROLE.txt` met een controle van de hashketen, SHA-256 per bestand en aantallen.
+  - Een herinnering in Beheer zolang de vorige maand niet gedownload is. Downloads staan in de
+    audit-log.
+- **Voorraad** (Beheer → Voorraad):
+  - stand per product;
+  - verbruik per variant (bv. glas = 0,2 fles);
+  - aftrekken bij versturen, terugzetten bij annuleren;
+  - levering, telling en correctie (met reden);
+  - minimum met melding (ook op de kassa);
+  - optioneel automatisch uitverkocht;
+  - bewegingen met wie en welk toestel;
+  - CSV.
+- **Activiteit** (Beheer → Activiteit):
+  - "wie bediende welke tafel": geopend door, ingegeven door, afgerekend door;
+  - alle handelingen, te filteren op medewerker, tafel en soort;
+  - tijdlijn per bestelling.
+- Beheer: het tabblad "Kassa" heet nu **"Kassa (X/Z)"**.
+
 ### Sprint 7: betaalterminal (SumUp Solo)
 - Voorstel H1–H12 goedgekeurd. Sprint 6 (GKS 2.0) is uitgesteld.
 - Migratie `2026_11_23_000001`:

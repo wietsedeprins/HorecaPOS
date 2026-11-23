@@ -78,6 +78,67 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 8 (rapporten, export, archief, voorraad, activiteit)
+
+**204 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Unit:** CSV (BOM, `;`, decimale komma, aanhalingstekens; formules zoals `=`, `+`, `@` en
+`-1+…` worden onschadelijk gemaakt, negatieve bedragen blijven getallen).
+
+**Integratie:**
+- rapporten:
+  - periode per bedrijfsdag, maximaal 400 dagen;
+  - vergelijking met de vorige periode;
+  - terugbetalingen tellen negatief;
+  - annuleringen;
+  - uren en weekdagen in lokale tijd;
+  - btw per label;
+  - elk rapport ook als CSV;
+- dagboek en detailexport: de totalen sluiten aan op de tickets;
+- archief-ZIP:
+  - alle bestanden aanwezig;
+  - SHA-256 per bestand klopt;
+  - aantallen kloppen;
+  - een aangepaste ticketregel in de database → "Journaalcontrole: BROKEN";
+  - een ongeldige periode → 422;
+  - download in de audit-log;
+  - herinnering voor de vorige maand.
+  - De test leest de ZIP zelf (centrale directory + CRC32), zonder de zip-extensie.
+- voorraad:
+  - aftrekken bij versturen met de factor per variant;
+  - terug bij annuleren;
+  - levering, telling, correctie (reden verplicht);
+  - minimum en melding;
+  - een levering die niet positief is of een correctie zonder reden → 422;
+  - automatisch uitverkocht (nieuwe catalogusversie) en terug beschikbaar na een telling;
+  - kelner zonder `stock.manage` geweigerd;
+- activiteit:
+  - wie opende, ingaf en afrekende per tafel;
+  - filters op medewerker, tafel en soort;
+  - "goedgekeurd door" alleen bij een andere persoon;
+- rechten: een kelner zonder `reports.view` krijgt geen activiteit te zien;
+- upgradepad: database van Sprint 7 → Sprint 8 met het phpMyAdmin-script.
+
+**End-to-end** (Chromium, beheer op laptop, kassa als iPhone 13):
+1. Voorraad instellen: Huiswijn in flessen, glas = 0,2 fles, minimum 2, automatisch uitverkocht;
+   levering van 3 flessen.
+2. Tom en Mia verkopen op de kassa (met een variantkeuze en een annulering).
+3. Rapporten: netto € 50,10, 2 tickets, 1 annulering; de grafieken per uur en weekdag.
+4. CSV van het dagboek gedownload.
+5. Archief-ZIP (19 845 bytes): `unzip -t` zonder fouten, `CONTROLE.txt` "Journaalcontrole: OK".
+6. Activiteit: wie bediende welke tafel, filter op Tom, tijdlijn van tafel 2.
+7. Voorraad na de verkoop: 1,6 fles.
+8. Melding "onder het minimum" in Beheer en op de kassa.
+9. Geen JavaScript-fouten.
+
+**Niet getest:**
+- pro-formatickets in de rapporten (de code sluit ze uit, maar geen aparte test);
+- grote hoeveelheden gegevens op de one.com-hosting (de duur van een jaararchief of een rapport
+  over 13 maanden; lokaal een kleine dataset);
+- openen van de CSV-bestanden in een echte Excel (alleen het formaat is gecontroleerd);
+- de update op een kopie van de echte productiedatabase (getest op een Sprint 7-database die
+  door de tests is opgebouwd).
+
 ## Resultaten Sprint 7 (betaalterminal SumUp)
 
 **197 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.

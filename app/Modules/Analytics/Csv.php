@@ -35,7 +35,7 @@ final class Csv
     private static function cell(string|int|float|null $v): string
     {
         $v = (string) $v;
-        if (preg_match('/^[=+\-@\t\r]/', $v) && !preg_match('/^-?\d/', $v)) {
+        if (preg_match('/^[=+\-@\t\r]/', $v) && !preg_match('/^-?\d+(,\d+)?$/', $v)) {
             $v = "'" . $v; // geen formules in Excel (CSV-injectie)
         }
 
