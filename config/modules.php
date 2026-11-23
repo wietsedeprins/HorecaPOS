@@ -18,4 +18,6 @@ return [
     'Reports',
     'Printing',
     'Terminals',
+    'Analytics',
+    'Stock',
 ];
