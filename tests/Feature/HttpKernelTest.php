@@ -25,6 +25,28 @@ final class HttpKernelTest extends TestCase
         self::assertNull($response->header('strict-transport-security'), 'HSTS enkel via HTTPS');
     }
 
+    /** Sprint UI (U12): kassa en keukenscherm zijn als app te installeren (manifest, icoon), zonder inline scripts. */
+    public function testPosPagesAreInstallableAsApp(): void
+    {
+        foreach (['/kassa' => 'class="pos-app"', '/kds' => 'class="kds-app"'] as $path => $bodyClass) {
+            $response = $this->request($this->createApp(), 'GET', $path);
+            self::assertSame(200, $response->status(), $path);
+            $html = $response->content();
+            self::assertMatchesRegularExpression('#<link rel="manifest" href="/assets/app/manifest\.webmanifest\?v=\d+">#', $html, $path);
+            self::assertStringContainsString('<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png', $html, $path);
+            self::assertStringContainsString('<meta name="apple-mobile-web-app-capable" content="yes">', $html, $path);
+            self::assertStringContainsString($bodyClass, $html, $path);
+            self::assertDoesNotMatchRegularExpression('#<script(?![^>]*\ssrc=)[^>]*>#', $html, 'Geen inline scripts (CSP script-src \'self\')');
+            self::assertDoesNotMatchRegularExpression('#\sstyle="#', $html, 'Geen inline stijlen (CSP style-src \'self\')');
+        }
+        $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/resources/app/manifest.webmanifest'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('standalone', $manifest['display']);
+        self::assertSame('../../kassa', $manifest['start_url'], 'Relatief, zodat ook een installatie in een submap werkt');
+        foreach ($manifest['icons'] as $icon) {
+            self::assertFileExists(dirname(__DIR__, 2) . '/resources/app/' . $icon['src']);
+        }
+    }
+
     public function testHstsOnlyOverHttps(): void
     {
         $app = $this->createApp();

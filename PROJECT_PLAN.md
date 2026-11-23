@@ -25,9 +25,11 @@ product (SaaS) voor meerdere organisaties.
 | 3 *(afgerond incl. MFA; update-kit klaar, nog niet live)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
 | 4 *(afgerond incl. 4b; update-kit klaar, nog niet live)* | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
 | 5 *(afgerond; update-kit klaar, nog niet live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
-| 6 | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
-| 7 | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
-| 8 | Rapportage, export boekhouding, voorraad (basis) | Beheerrapporten |
+| UI *(tussensprint, afgerond; update-kit klaar)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
+| 6 *(niet nodig voor de doelgroep verenigingen; voorstel bewaard in `docs/datamodel/sprint-6-voorstel.md`)* | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
+| 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
+| 8 *(afgerond; update-kit klaar)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
+| Live *(voorstel in `docs/datamodel/live-sprint-voorstel.md`)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
 | 9+ | Multi-tenant SaaS: onboarding, facturatie, isolatie, schaalbaarheid; eventueel hostingmigratie | Commercieel product |
 
 De volgorde van 4–6 kan wijzigen na juridisch advies over de GKS-plicht (zie `COMPLIANCE.md`):

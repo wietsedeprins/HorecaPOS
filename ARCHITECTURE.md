@@ -151,6 +151,35 @@ De frontend abstraheert dit achter één "sync"-module zodat de transportlaag la
   in CI en worden enkel de resultaten geüpload.
 - Offline-strategie (Service Worker + lokale wachtrij voor bestellingen) wordt ontworpen in de
   sprint van de kassamodule; GKS-regels bepalen wat offline mag (zie `COMPLIANCE.md`).
+- **Kassa als app (Sprint UI)**: een webmanifest en iconen (`resources/app/`, gepubliceerd naar
+  `public/assets/app/`) laten kassa en keukenscherm schermvullend openen vanaf het beginscherm.
+  Er is bewust **geen service worker**: bestellingen en prijzen komen altijd van de server.
+- **Instellingen per toestel**: thema (licht/donker/automatisch), lettergrootte en de
+  wachttijdgrenzen van het keukenscherm staan in `localStorage` van dat toestel. Het gaat
+  alleen om weergave, nooit om gegevens. `api.js` past ze toe vóór de eerste weergave.
+- **Scherm blijft aan** via de Screen Wake Lock API zolang iemand aangemeld is (kassa) of
+  altijd (keukenscherm). Ondersteunt een toestel dit niet, dan gebeurt er niets.
+- De kassa-indeling wisselt bij 760 px: daaronder de gsm-weergave (paneel onderaan, afrekenen
+  in twee stappen), daarboven de tabletweergave (twee kolommen).
+
+### Betaalterminal (Sprint 7)
+
+De server stuurt de SumUp Solo aan via de Cloud API (uitgaande HTTPS, `HttpTransport`; in tests
+een nagebootste SumUp). Er is geen achtergrondproces: de kassa vraagt elke 2 s de status bij
+HorecaPOS, en HorecaPOS vraagt ze hoogstens om de 2 s door aan SumUp. Een webhook van SumUp is
+een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een ticket.
+
+### Rapporten, archief en voorraad (Sprint 8)
+
+- Modules `Analytics` (rapporten, dagboek, detailexport, archief, activiteit) en `Stock`.
+- Rapporten rekenen per **bedrijfsdag** (wisseluur van de vestiging) en zetten de grenzen om naar
+  UTC voor de queries, op de nieuwe indexen.
+- Het archief is een ZIP met "stored" entries, gemaakt door een eigen `ZipWriter` (geen
+  zip-extensie nodig) en verstuurd als `FileResponse`.
+- De voorraad wordt bijgewerkt **in dezelfde transactie** als het versturen of annuleren. De rijen
+  worden in een vaste volgorde (per product) vergrendeld om deadlocks te vermijden.
+- De voorraadmelding op de kassa vraagt elke 20 s `GET /api/v1/pos/stock/low` op (alleen op het
+  tafeloverzicht).
 
 ## 8. Achtergrondtaken
 

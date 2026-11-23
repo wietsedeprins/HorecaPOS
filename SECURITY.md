@@ -62,6 +62,49 @@
 Nog open (volgende sprints): wachtwoordherstel per e-mail (B8; `mail()` is aanwezig op het
 pakket, aankomst nog te testen), rotatie van apparaattokens.
 
+## Kassa als app en instellingen per toestel (Sprint UI)
+
+- Het webmanifest en de iconen zijn statische bestanden. Er is **geen service worker**: niets
+  van bestellingen, prijzen of tickets wordt in een cache op het toestel bewaard.
+- `localStorage` bevat alleen weergave-instellingen (thema, lettergrootte, wachttijdgrenzen van
+  het keukenscherm). Geen namen, PIN's, sessies of toestelsleutels.
+- De Content-Security-Policy blijft ongewijzigd (`script-src 'self'`, `style-src 'self'`):
+  productkleuren worden via JavaScript (CSSOM) gezet, niet via `style="…"`.
+- **iPhone/iPad**: een app op het beginscherm heeft normaal een eigen opslag, los van Safari.
+  Vraagt de app om te koppelen, koppel ze dan met een nieuwe code en trek de oude koppeling (in
+  Safari) in via Beheer → Toestellen.
+
+## Betaalterminal (Sprint 7)
+
+- **Geen kaartgegevens** in HorecaPOS: de kaart wordt alleen op de SumUp Solo gelezen. HorecaPOS
+  ziet alleen bedrag, status en de transactiecode van SumUp.
+- De **API-sleutel en affiliate key** van SumUp staan versleuteld in de database (`SecretBox`,
+  sleutel afgeleid van `APP_KEY`, apart doel per geheim). Beheer kan ze niet teruglezen, alleen
+  vervangen. Ze staan niet in logs of de audit-log.
+- **Webhook**: het adres bevat een willekeurig geheim van 256 bit; in de database staat de hash
+  om op te zoeken en een versleutelde kopie om het adres mee te sturen. De inhoud van een
+  webhook wordt **niet vertrouwd**: de server vraagt de status altijd zelf op bij SumUp. Rate
+  limit per IP.
+- Een terminalbetaling hangt **in dezelfde transactie** als het ticket aan dat ticket; de unieke
+  sleutel op `POS_ticket_payments.terminal_payment_id` en een voorwaardelijke update verhinderen
+  dubbel gebruik.
+- Uitgaande verzoeken alleen naar `https://api.sumup.com` (of `SUMUP_BASE_URL`, dat buiten
+  local/testing https moet zijn), met korte time-outs (8 s).
+- Rechten: terminal-betaling met `payments.take`; aanbieder, terminals en "betaald zonder ticket"
+  met `terminals.manage` (eigenaar, manager), per vestiging gecontroleerd.
+
+## Rapporten, archief en activiteit (Sprint 8)
+
+- Rapporten, exports, archief en activiteit vereisen `reports.view` voor die vestiging; voorraad
+  wijzigen vereist `stock.manage`. Elke query filtert op organisatie en vestiging.
+- CSV-cellen die met `=`, `+`, `-`, `@`, tab of CR beginnen, krijgen een `'` ervoor (geen
+  formule-injectie in Excel).
+- Archiefdownloads komen in de audit-log (`archive.downloaded`, met de periode).
+- Het archief bevat geen wachtwoorden, PIN-hashes, sleutels of geheimen van de betaalterminal,
+  alleen kassagegevens en namen van medewerkers.
+- De periode is begrensd (400 dagen voor rapporten, één maand of jaar voor het archief) om de
+  4 PHP-processen van de hosting niet te blokkeren.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

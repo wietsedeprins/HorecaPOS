@@ -34,6 +34,16 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - **Actie**: vóór Sprint 4 (afrekenen) juridisch/fiscaal advies inwinnen en de officiële
   technische specificaties van de FOD Financiën bekomen.
 
+### Update 2026-11-23: doelgroep verenigingen (beslissing uitbater)
+
+- HorecaPOS is **voorlopig alleen bedoeld voor verenigingen die niet btw-plichtig zijn**, en is
+  **geen officiële kassa**. Er komt **geen GKS-integratie**.
+- De btw-logica, de interface `FiscalDevice` en het Sprint 6-voorstel (GKS 2.0) **blijven
+  bewaard**, voor het geval dit later nodig is (bv. een btw-plichtige klant).
+- Nog na te gaan per vereniging: of ze echt niet btw-plichtig is (bv. vrijstelling voor kleine
+  ondernemingen of voor bepaalde activiteiten van een vzw). Dat is de verantwoordelijkheid van de
+  vereniging en haar boekhouder.
+
 ### Update 2026-11-21: GKS 2.0 (zie `docs/datamodel/sprint-4-voorstel.md` § 1 met bronnen)
 
 - **GKS 2.0 is verplicht sinds 1 juli 2026** voor GKS-plichtige horecazaken; bestaande kassa's
@@ -84,6 +94,9 @@ Belangrijkste punt voor een Belgische horeca-kassa.
   geval. Integratie met betaalterminals verloopt via een PSP; kaartgegevens worden **nooit**
   door HorecaPOS verwerkt of opgeslagen (PCI DSS buiten scope houden).
 - Fooien: aparte registratie (fiscale/sociale behandeling te verifiëren).
+- **Stand Sprint 7:** SumUp Solo via de Cloud API. De kaart wordt alleen op de terminal gelezen;
+  HorecaPOS bewaart geen kaartgegevens (PCI DSS blijft buiten scope). Kaart-terugbetalingen lopen
+  via SumUp en krijgen een creditticket.
 
 ## 5. Gegevensbescherming (GDPR/AVG)
 
@@ -104,6 +117,11 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - Gevolg: geen fysieke verwijdering van financiële data; archivering en exportfunctie.
 - De back-ups van one.com worden maar **7 dagen** bewaard: ze dekken de bewaarplicht niet.
   Eigen archivering buiten de hosting is nodig (zie `DATABASE.md` § Back-ups).
+- **Sprint 8:** Beheer → Rapporten → Boekhouding & archief maakt een ZIP per maand of jaar
+  (CSV + JSON + `CONTROLE.txt` met de hashketen en SHA-256 per bestand). Zolang de vorige maand
+  niet gedownload is, toont Beheer een herinnering. **Bewaar elk archief buiten de hosting**
+  (bv. een externe schijf én een clouddienst). Of dit formaat volstaat voor een controle door de
+  fiscus, is nog te verifiëren.
 
 ## 7. Voedselinformatie
 

@@ -30,6 +30,12 @@ final class PosController
         return $this->conditional($request, $etag, fn (): array => $this->orders->floor($device));
     }
 
+    /** GET /api/v1/pos/favorites — meest verkochte producten (laatste 30 dagen) voor de tab "★ Vaak". */
+    public function favorites(Request $request): JsonResponse
+    {
+        return JsonResponse::data(['product_ids' => $this->orders->favorites($this->posDevice($request))]);
+    }
+
     public function show(Request $request, string $uuid): JsonResponse
     {
         return JsonResponse::data($this->orders->show($this->posDevice($request), $uuid));

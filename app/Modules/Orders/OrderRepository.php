@@ -353,6 +353,26 @@ final class OrderRepository
         }, $lines);
     }
 
+    /**
+     * Meest verkochte producten van de vestiging (stuks, niet-geannuleerde regels) sinds $since.
+     *
+     * @return list<int> product-id's, meest verkocht eerst
+     */
+    public function bestSellers(int $org, int $locationId, string $since, int $limit): array
+    {
+        $rows = $this->db->query(
+            'SELECT v.product_id, SUM(l.quantity) AS qty
+               FROM POS_order_lines l
+               JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
+               JOIN POS_product_variants v ON v.organization_id = l.organization_id AND v.id = l.variant_id
+              WHERE l.organization_id = ? AND o.location_id = ? AND l.voided_at IS NULL AND l.created_at >= ?
+              GROUP BY v.product_id ORDER BY qty DESC, v.product_id LIMIT ' . max(1, min(50, $limit)),
+            [$org, $locationId, $since],
+        )->fetchAll();
+
+        return array_map(static fn (array $r): int => (int) $r['product_id'], $rows);
+    }
+
     /** @return array<string, mixed> zones, tafels met open bestelling, en open toog-/meeneembestellingen */
     public function floorOverview(int $org, int $locationId): array
     {
@@ -367,7 +387,14 @@ final class OrderRepository
             "SELECT o.id, o.uuid, o.order_number, o.order_type, o.table_id, o.covers, o.opened_at,
                     COALESCE((SELECT SUM((l.unit_price_cents + l.modifiers_price_cents) * l.quantity) FROM POS_order_lines l
                                WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS total_cents,
-                    (SELECT COUNT(*) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id AND s.status = 'ready') AS ready_sends
+                    (SELECT COUNT(*) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id AND s.status = 'ready') AS ready_sends,
+                    (SELECT MAX(s.sent_at) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id) AS last_sent_at,
+                    COALESCE((SELECT SUM((l.unit_price_cents + l.modifiers_price_cents) * GREATEST(CAST(l.quantity AS SIGNED) - COALESCE((
+                                  SELECT SUM(tl.quantity) FROM POS_ticket_lines tl
+                                    JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+                                   WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id), 0), 0))
+                               FROM POS_order_lines l
+                              WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS outstanding_cents
                FROM POS_orders o WHERE o.organization_id = ? AND o.location_id = ? AND o.status = 'open' ORDER BY o.opened_at",
             [$org, $locationId],
         )->fetchAll();
@@ -379,7 +406,11 @@ final class OrderRepository
             'covers' => $o['covers'] !== null ? (int) $o['covers'] : null,
             'opened_at' => $o['opened_at'],
             'total_cents' => (int) $o['total_cents'],
+            // Nog niet afgerekend (na een deelbetaling kleiner dan het totaal).
+            'outstanding_cents' => (int) $o['outstanding_cents'],
             'ready' => (int) $o['ready_sends'] > 0,
+            // Tijdstip van de laatste verzending (UTC), voor "x min geleden" op de tafeltegel.
+            'last_sent_at' => $o['last_sent_at'] !== null ? substr((string) $o['last_sent_at'], 0, 19) : null,
         ];
         $byTable = [];
         $other = [];

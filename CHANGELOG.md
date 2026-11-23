@@ -5,6 +5,110 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 8: rapporten, boekhoudexport, archief, voorraad en activiteit
+- Voorstel I1–I14 goedgekeurd, met drie keuzes van de uitbater:
+  - een algemeen dagboek (geen specifiek boekhoudpakket);
+  - voorraad voor **alle** producten;
+  - extra onderdeel **E: Activiteit** ("wie deed wat, wie bediende welke tafel").
+- Migratie `2026_11_23_000002`:
+  - `POS_stock_items` en `POS_stock_movements` (aantallen in duizendsten);
+  - `POS_product_variants.stock_factor_milli`;
+  - indexen op `POS_order_events (location_id, created_at)` en `POS_tickets (location_id, issued_at)`;
+  - recht `stock.manage` voor eigenaar en manager.
+- **Rapporten** (Beheer → Rapporten), per bedrijfsdag, met vergelijking met de vorige periode:
+  - overzicht (KPI's);
+  - producten;
+  - tijd (per uur en per weekdag);
+  - personeel;
+  - betalingen;
+  - btw.
+  - Elk rapport is ook te downloaden als CSV voor Excel (`;`, decimale komma, BOM, bescherming
+    tegen formules).
+- **Boekhouding**:
+  - dagboek per bedrijfsdag (omzet per btw-label, betaalwijzen, fooien, afronding);
+  - detailexport per ticketregel.
+- **Archief-ZIP** per maand of jaar:
+  - CSV + JSON van tickets, regels, btw, betalingen, Z-rapporten, journaal, kassalade,
+    terminalbetalingen en voorraadbewegingen;
+  - `LEESMIJ.txt`;
+  - `CONTROLE.txt` met een controle van de hashketen, SHA-256 per bestand en aantallen.
+  - Een herinnering in Beheer zolang de vorige maand niet gedownload is. Downloads staan in de
+    audit-log.
+- **Voorraad** (Beheer → Voorraad):
+  - stand per product;
+  - verbruik per variant (bv. glas = 0,2 fles);
+  - aftrekken bij versturen, terugzetten bij annuleren;
+  - levering, telling en correctie (met reden);
+  - minimum met melding (ook op de kassa);
+  - optioneel automatisch uitverkocht;
+  - bewegingen met wie en welk toestel;
+  - CSV.
+- **Activiteit** (Beheer → Activiteit):
+  - "wie bediende welke tafel": geopend door, ingegeven door, afgerekend door;
+  - alle handelingen, te filteren op medewerker, tafel en soort;
+  - tijdlijn per bestelling.
+- Beheer: het tabblad "Kassa" heet nu **"Kassa (X/Z)"**.
+
+### Sprint 7: betaalterminal (SumUp Solo)
+- Voorstel H1–H12 goedgekeurd. Sprint 6 (GKS 2.0) is uitgesteld.
+- Migratie `2026_11_23_000001`:
+  - `POS_payment_providers`: geheimen versleuteld, webhookgeheim gehasht;
+  - `POS_payment_terminals`;
+  - `POS_terminal_payments`: hoogstens één lopende betaling per terminal;
+  - `POS_devices.payment_terminal_id`;
+  - `POS_ticket_payments.terminal_payment_id` (uniek);
+  - recht `terminals.manage`.
+- **SumUp Cloud API**, met paden en velden volgens de officiële SDK:
+  - koppelen met de koppelcode van de Solo;
+  - status en batterij;
+  - betaling starten, opvragen en annuleren;
+  - transactie opzoeken en terugbetalen.
+- **Kassa: Kaart via de terminal**:
+  - fooi kiezen (afronden, 5 %, 10 %, bedrag);
+  - wachten met annuleren;
+  - bij weigering de reden, met Opnieuw of Kaart manueel (reden verplicht).
+  - Het ticket ontstaat pas na "betaald". De koppeling gebeurt in dezelfde transactie, en een
+    kaartbetaling kan nooit aan twee tickets hangen.
+- **Betaald zonder ticket** (H7), bv. als de kassa uitvalt:
+  - melding op de kassa;
+  - knop "Betaalde kaartbetaling gebruiken";
+  - afhandelen in beheer.
+- **Terugbetalen op de kaart** via SumUp vóór het creditticket (H8).
+- **Webhook** `POST /api/v1/webhooks/sumup/{geheim}`: de inhoud wordt niet vertrouwd; de server
+  vraagt de status zelf op.
+- **Oefenterminal** (simulator) om te oefenen zonder geld.
+- Beheer: tabblad **Betaalterminal** (aanbieder, terminals, toewijzing, betalingen).
+
+### Sprint UI: aangenamere bediening op gsm en tablet
+- Voorstel U1–U16 goedgekeurd na een klikbare mock-up (`docs/mockups/kassa-ui.html`).
+  **Geen databasewijziging.**
+- **Bestellen**:
+  - productknoppen in de kleur van product of categorie, met prijs en een teller (U1);
+  - op de gsm de bestelling als uitschuifpaneel met één balk "Tafel · totaal · Versturen" (U2);
+  - op de tablet producten over de breedte en de bestelling in een vaste kolom rechts (U3);
+  - categorie-tabs in hun kleur, op de gsm onderaan bij de duim (U4);
+  - zoeken zonder accenten (🔍) en de tab **★ Vaak** met de 12 meest verkochte producten van
+    de laatste 30 dagen, nieuw endpoint `GET /api/v1/pos/favorites` (U5);
+  - knoppen − en + van 48 px; een nieuwe regel naar links vegen om te verwijderen (U6).
+- **Tafels** (U7): bedrag dat nog open staat (na een deelbetaling), minuten sinds de laatste
+  bestelling, 🔔 als de keuken klaar is, ⏱ na 45 min zonder nieuwe bestelling. De vloer-API
+  geeft daarvoor `outstanding_cents` en `last_sent_at`.
+- **Kopbalk en menu ☰** (U8): één smalle regel met terugknop. Uitverkocht, Kassalade, Tickets
+  en Rapport staan in het menu.
+- **Afrekenen** (U9): op de gsm in twee stappen (wat, dan hoe), op de tablet naast elkaar.
+  Gelijke producten op één regel. Cash met snelle bedragen (Gepast, € 20, € 50 …) en groot
+  wisselgeld, zonder apart venster.
+- **Bevestiging** (U10): groot groen scherm "Betaald" met wisselgeld; sluit vanzelf.
+- **Kleuren en thema** (U11): vaste kleurtaal, duidelijk uitgeschakelde knoppen, en thema
+  licht, donker of automatisch per toestel.
+- **Als app installeren** (U12): manifest, iconen, schermvullend met groene statusbalk. Geen
+  service worker en geen offline-modus.
+- **Scherm blijft aan** (U13) op kassa en keukenscherm (Screen Wake Lock, waar ondersteund).
+- **Letters Normaal/Groot** per toestel (U14).
+- **Keukenscherm** (U15): kop groen, oranje of rood volgens de wachttijd. De grenzen
+  (standaard 10 en 20 min) stel je per keukenscherm in met ⏱.
+- Oude Sprint 4b-stijlregels voor de bestelbalk zijn opgeruimd.
+
 ### Sprint 5: printen
 - Datamodel goedgekeurd (F1–F13). Migratie `2026_11_22_000001`:
   `POS_printers`, `POS_print_routes`, `POS_print_jobs` en het recht `printers.manage`.

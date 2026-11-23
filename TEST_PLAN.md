@@ -78,6 +78,181 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 8 (rapporten, export, archief, voorraad, activiteit)
+
+**204 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Unit:** CSV (BOM, `;`, decimale komma, aanhalingstekens; formules zoals `=`, `+`, `@` en
+`-1+…` worden onschadelijk gemaakt, negatieve bedragen blijven getallen).
+
+**Integratie:**
+- rapporten:
+  - periode per bedrijfsdag, maximaal 400 dagen;
+  - vergelijking met de vorige periode;
+  - terugbetalingen tellen negatief;
+  - annuleringen;
+  - uren en weekdagen in lokale tijd;
+  - btw per label;
+  - elk rapport ook als CSV;
+- dagboek en detailexport: de totalen sluiten aan op de tickets;
+- archief-ZIP:
+  - alle bestanden aanwezig;
+  - SHA-256 per bestand klopt;
+  - aantallen kloppen;
+  - een aangepaste ticketregel in de database → "Journaalcontrole: BROKEN";
+  - een ongeldige periode → 422;
+  - download in de audit-log;
+  - herinnering voor de vorige maand.
+  - De test leest de ZIP zelf (centrale directory + CRC32), zonder de zip-extensie.
+- voorraad:
+  - aftrekken bij versturen met de factor per variant;
+  - terug bij annuleren;
+  - levering, telling, correctie (reden verplicht);
+  - minimum en melding;
+  - een levering die niet positief is of een correctie zonder reden → 422;
+  - automatisch uitverkocht (nieuwe catalogusversie) en terug beschikbaar na een telling;
+  - kelner zonder `stock.manage` geweigerd;
+- activiteit:
+  - wie opende, ingaf en afrekende per tafel;
+  - filters op medewerker, tafel en soort;
+  - "goedgekeurd door" alleen bij een andere persoon;
+- rechten: een kelner zonder `reports.view` krijgt geen activiteit te zien;
+- upgradepad: database van Sprint 7 → Sprint 8 met het phpMyAdmin-script.
+
+**End-to-end** (Chromium, beheer op laptop, kassa als iPhone 13):
+1. Voorraad instellen: Huiswijn in flessen, glas = 0,2 fles, minimum 2, automatisch uitverkocht;
+   levering van 3 flessen.
+2. Tom en Mia verkopen op de kassa (met een variantkeuze en een annulering).
+3. Rapporten: netto € 50,10, 2 tickets, 1 annulering; de grafieken per uur en weekdag.
+4. CSV van het dagboek gedownload.
+5. Archief-ZIP (19 845 bytes): `unzip -t` zonder fouten, `CONTROLE.txt` "Journaalcontrole: OK".
+6. Activiteit: wie bediende welke tafel, filter op Tom, tijdlijn van tafel 2.
+7. Voorraad na de verkoop: 1,6 fles.
+8. Melding "onder het minimum" in Beheer en op de kassa.
+9. Geen JavaScript-fouten.
+
+**Niet getest:**
+- pro-formatickets in de rapporten (de code sluit ze uit, maar geen aparte test);
+- grote hoeveelheden gegevens op de one.com-hosting (de duur van een jaararchief of een rapport
+  over 13 maanden; lokaal een kleine dataset);
+- openen van de CSV-bestanden in een echte Excel (alleen het formaat is gecontroleerd);
+- de update op een kopie van de echte productiedatabase (getest op een Sprint 7-database die
+  door de tests is opgebouwd).
+
+## Resultaten Sprint 7 (betaalterminal SumUp)
+
+**197 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Integratie** (nagebootste SumUp met de paden en velden van de officiële SDK):
+- aanbieder en geheimen:
+  - API-sleutel versleuteld, nooit teruggegeven, niet in de audit-log;
+  - koppelcode genormaliseerd;
+  - verbinding testen;
+  - foute sleutel → duidelijke fout;
+- betaling:
+  - bedrag + fooi naar de terminal, met affiliate en `foreign_transaction_id`;
+  - idempotent op uuid;
+  - een tweede betaling op een bezette terminal → 409;
+- ticket:
+  - pas na "betaald";
+  - fooi moet kloppen;
+  - één terminalbetaling nooit aan twee tickets;
+  - alleen bij kaart;
+- annuleren, terminal offline, SumUp onbereikbaar, kaart geweigerd: telkens een duidelijke reden;
+- lopende betaling na 4 min gestopt, na 10 min verlopen, en daarna toch "betaald" via de
+  webhook → betaald zonder ticket → afgehandeld in beheer (eenmalig, met audit);
+- webhook:
+  - geheim in `return_url`;
+  - verkeerd geheim genegeerd;
+  - inhoud niet vertrouwd (SumUp zegt nog "pending" → niets gewijzigd);
+- terugbetalen op de kaart:
+  - SumUp weigert → geen creditticket;
+  - lukt → creditticket, bedrag naar SumUp;
+  - cashticket kan niet via de terminal;
+- oefenterminal: lukt na 4 s, ,13 geweigerd, niets naar SumUp;
+- rechten: keukenscherm en niet-aangemelde kassa geweigerd, ongeldige invoer 422;
+- kassa herladen tijdens het wachten → de betaling wordt toch gevonden;
+- upgradepad: database van Sprint 5 → Sprint 7, met alleen `terminals.manage` erbij.
+
+**End-to-end** (Chromium, beheer op laptop, kassa als iPhone 13, nep-SumUp-server die na 3 s
+betaald meldt):
+1. SumUp instellen, verbinding testen, Solo koppelen, aan "Gsm Mia" hangen, status (online,
+   batterij); de API-sleutel staat nergens in de pagina.
+2. Betaling met 10 % fooi (€ 7,80 + € 0,78 = € 8,58 op de terminal) → "Betaald".
+3. Geweigerd ("Kaart geweigerd door de bank") → Opnieuw → betaald.
+4. Annuleren tijdens het wachten → "Geannuleerd op de terminal. Er is niets betaald."
+5. Kassa herladen tijdens het wachten:
+   - melding "betaald maar nog niet afgerekend";
+   - bij afrekenen "Betaalde kaartbetaling gebruiken" → ticket;
+   - melding verdwijnt.
+6. Terugbetalen "Kaart, via de terminal" → creditticket; bij SumUp één terugbetaling van € 7,80.
+7. Geen JavaScript-fouten.
+
+**Niet getest:**
+- echte SumUp-API en echte Solo: geen toegang vanuit deze omgeving en geen testsleutel (stap 7
+  van `docs/UPDATE-SPRINT-7.md`);
+- de echte webhook van SumUp;
+- uitgaande HTTPS vanaf one.com.
+
+## Resultaten Sprint UI (bediening gsm en tablet)
+
+**188 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Nieuw (integratie):**
+- vloer-API: `outstanding_cents` na een deelbetaling;
+- `last_sent_at` in UTC;
+- `GET /api/v1/pos/favorites`:
+  - leeg zonder verkoop;
+  - meest verkocht eerst;
+  - geannuleerde regels tellen niet mee;
+  - zonder aangemelde medewerker 401.
+
+**Nieuw (feature):**
+- `/kassa` en `/kds` hebben een manifest, een apple-touch-icon en een body-klasse;
+- geen inline scripts of `style="…"` (de CSP blijft streng);
+- het manifest is `standalone`, met een relatieve start-URL, en alle iconen bestaan.
+
+**End-to-end in Chromium (Playwright, geëmuleerde toestellen)**: iPhone 13, iPhone SE, Pixel 7
+en iPad liggend, tegen een lokale PHP-server met MariaDB. Per toestel doorlopen:
+1. koppelen en aanmelden met PIN;
+2. kassalade openen via ☰;
+3. bestellen met categorie-tabs, teller op de knop (Pils: 2);
+4. gsm: uitschuifpaneel openen, een regel naar links vegen en verwijderen (Kriek weg);
+5. versturen;
+6. tweede tafel via 🔍 zoeken ("cola");
+7. afrekenen:
+   - één product uitzetten;
+   - gsm: Verder →;
+   - Cash, € 20;
+   - € 11,10 te betalen, € 8,90 wisselgeld;
+8. bevestigingsscherm "Betaald" met wisselgeld € 8,90;
+9. de tafel toont daarna alleen de rest (€ 9,50);
+10. ticket, ticketlijst en X-rapport via ☰;
+11. thema Donker en letters Groot;
+12. ★ Vaak verschijnt op de volgende toestellen (na de eerste verkoop);
+13. keukenscherm met gekleurde koppen.
+
+**Layoutcontrole op elk scherm, alle geslaagd:**
+- geen horizontale overloop;
+- geen invoerveld kleiner dan 16 px (iOS-zoom);
+- elke zichtbare knop minstens 44 × 44 px.
+
+**Gevonden en opgelost tijdens het testen:**
+- oude bestelbalkregel uit Sprint 4b (negatieve marge) liet het bestelscherm opzij schuiven;
+- vegen dat op een knop begon, deed niets;
+- de klikblokkering na een veegbeweging blokkeerde ook "Verwijder";
+- te kleine knoppen (‹, Alles/Niets, 🖨, ⏱);
+- de afrekenregel was te vol op de gsm;
+- de tafeltegel toonde het totaal in plaats van de rest na een deelbetaling;
+- een melding bleef over het volgende scherm hangen.
+
+**Niet getest:**
+- echte Safari/WebKit op iPhone/iPad (niet beschikbaar in deze omgeving): een proef op het
+  eigen toestel blijft nodig (`docs/UPDATE-SPRINT-UI.md`, stap 5);
+- "Zet op beginscherm" en het eigen geheugen van de app op iOS;
+- Screen Wake Lock op echte toestellen;
+- trillen bij een fout (Android).
+
 ## Resultaten Sprint 5 (printen)
 
 186 tests, alle geslaagd op PHP 8.3 met MariaDB 10.11.

@@ -20,7 +20,7 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'beheer.js']);
     }
 
     public function koppelen(Request $request): Response
@@ -30,21 +30,22 @@ final class PagesController
 
     public function kds(Request $request): Response
     {
-        return $this->page('pages/kds', ['api.js', 'kds.js']);
+        return $this->page('pages/kds', ['api.js', 'kds.js'], 'kds-app');
     }
 
     public function kassa(Request $request): Response
     {
-        return $this->page('pages/kassa', ['api.js', 'receipt.js', 'kassa.js']);
+        return $this->page('pages/kassa', ['api.js', 'receipt.js', 'kassa.js'], 'pos-app');
     }
 
     /** @param list<string> $scripts */
-    private function page(string $template, array $scripts): Response
+    private function page(string $template, array $scripts, ?string $bodyClass = null): Response
     {
         $response = Response::html($this->view->render($template, [
             'appName' => (string) $this->config->get('app.name', 'HorecaPOS'),
             'basePath' => rtrim('/' . trim((string) $this->config->get('app.base_path', ''), '/'), '/'),
             'scripts' => $scripts,
+            'bodyClass' => $bodyClass,
         ]));
         $response->setHeader('Cache-Control', 'no-store');
 

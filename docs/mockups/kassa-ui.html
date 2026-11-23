@@ -1,0 +1,831 @@
+<title>HorecaPOS kassa-mock-up</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Presentatiepagina: links/boven het toestel met de klikbare kassa, ernaast de toelichting per voorstel (U1–U16). */
+:root {
+    --bg: #eef1ed;
+    --fg: #17201a;
+    --muted: #59625c;
+    --line: #d5dbd5;
+    --card: #ffffff;
+    --accent: #14532d;
+    --accent-soft: #dcebe0;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #0e1310; --fg: #e8ede9; --muted: #9ba59e; --line: #2a322d; --card: #161c18;
+        --accent: #4ade80; --accent-soft: #1b3324; color-scheme: dark;
+    }
+}
+:root[data-theme="dark"] {
+    --bg: #0e1310; --fg: #e8ede9; --muted: #9ba59e; --line: #2a322d; --card: #161c18;
+    --accent: #4ade80; --accent-soft: #1b3324; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.page { max-width: 1240px; margin: 0 auto; padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.intro h1 { font-family: var(--font-head); font-size: clamp(1.6rem, 3.2vw, 2.2rem); line-height: 1.1; margin: 0 0 .4rem; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); max-width: 64ch; }
+.devices { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 18px; }
+.devices button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 999px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+.devices button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.devices button:focus-visible, .notes button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.stage { flex: 1 1 420px; min-width: 0; }
+.layout.wide .stage { flex-basis: 100%; }
+.notes { flex: 1 1 320px; min-width: 0; }
+.layout.wide .notes { columns: 2 320px; column-gap: 28px; }
+.holder { position: relative; margin: 0 auto; }
+.frame { position: absolute; top: 0; left: 0; transform-origin: top left; background: #0b0d0c; padding: 12px;
+    border-radius: 54px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), inset 0 0 0 2px #2b2f2d; }
+.frame.tablet { border-radius: 34px; padding: 14px; }
+.screen { width: 100%; height: 100%; border-radius: 42px; overflow: hidden; }
+.frame.tablet .screen { border-radius: 20px; }
+.notes h2 { font-family: var(--font-head); font-size: 1.1rem; margin: 0 0 .6rem; break-after: avoid; }
+.notes ol { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: 6px; }
+.notes li { display: grid; grid-template-columns: 2.6em 1fr; gap: 2px 8px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid transparent; break-inside: avoid; }
+.notes li b { font-family: var(--font-head); color: var(--muted); }
+.notes li span { color: var(--muted); }
+.notes li small { grid-column: 2; color: var(--muted); font-size: .82rem; }
+.notes li.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.notes li.on b, .notes li.on span { color: var(--fg); }
+.notes .try { margin: 0 0 1.4rem; padding-left: 1.2em; color: var(--muted); }
+.notes .try li { display: list-item; padding: 2px 0; border: 0; }
+.foot { margin-top: 28px; color: var(--muted); font-size: .85rem; max-width: 70ch; }
+
+/* ---------------- De nagebootste kassa ---------------- */
+.app {
+    --bg: #f4f6f3; --surface: #ffffff; --text: #1c1f1d; --muted: #5b625d; --border: #dfe3df; --border-strong: #b9c1ba;
+    --primary: #14532d; --on-primary: #ffffff; --head: #14532d; --secondary: #e8ebe8;
+    --busy-bg: #e3f1e7; --busy-line: #9cc9ab; --warn: #c2410c; --warn-bg: #fff0e3; --danger: #b91c1c; --ok: #15803d; --ok-bg: #e3f1e7;
+    position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.app[data-size="large"] { font-size: 18.5px; }
+.app[data-scheme="dark"] {
+    --bg: #111512; --surface: #1b201c; --text: #eef1ee; --muted: #a3aba5; --border: #2c332e; --border-strong: #46504a;
+    --primary: #22c55e; --on-primary: #08130c; --head: #0f2a1a; --secondary: #262d28;
+    --busy-bg: #183022; --busy-line: #2f6b45; --warn: #fb923c; --warn-bg: #3a230f; --danger: #f87171; --ok-bg: #183022;
+    color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .app[data-scheme="auto"] {
+        --bg: #111512; --surface: #1b201c; --text: #eef1ee; --muted: #a3aba5; --border: #2c332e; --border-strong: #46504a;
+        --primary: #22c55e; --on-primary: #08130c; --head: #0f2a1a; --secondary: #262d28;
+        --busy-bg: #183022; --busy-line: #2f6b45; --warn: #fb923c; --warn-bg: #3a230f; --danger: #f87171; --ok-bg: #183022;
+        color-scheme: dark;
+    }
+}
+:root[data-theme="dark"] .app[data-scheme="auto"] {
+    --bg: #111512; --surface: #1b201c; --text: #eef1ee; --muted: #a3aba5; --border: #2c332e; --border-strong: #46504a;
+    --primary: #22c55e; --on-primary: #08130c; --head: #0f2a1a; --secondary: #262d28;
+    --busy-bg: #183022; --busy-line: #2f6b45; --warn: #fb923c; --warn-bg: #3a230f; --danger: #f87171; --ok-bg: #183022;
+    color-scheme: dark;
+}
+.app button { font: inherit; color: inherit; cursor: pointer; }
+.app button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.app button:disabled { opacity: .45; cursor: default; }
+#view { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.sbar { height: 30px; flex: none; background: var(--head); color: #fff; font-size: 12px; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center; padding: 0 26px; }
+.head { flex: none; background: var(--head); color: #fff; display: flex; align-items: center; gap: .4em; padding: 0 .5em 0 1em; height: 3.4em; }
+.head .ttl { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .who { font-size: .9em; opacity: .85; padding: 0 .25em; }
+.hbtn { min-width: 2.75em; height: 2.75em; border-radius: .75em; border: 0; background: rgba(255,255,255,.13); color: #fff !important; font-size: 1em; display: grid; place-items: center; padding: 0 .5em; }
+.hbtn.back { background: transparent; font-size: 1.5em; min-width: 1.8em; margin-left: -.4em; }
+.main { flex: 1; overflow: auto; min-height: 0; padding: .9em; }
+.btn { min-height: 3em; padding: 0 1.1em; border-radius: .8em; font-weight: 700 !important; border: 1.5px solid transparent; white-space: nowrap; }
+.btn.primary { background: var(--primary); color: var(--on-primary) !important; }
+.btn.outline { background: transparent; border-color: var(--border-strong); }
+.btn.ghost { background: var(--secondary); }
+.btn.small { min-height: 2.6em; padding: 0 .9em; font-size: .9em; }
+.btn.block { width: 100%; }
+.btn.big { min-height: 3.6em; font-size: 1.1em; }
+.toolbar { display: flex; align-items: center; gap: .5em; margin-bottom: .9em; }
+.toolbar .room { font-weight: 800; font-size: 1.15em; flex: 1; }
+.tables { display: grid; grid-template-columns: repeat(3, 1fr); gap: .55em; }
+.app[data-device="tablet"] .tables { grid-template-columns: repeat(6, 1fr); gap: .8em; }
+.tt { min-height: 5.4em; border-radius: .9em; border: 1.5px solid var(--border); background: var(--surface);
+    text-align: left; padding: .55em .7em; display: flex; flex-direction: column; justify-content: space-between; gap: .2em; }
+.app[data-device="tablet"] .tt { min-height: 7em; }
+.tt .num { font-size: 1.45em; font-weight: 800; line-height: 1; display: flex; justify-content: space-between; align-items: center; }
+.tt .amt { font-weight: 800; font-variant-numeric: tabular-nums; }
+.tt .meta { font-size: .8em; color: var(--muted); font-weight: 600; }
+.tt.free .meta { font-weight: 400; }
+.tt.busy { background: var(--busy-bg); border-color: var(--busy-line); }
+.tt.ready { background: var(--warn-bg); border-color: var(--warn); }
+.tt.ready .meta { color: var(--warn); }
+.tt.long .meta { color: var(--danger); }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; margin-top: 1em; font-size: .8em; color: var(--muted); }
+.legend i { display: inline-block; width: .9em; height: .9em; border-radius: .25em; vertical-align: -.1em; margin-right: .35em; border: 1.5px solid var(--border); background: var(--surface); }
+.legend i.b { background: var(--busy-bg); border-color: var(--busy-line); }
+.legend i.r { background: var(--warn-bg); border-color: var(--warn); }
+.sub { font-size: .75em; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; margin: 0 0 .5em; }
+.extra { margin-bottom: 1.1em; }
+/* Producttegels (U1) */
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6em; }
+.app[data-device="tablet"] .grid { grid-template-columns: repeat(4, 1fr); gap: .75em; }
+.tile { position: relative; min-height: 4.7em; border-radius: .85em; text-align: left; padding: .55em .7em .5em .8em;
+    border: 1.5px solid color-mix(in srgb, var(--c) 30%, var(--border)); border-left: .42em solid var(--c);
+    background: color-mix(in srgb, var(--c) 11%, var(--surface)); display: flex; flex-direction: column; justify-content: space-between; transition: transform .08s; }
+.app[data-device="tablet"] .tile { min-height: 5.6em; }
+.tile:active { transform: scale(.95); }
+.tile .tn { font-weight: 700; line-height: 1.2; }
+.tile .tp { font-size: .85em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tile .badge { position: absolute; top: -.45em; right: -.45em; min-width: 1.7em; height: 1.7em; padding: 0 .4em; border-radius: 999px;
+    background: var(--c); color: #fff; font-size: .82em; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--surface); }
+.tile.out { background: var(--secondary); border-color: var(--border); border-left-color: var(--border-strong); }
+.tile.out .tn { text-decoration: line-through; color: var(--muted); }
+.tile.bump { animation: bump .22s ease-out; }
+@keyframes bump { 45% { transform: scale(1.07); } }
+.empty { color: var(--muted); text-align: center; padding: 1.5em .5em; margin: 0; }
+.search { display: flex; gap: .5em; margin-bottom: .8em; }
+.search input { flex: 1; min-width: 0; min-height: 3em; font-size: max(16px, 1em); padding: 0 .9em; border-radius: .8em;
+    border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); }
+/* Categorie-tabs (U4) */
+.tabs { flex: none; display: flex; gap: .45em; overflow-x: auto; padding: .55em .75em; background: var(--surface); scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs.bottom { border-top: 1px solid var(--border); }
+.tabs.top { border-bottom: 1px solid var(--border); }
+.tab { flex: none; min-height: 3em; padding: 0 1.05em; border-radius: 999px; border: 2px solid var(--c); background: transparent; font-weight: 700; white-space: nowrap; }
+.tab.on { background: var(--c); color: #fff !important; }
+/* Bestelbalk en paneel (U2) */
+.obar { flex: none; display: flex; align-items: center; gap: .6em; padding: .55em .75em calc(.55em + 16px); background: var(--surface); border-top: 1px solid var(--border); }
+.obar .sum { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: .2em 0; display: grid; }
+.obar .sum b { font-size: 1.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.obar .sum span { font-size: .8em; color: var(--muted); }
+.backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.38); z-index: 20; animation: fade .2s; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 84%; z-index: 21; background: var(--surface);
+    border-radius: 1.25em 1.25em 0 0; display: flex; flex-direction: column; animation: up .24s ease-out; box-shadow: 0 -10px 30px rgba(0,0,0,.2); }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
+.grab { flex: none; padding: .55em 0 .25em; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.grab i { width: 2.8em; height: .32em; border-radius: 9px; background: var(--border-strong); }
+.ohead { flex: none; display: flex; align-items: center; gap: .6em; padding: .4em 1em .6em; }
+.ohead b { font-size: 1.2em; flex: 1; }
+.ohead span { color: var(--muted); font-size: .85em; }
+.ohead .x { background: var(--secondary); color: var(--text) !important; }
+.olist { flex: 1; overflow: auto; min-height: 0; padding: 0 1em; }
+.sec { font-size: .72em; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 800; margin: .9em 0 .2em; }
+.line { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
+.line .del { position: absolute; top: 0; bottom: 0; right: 0; width: 6em; border: 0; background: var(--danger); color: #fff !important; font-weight: 800; }
+.li { position: relative; background: var(--surface); display: flex; align-items: center; gap: .5em; padding: .35em 0; transition: transform .18s; touch-action: pan-y; }
+.line.open .li { transform: translateX(-6em); }
+.li .nm { flex: 1; min-width: 0; line-height: 1.25; }
+.li .nm small { display: block; color: var(--muted); font-size: .78em; }
+.li .pr { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 4.4em; text-align: right; }
+.line.sent .li { color: var(--muted); min-height: 2.6em; }
+.step { display: flex; align-items: center; gap: .2em; }
+.sbtn { width: 3em; height: 3em; border-radius: .8em; border: 1.5px solid var(--border-strong); background: var(--surface); font-size: 1.15em !important; font-weight: 800; display: grid; place-items: center; }
+.qty { min-width: 1.5em; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tip { font-size: .78em; color: var(--muted); margin: .6em 0; }
+.ofoot { flex: none; padding: .7em 1em calc(.7em + 16px); border-top: 1px solid var(--border); display: grid; gap: .6em; background: var(--surface); }
+.app[data-device="tablet"] .ofoot { padding-bottom: .9em; }
+.ofoot label { display: flex; align-items: center; gap: .6em; font-size: .9em; color: var(--muted); }
+.ofoot select { flex: 1; min-height: 2.8em; font-size: max(16px, 1em); border-radius: .7em; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 0 .6em; }
+.tot { display: flex; justify-content: space-between; font-size: 1.2em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.duo { display: grid; grid-template-columns: 1fr 1.4fr; gap: .6em; }
+/* Tablet: twee kolommen (U3) */
+.split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 23em; min-height: 0; }
+.left { display: flex; flex-direction: column; min-height: 0; }
+.ocol { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--border); }
+.ocol .ohead { padding-top: .9em; border-bottom: 1px solid var(--border); }
+/* Afrekenen (U9) */
+.picks { display: flex; gap: .5em; margin-bottom: .4em; }
+.prow { display: flex; align-items: center; gap: .6em; padding: .45em 0; border-bottom: 1px solid var(--border); min-height: 3.6em; }
+.chk { width: 2.5em; height: 2.5em; flex: none; border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; color: var(--on-primary) !important; font-weight: 900; display: grid; place-items: center; }
+.chk.on { background: var(--primary); border-color: var(--primary); }
+.prow .pn { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: .3em 0; line-height: 1.25; }
+.prow .pn small { display: block; color: var(--muted); font-size: .78em; }
+.prow.off .pn, .prow.off .pr { color: var(--muted); }
+.prow .pr { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 4.4em; text-align: right; }
+.paybar { flex: none; display: flex; align-items: center; gap: .8em; padding: .7em 1em calc(.7em + 16px); background: var(--surface); border-top: 1px solid var(--border); }
+.paybar div { flex: 1; display: grid; }
+.paybar span { font-size: .8em; color: var(--muted); }
+.paybar strong { font-size: 1.5em; font-variant-numeric: tabular-nums; }
+.due { text-align: center; padding: .6em 0 1em; display: grid; gap: .1em; }
+.due span { color: var(--muted); font-size: .9em; }
+.due strong { font-size: 2.7em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.methods { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; }
+.mbtn { min-height: 4.6em; border-radius: 1em; border: 2px solid var(--border-strong); background: var(--surface); font-weight: 800 !important; font-size: 1.1em !important; display: grid; place-items: center; gap: .1em; padding: .4em; }
+.mbtn i { font-style: normal; font-size: 1.25em; }
+.mbtn.on { border-color: var(--primary); background: var(--ok-bg); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: .45em; margin-top: 1em; }
+.qbtn { min-height: 3.2em; border-radius: .8em; border: 1.5px solid var(--border-strong); background: var(--surface); font-weight: 800 !important; font-variant-numeric: tabular-nums; }
+.qbtn.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary) !important; }
+.change { margin-top: 1em; border-radius: 1em; background: var(--ok-bg); padding: .8em 1em; display: flex; justify-content: space-between; align-items: baseline; }
+.change span { font-weight: 700; }
+.change strong { font-size: 2em; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: .88em; margin: .9em 0 0; }
+.paycol { flex: 1; overflow: auto; min-height: 0; padding: 1em; }
+/* Bevestiging (U10) */
+.paid { flex: 1; background: var(--ok); color: #fff; display: grid; place-content: center; justify-items: center; text-align: center; gap: .3em; padding: 1.5em; cursor: pointer; }
+.pcheck { width: 4.6em; height: 4.6em; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 2.2em; font-weight: 900; animation: pop .35s ease-out; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+.paid h2 { margin: .3em 0 0; font-size: 2em; }
+.paid .pchange { margin-top: .8em; background: rgba(255,255,255,.16); border-radius: 1em; padding: .7em 1.4em; }
+.paid .pchange span { display: block; font-weight: 600; }
+.paid .pchange strong { font-size: 2.6em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.paid .hint { opacity: .8; font-size: .85em; margin-top: 1.2em; }
+/* Keukenscherm (U15) */
+.kbar { flex: none; display: flex; gap: 1.2em; align-items: center; padding: .6em 1em; font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface); }
+.kbar i { display: inline-block; width: .9em; height: .9em; border-radius: .25em; margin-right: .35em; vertical-align: -.1em; }
+.kds { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9em; padding: 1em; align-content: start; }
+.kc { background: var(--surface); border: 1px solid var(--border); border-radius: 1em; overflow: hidden; display: flex; flex-direction: column; }
+.kh { color: #fff; display: flex; justify-content: space-between; align-items: center; padding: .6em .85em; font-weight: 800; font-size: 1.05em; }
+.kh.g, .kbar i.g { background: #15803d; } .kh.o, .kbar i.o { background: #c2410c; } .kh.r, .kbar i.r { background: #b91c1c; }
+.kc ul { list-style: none; margin: 0; padding: .7em .9em; display: grid; gap: .35em; font-size: 1.12em; font-weight: 600; }
+.kc .kn { color: var(--warn); font-style: italic; font-size: .85em; font-weight: 600; }
+.kc .btn { margin: 0 .7em .7em; min-height: 3.4em; }
+/* Menu (U8, U11, U14) */
+.mback { position: absolute; inset: 0; z-index: 29; }
+.menu { position: absolute; top: calc(30px + 3.5em); right: .5em; width: 17.5em; z-index: 30; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 1em; box-shadow: 0 14px 36px rgba(0,0,0,.28); padding: .4em; animation: fade .15s; }
+.mi { display: flex; width: 100%; min-height: 3em; align-items: center; gap: .7em; padding: 0 .8em; border: 0; background: none; border-radius: .6em; text-align: left; font-weight: 600 !important; }
+.mi:hover { background: var(--secondary); }
+.mlabel { font-size: .72em; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 800; padding: .7em .8em .2em; }
+.seg { display: flex; gap: .3em; padding: .2em .5em .4em; }
+.seg button { flex: 1; min-height: 2.6em; border-radius: .6em; border: 1.5px solid var(--border-strong); background: transparent; font-size: .85em !important; font-weight: 700 !important; }
+.seg button.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary) !important; }
+.mhr { height: 1px; background: var(--border); margin: .35em .4em; }
+#toast { position: absolute; left: 50%; top: calc(30px + 4.2em); transform: translate(-50%, -.5em); z-index: 40; max-width: 88%; width: max-content;
+    background: var(--text); color: var(--bg); padding: .7em 1.1em; border-radius: 1em; font-weight: 600; font-size: .9em; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.err { background: var(--danger); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .app *, .app *::before { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="page">
+    <header class="intro">
+        <h1>Nieuwe kassa: klikbare mock-up</h1>
+        <p>Een voorbeeld van voorstellen U1–U16 met nepgegevens. Er gaat niets naar de server of naar een printer.
+            Open de pagina ook eens op je gsm en je tablet. Thema en lettergrootte stel je in via ☰ in de kassa.</p>
+    </header>
+
+    <div class="devices" role="group" aria-label="Toestel">
+        <button type="button" data-dev="phone" aria-pressed="true">📱 Gsm</button>
+        <button type="button" data-dev="tablet" aria-pressed="false">Tablet</button>
+        <button type="button" data-dev="kds" aria-pressed="false">Keukenscherm</button>
+        <button type="button" data-dev="reset" aria-pressed="false">↺ Opnieuw beginnen</button>
+    </div>
+
+    <div class="layout" id="layout">
+        <div class="stage" id="stage">
+            <div class="holder" id="holder">
+                <div class="frame" id="frame">
+                    <div class="screen">
+                        <div class="app" id="app" data-scheme="auto" data-size="normal" data-device="phone">
+                            <div id="view"></div>
+                            <div id="toast" role="status" aria-live="polite"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <aside class="notes" id="notes"></aside>
+    </div>
+
+    <p class="foot">Niet te zien in de mock-up: U12 (icoon op het beginscherm; de groene statusbalk bovenaan toont hoe het
+        schermvullend oogt) en U13 (scherm blijft aan). U16 (beheer op gsm) komt later. Kleuren van producten en categorieën komen
+        uit je catalogus; hier zijn het voorbeeldkleuren.</p>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var CATS = [
+        { id: 'fav', n: '★ Vaak', c: '#166534' },
+        { id: 'bier', n: 'Bieren', c: '#b45309' },
+        { id: 'fris', n: 'Frisdrank', c: '#0e7490' },
+        { id: 'warm', n: 'Warme dranken', c: '#8a4b2a' },
+        { id: 'wijn', n: 'Wijn', c: '#9f1239' },
+        { id: 'eten', n: 'Eten', c: '#6d28d9' }
+    ];
+    var RAW = [
+        ['pils', 'Pils', 'bier', 330], ['duvel', 'Duvel', 'bier', 450], ['westm', 'Westmalle Tripel', 'bier', 480],
+        ['kriek', 'Kriek', 'bier', 380], ['leffe', 'Leffe Blond', 'bier', 420], ['omer', 'Omer', 'bier', 460],
+        ['cola', 'Cola', 'fris', 280], ['cola0', 'Cola Zero', 'fris', 280], ['spa', 'Spa plat', 'fris', 260],
+        ['spab', 'Spa bruis', 'fris', 260], ['icet', 'Ice Tea', 'fris', 300], ['fanta', 'Fanta', 'fris', 280, 1],
+        ['koffie', 'Koffie', 'warm', 280], ['cappu', 'Cappuccino', 'warm', 350], ['thee', 'Thee', 'warm', 270], ['choco', 'Warme choco', 'warm', 380],
+        ['wit', 'Huiswijn wit', 'wijn', 450], ['rood', 'Huiswijn rood', 'wijn', 450], ['cava', 'Cava', 'wijn', 650],
+        ['croque', 'Croque monsieur', 'eten', 950], ['spag', 'Spaghetti', 'eten', 1450], ['stoof', 'Stoofvlees met friet', 'eten', 1950],
+        ['kroket', 'Kaaskroketten', 'eten', 1350], ['soep', 'Soep van de dag', 'eten', 650], ['dame', 'Dame blanche', 'eten', 750, 0]
+    ];
+    var FAV = ['pils', 'cola0', 'koffie', 'duvel', 'spab', 'wit', 'croque', 'cappu', 'spag', 'kriek', 'cola', 'stoof'];
+    var P = {};
+    RAW.forEach(function (r) { P[r[0]] = { id: r[0], name: r[1], cat: r[2], price: r[3], out: !!r[4], area: r[2] === 'eten' ? 'Keuken' : 'Bar' }; });
+    function catOf(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i]; return CATS[0]; }
+
+    var uid = 1;
+    function L(pid, qty) { return { id: uid++, pid: pid, qty: qty, sent: true }; }
+    function freshState() {
+        uid = 1;
+        return {
+            device: 'phone', screen: 'tables', table: null, cat: 'fav', searching: false, q: '', sheet: false, menu: false,
+            scheme: 'auto', size: 'normal', bump: null, pay: null, paid: null, extra: 0,
+            tables: {
+                '2': { lines: [L('pils', 2), L('cola0', 1)], min: 8 },
+                '3': { lines: [L('spag', 2), L('wit', 2)], min: 18, ready: true },
+                '5': { lines: [L('koffie', 2)], min: 52 },
+                '7': { lines: [L('duvel', 3), L('kroket', 1)], min: 3 },
+                '9': { lines: [L('stoof', 2), L('soep', 1), L('pils', 2)], min: 23 },
+                '10': { lines: [L('cava', 4)], min: 25 },
+                '12': { lines: [L('croque', 1), L('spab', 1)], min: 6 }
+            },
+            kds: [
+                { id: 1, t: 'Tafel 7', min: 3, items: ['1 × Kaaskroketten'] },
+                { id: 2, t: 'Tafel 12', min: 6, items: ['1 × Croque monsieur'] },
+                { id: 3, t: 'Tafel 3', min: 14, items: ['2 × Spaghetti'], note: '1 × zonder kaas' },
+                { id: 4, t: 'Tafel 9', min: 23, items: ['2 × Stoofvlees met friet', '1 × Soep van de dag'], note: 'Hoofdgerecht' }
+            ]
+        };
+    }
+    var S = freshState();
+
+    var app = document.getElementById('app'), view = document.getElementById('view'), toastEl = document.getElementById('toast');
+
+    function eur(c) { return '€ ' + (c / 100).toFixed(2).replace('.', ','); }
+    function round5(c) { return Math.floor((c + 2) / 5) * 5; }
+    function label(k) { return /^\d+$/.test(k) ? 'Tafel ' + k : k; }
+    function order() { return S.tables[S.table]; }
+    function total(t) { return t.lines.reduce(function (s, l) { return s + l.qty * P[l.pid].price; }, 0); }
+    function newLines(t) { return t.lines.filter(function (l) { return !l.sent; }); }
+    function newCount(t) { return newLines(t).reduce(function (s, l) { return s + l.qty; }, 0); }
+    function isTablet() { return S.device === 'tablet'; }
+
+    var toastTimer;
+    function toast(msg, err) {
+        toastEl.textContent = msg;
+        toastEl.className = 'show' + (err ? ' err' : '');
+        if (err) { try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.className = ''; }, 2300);
+    }
+
+    function header(title, o) {
+        o = o || {};
+        return '<div class="sbar"><span>9:41</span><span>' + (isTablet() ? 'iPad' : '') + '</span><span>100% ▮</span></div>' +
+            '<header class="head">' +
+            (o.back ? '<button class="hbtn back" data-action="back" aria-label="Terug">‹</button>' : '') +
+            '<div class="ttl">' + title + '</div>' + (o.extra || '') +
+            (o.who === false ? '' : '<span class="who">Mia</span>') +
+            '<button class="hbtn" data-action="lock" aria-label="Vergrendelen">🔒</button>' +
+            '<button class="hbtn" data-action="menu" aria-label="Menu">☰</button></header>';
+    }
+
+    /* ---------- Tafels (U7, U8) ---------- */
+    function tableTile(k) {
+        var t = S.tables[k];
+        var name = /^\d+$/.test(k) ? k : k;
+        if (!t) return '<button class="tt free" data-action="open" data-k="' + k + '"><span class="num">' + name + '</span><span class="meta">vrij</span></button>';
+        var long = t.min >= 45 && !t.ready;
+        var meta = t.ready ? '🔔 Klaar in keuken' : (long ? '⏱ ' + t.min + ' min niets besteld' : t.min + ' min geleden');
+        return '<button class="tt busy' + (t.ready ? ' ready' : '') + (long ? ' long' : '') + '" data-action="open" data-k="' + k + '">' +
+            '<span class="num">' + name + (t.ready ? '<span aria-hidden="true">🔔</span>' : '') + '</span>' +
+            '<span class="amt">' + eur(total(t)) + '</span><span class="meta">' + meta + '</span></button>';
+    }
+    function tablesView() {
+        var extras = Object.keys(S.tables).filter(function (k) { return !/^\d+$/.test(k); });
+        var h = header(isTablet() ? 'Café De Hoek · Kassa 1' : 'Café De Hoek') + '<div class="main" data-ks="tables">' +
+            '<div class="toolbar"><span class="room">Zaal</span>' +
+            '<button class="btn primary" data-action="toog">+ Toog</button>' +
+            '<button class="btn outline" data-action="mee">+ Meenemen</button></div>';
+        if (extras.length) {
+            h += '<div class="extra"><p class="sub">Toog en meenemen</p><div class="tables">' + extras.map(tableTile).join('') + '</div></div><p class="sub">Tafels</p>';
+        }
+        var keys = []; for (var i = 1; i <= 12; i++) keys.push(String(i));
+        h += '<div class="tables">' + keys.map(tableTile).join('') + '</div>' +
+            '<div class="legend"><span><i></i>vrij</span><span><i class="b"></i>bezet</span><span><i class="r"></i>klaar in keuken</span><span>⏱ lang niets besteld</span></div></div>';
+        return h;
+    }
+
+    /* ---------- Bestellen (U1–U6) ---------- */
+    function visibleProducts() {
+        if (S.searching && S.q.trim()) {
+            var q = S.q.trim().toLowerCase();
+            return RAW.map(function (r) { return P[r[0]]; }).filter(function (p) { return p.name.toLowerCase().indexOf(q) !== -1; });
+        }
+        if (S.cat === 'fav') return FAV.map(function (id) { return P[id]; });
+        return RAW.map(function (r) { return P[r[0]]; }).filter(function (p) { return p.cat === S.cat; });
+    }
+    function gridHtml() {
+        var t = order(), list = visibleProducts();
+        if (!list.length) return '<p class="empty" style="grid-column:1/-1">Geen product gevonden voor “' + S.q.replace(/[<>&"]/g, '') + '”.</p>';
+        return list.map(function (p) {
+            var n = newLines(t).filter(function (l) { return l.pid === p.id; }).reduce(function (s, l) { return s + l.qty; }, 0);
+            return '<button class="tile' + (p.out ? ' out' : '') + (S.bump === p.id ? ' bump' : '') + '" style="--c:' + catOf(p.cat).c + '" data-action="add" data-pid="' + p.id + '">' +
+                '<span class="tn">' + p.name + '</span><span class="tp">' + (p.out ? 'uitverkocht' : eur(p.price)) + '</span>' +
+                (n ? '<span class="badge">' + n + '</span>' : '') + '</button>';
+        }).join('');
+    }
+    function tabsHtml(pos) {
+        return '<nav class="tabs ' + pos + '" data-ks="tabs" aria-label="Categorieën">' + CATS.map(function (c) {
+            return '<button class="tab' + (S.cat === c.id && !(S.searching && S.q) ? ' on' : '') + '" style="--c:' + c.c + '" data-action="cat" data-cat="' + c.id + '">' + c.n + '</button>';
+        }).join('') + '</nav>';
+    }
+    function searchHtml() {
+        if (!S.searching) return '';
+        return '<div class="search"><input id="q" type="search" placeholder="Zoek een product, bv. duv" value="' + S.q.replace(/"/g, '') + '" autocomplete="off" aria-label="Zoek een product">' +
+            '<button class="btn ghost" data-action="search-close">Sluit</button></div>';
+    }
+    function lineHtml(l) {
+        var p = P[l.pid];
+        if (l.sent) return '<div class="line sent"><div class="li"><span class="nm">' + l.qty + ' × ' + p.name + '</span><span class="pr">' + eur(l.qty * p.price) + '</span></div></div>';
+        return '<div class="line" data-swipe="' + l.id + '"><button class="del" data-action="del" data-id="' + l.id + '">Verwijder</button>' +
+            '<div class="li"><span class="nm">' + p.name + '<small>' + p.area + '</small></span>' +
+            '<span class="step"><button class="sbtn" data-action="dec" data-id="' + l.id + '" aria-label="Eén minder">−</button>' +
+            '<span class="qty">' + l.qty + '</span>' +
+            '<button class="sbtn" data-action="inc" data-id="' + l.id + '" aria-label="Eén meer">+</button></span>' +
+            '<span class="pr">' + eur(l.qty * p.price) + '</span></div></div>';
+    }
+    function orderPanel(inSheet) {
+        var t = order(), sent = t.lines.filter(function (l) { return l.sent; }), nw = newLines(t), n = newCount(t);
+        var h = '<div class="ohead"><b>' + label(S.table) + '</b><span>' + (n ? n + ' nieuw' : 'niets nieuw') + '</span>' +
+            (inSheet ? '<button class="hbtn x" data-action="sheet-close" aria-label="Sluiten">✕</button>' : '') + '</div>' +
+            '<div class="olist" data-ks="olist">';
+        if (!t.lines.length) h += '<p class="empty">Tik op een product om het toe te voegen.</p>';
+        if (nw.length) h += '<p class="sec">Nieuw · nog niet verstuurd</p>' + nw.map(lineHtml).join('') +
+            '<p class="tip">Tip: veeg een regel naar links om hem te verwijderen.</p>';
+        if (sent.length) h += '<p class="sec">Al verstuurd</p>' + sent.map(lineHtml).join('');
+        h += '</div><div class="ofoot">';
+        if (nw.length) h += '<label for="gang">Gang <select id="gang"><option>—</option><option>Voorgerecht</option><option>Hoofdgerecht</option><option>Dessert</option></select></label>';
+        h += '<div class="tot"><span>Totaal</span><span>' + eur(total(t)) + '</span></div>' +
+            '<div class="duo"><button class="btn outline" data-action="pay"' + (t.lines.length ? '' : ' disabled') + '>Afrekenen</button>' +
+            '<button class="btn primary" data-action="send"' + (n ? '' : ' disabled') + '>Versturen' + (n ? ' (' + n + ')' : '') + '</button></div></div>';
+        return h;
+    }
+    function orderView() {
+        var t = order(), n = newCount(t);
+        var extra = '<button class="hbtn" data-action="search" aria-label="Zoeken">🔍</button>';
+        if (isTablet()) {
+            return header(label(S.table), { back: true, extra: extra }) +
+                '<div class="split"><div class="left">' + tabsHtml('top') +
+                '<div class="main" data-ks="grid">' + searchHtml() + '<div class="grid" id="grid">' + gridHtml() + '</div></div></div>' +
+                '<aside class="ocol">' + orderPanel(false) + '</aside></div>';
+        }
+        return header(label(S.table), { back: true, extra: extra, who: false }) +
+            '<div class="main" data-ks="grid">' + searchHtml() + '<div class="grid" id="grid">' + gridHtml() + '</div></div>' +
+            tabsHtml('bottom') +
+            '<div class="obar"><button class="sum" data-action="sheet"><b>' + label(S.table) + ' · ' + eur(total(t)) + '</b>' +
+            '<span>' + (n ? n + ' nieuw' : 'niets nieuw') + ' · tik om te bekijken ▴</span></button>' +
+            '<button class="btn primary" data-action="send"' + (n ? '' : ' disabled') + '>Versturen</button></div>' +
+            (S.sheet ? '<div class="backdrop" data-action="sheet-close"></div><div class="sheet" id="sheet"><div class="grab"><i></i></div>' + orderPanel(true) + '</div>' : '');
+    }
+
+    /* ---------- Afrekenen (U9) ---------- */
+    function groups() {
+        var g = {}, order_ = [];
+        order().lines.forEach(function (l) { if (!g[l.pid]) { g[l.pid] = 0; order_.push(l.pid); } g[l.pid] += l.qty; });
+        return order_.map(function (pid) { return { pid: pid, qty: g[pid] }; });
+    }
+    function payAmount() { return groups().reduce(function (s, x) { return s + (S.pay.sel[x.pid] || 0) * P[x.pid].price; }, 0); }
+    function rowsHtml() {
+        return groups().map(function (x) {
+            var p = P[x.pid], n = S.pay.sel[x.pid] || 0;
+            return '<div class="prow' + (n ? '' : ' off') + '"><button class="chk' + (n ? ' on' : '') + '" data-action="toggle" data-pid="' + x.pid + '" aria-label="' + p.name + ' aan of uit">' + (n ? '✓' : '') + '</button>' +
+                '<button class="pn" data-action="toggle" data-pid="' + x.pid + '">' + p.name + '<small>' + (x.qty > 1 ? n + ' van ' + x.qty : (n ? 'mee' : 'niet mee')) + '</small></button>' +
+                (x.qty > 1 ? '<span class="step"><button class="sbtn" data-action="pdec" data-pid="' + x.pid + '" aria-label="Eén minder">−</button><span class="qty">' + n + '</span>' +
+                    '<button class="sbtn" data-action="pinc" data-pid="' + x.pid + '" aria-label="Eén meer">+</button></span>' : '') +
+                '<span class="pr">' + eur(n * p.price) + '</span></div>';
+        }).join('');
+    }
+    function picksHtml() {
+        return '<p class="sub">Wat betaalt deze klant?</p><div class="picks"><button class="btn ghost small" data-action="all">Alles</button>' +
+            '<button class="btn ghost small" data-action="none">Niets</button><button class="btn outline small" data-action="more">Korting…</button></div>';
+    }
+    function methodPanel() {
+        var a = payAmount(), m = S.pay.method, cash = round5(a);
+        var h = '<div class="due"><span>Te betalen</span><strong>' + eur(m === 'cash' ? cash : a) + '</strong>' +
+            (m === 'cash' && cash !== a ? '<span>afgerond voor cash (was ' + eur(a) + ')</span>' : '<span>&nbsp;</span>') + '</div>' +
+            '<div class="methods">' + [['cash', '💶', 'Cash'], ['kaart', '💳', 'Kaart'], ['bon', '🎟', 'Bon'], ['overige', '…', 'Overige']].map(function (x) {
+                return '<button class="mbtn' + (m === x[0] ? ' on' : '') + '" data-action="method" data-m="' + x[0] + '"><i>' + x[1] + '</i>' + x[2] + '</button>';
+            }).join('') + '</div>';
+        if (m === 'cash') {
+            h += '<div class="quick"><button class="qbtn' + (S.pay.given === 'exact' ? ' on' : '') + '" data-action="given" data-v="exact">Gepast</button>' +
+                [2000, 5000, 10000].map(function (v) {
+                    return '<button class="qbtn' + (S.pay.given === v ? ' on' : '') + '" data-action="given" data-v="' + v + '"' + (v < cash ? ' disabled' : '') + '>' + eur(v).replace(',00', '') + '</button>';
+                }).join('') + '</div>';
+            var ch = typeof S.pay.given === 'number' ? S.pay.given - cash : 0;
+            h += '<div class="change"><span>Wisselgeld</span><strong>' + eur(ch) + '</strong></div>';
+        } else if (m === 'kaart') {
+            h += '<p class="note">Laat de klant betalen op de terminal en bevestig daarna. (Koppeling met de terminal: later.)</p>';
+        } else if (m) {
+            h += '<p class="note">Zoals nu: je kiest daarna het soort bon of betaling.</p>';
+        }
+        return h;
+    }
+    function confirmBtn() {
+        var a = payAmount(), m = S.pay.method;
+        return '<button class="btn primary big block" data-action="confirm"' + (m && a ? '' : ' disabled') + '>' +
+            (m ? 'Bevestig · ' + eur(m === 'cash' ? round5(a) : a) : 'Kies hoe de klant betaalt') + '</button>';
+    }
+    function payView() {
+        var a = payAmount();
+        if (isTablet()) {
+            return header('Afrekenen · ' + label(S.table), { back: true }) +
+                '<div class="split"><div class="left"><div class="main" data-ks="pay">' + picksHtml() + rowsHtml() + '</div></div>' +
+                '<aside class="ocol"><div class="paycol">' + methodPanel() + '</div><div class="ofoot">' + confirmBtn() + '</div></aside></div>';
+        }
+        if (S.pay.step === 1) {
+            return header('Afrekenen · ' + label(S.table), { back: true, who: false }) +
+                '<div class="main" data-ks="pay">' + picksHtml() + rowsHtml() + '</div>' +
+                '<div class="paybar"><div><span>Stap 1 van 2 · te betalen</span><strong>' + eur(a) + '</strong></div>' +
+                '<button class="btn primary big" data-action="next"' + (a ? '' : ' disabled') + '>Verder →</button></div>';
+        }
+        return header('Betalen · ' + label(S.table), { back: true, who: false }) +
+            '<div class="main" data-ks="pay2">' + methodPanel() + '</div><div class="ofoot">' + confirmBtn() + '</div>';
+    }
+    function paidView() {
+        var x = S.paid;
+        return '<div class="sbar" style="background:var(--ok)"><span>9:41</span><span></span><span>100% ▮</span></div>' +
+            '<div class="paid" data-action="paid-done"><div class="pcheck">✓</div><h2>Betaald</h2>' +
+            '<div>' + eur(x.amount) + ' · ' + x.methodName + '</div>' +
+            (x.change > 0 ? '<div class="pchange"><span>Wisselgeld</span><strong>' + eur(x.change) + '</strong></div>' : '') +
+            (x.remaining ? '<div style="margin-top:.8em">Nog open op ' + x.label + ': ' + eur(x.remaining) + '</div>' : '') +
+            '<div class="hint">Terug naar de tafels… (tik om meteen verder te gaan)</div></div>';
+    }
+
+    /* ---------- Keukenscherm (U15) ---------- */
+    function kdsView() {
+        var cards = S.kds.map(function (k) {
+            var cls = k.min < 10 ? 'g' : (k.min < 20 ? 'o' : 'r');
+            return '<article class="kc"><div class="kh ' + cls + '"><span>' + k.t + '</span><span>' + k.min + ' min</span></div><ul>' +
+                k.items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + (k.note ? '<li class="kn">' + k.note + '</li>' : '') +
+                '</ul><button class="btn primary" data-action="ready" data-id="' + k.id + '">Klaar</button></article>';
+        }).join('');
+        return header('Keuken · ' + S.kds.length + ' bonnen') +
+            '<div class="kbar"><span><i class="g"></i>tot 10 min</span><span><i class="o"></i>10–20 min</span><span><i class="r"></i>langer dan 20 min</span><span>Grenzen in te stellen per afdeling</span></div>' +
+            '<div class="kds">' + (cards || '<p class="empty" style="grid-column:1/-1">Alles is klaar. 👌</p>') + '</div>';
+    }
+
+    /* ---------- Menu (U8, U11, U14) ---------- */
+    function menuView() {
+        var segS = [['light', 'Licht'], ['dark', 'Donker'], ['auto', 'Automatisch']].map(function (x) {
+            return '<button class="' + (S.scheme === x[0] ? 'on' : '') + '" data-action="scheme" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('');
+        var segF = [['normal', 'Normaal'], ['large', 'Groot']].map(function (x) {
+            return '<button class="' + (S.size === x[0] ? 'on' : '') + '" data-action="size" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('');
+        var items = S.screen === 'kds' ? '' :
+            '<button class="mi" data-action="na" data-what="Uitverkocht">🚫 Uitverkocht</button>' +
+            '<button class="mi" data-action="na" data-what="Kassalade">💶 Kassalade</button>' +
+            '<button class="mi" data-action="na" data-what="Tickets">🧾 Tickets</button>' +
+            '<button class="mi" data-action="na" data-what="Rapport">📊 X/Z-rapport</button><div class="mhr"></div>';
+        return '<div class="mback" data-action="menu-close"></div><div class="menu" role="menu">' + items +
+            '<div class="mlabel">Thema op dit toestel</div><div class="seg">' + segS + '</div>' +
+            '<div class="mlabel">Letters</div><div class="seg">' + segF + '</div><div class="mhr"></div>' +
+            '<button class="mi" data-action="lock">🔒 Vergrendelen</button></div>';
+    }
+
+    /* ---------- Render ---------- */
+    var keep = {};
+    function render() {
+        view.querySelectorAll('[data-ks]').forEach(function (el) { keep[S.screen + el.dataset.ks] = { t: el.scrollTop, l: el.scrollLeft }; });
+        var h;
+        if (S.screen === 'tables') h = tablesView();
+        else if (S.screen === 'order') h = orderView();
+        else if (S.screen === 'pay') h = payView();
+        else if (S.screen === 'paid') h = paidView();
+        else h = kdsView();
+        view.innerHTML = h + (S.menu ? menuView() : '');
+        view.querySelectorAll('[data-ks]').forEach(function (el) {
+            var k = keep[S.screen + el.dataset.ks]; if (k) { el.scrollTop = k.t; el.scrollLeft = k.l; }
+        });
+        app.dataset.scheme = S.scheme; app.dataset.size = S.size; app.dataset.device = S.device === 'phone' ? 'phone' : 'tablet';
+        S.bump = null;
+        renderNotes();
+    }
+
+    /* ---------- Acties ---------- */
+    function openTable(k) {
+        if (!S.tables[k]) S.tables[k] = { lines: [], min: 0, fresh: true };
+        S.table = k; S.screen = 'order'; S.cat = 'fav'; S.sheet = false; S.searching = false; S.q = '';
+        keep = {};
+    }
+    function leaveOrder() {
+        var t = order();
+        if (t && !t.lines.length) delete S.tables[S.table];
+        S.screen = 'tables'; S.sheet = false; S.searching = false; S.q = '';
+    }
+    function findLine(id) { return order().lines.filter(function (l) { return l.id === +id; })[0]; }
+    function startPay() {
+        var sel = {}; groups().forEach(function (x) { sel[x.pid] = x.qty; });
+        S.pay = { step: 1, sel: sel, method: null, given: null }; S.screen = 'pay'; S.sheet = false;
+    }
+    function confirmPay() {
+        var a = payAmount(), m = S.pay.method, amount = m === 'cash' ? round5(a) : a;
+        var given = S.pay.given, change = m === 'cash' && typeof given === 'number' ? given - amount : 0;
+        var t = order();
+        Object.keys(S.pay.sel).forEach(function (pid) {
+            var n = S.pay.sel[pid];
+            t.lines.forEach(function (l) { if (n > 0 && l.pid === pid) { var d = Math.min(n, l.qty); l.qty -= d; n -= d; } });
+        });
+        t.lines = t.lines.filter(function (l) { return l.qty > 0; });
+        var remaining = total(t);
+        S.paid = { amount: amount, change: change, methodName: { cash: 'Cash', kaart: 'Kaart', bon: 'Bon', overige: 'Overige' }[m], remaining: remaining, label: label(S.table) };
+        if (!t.lines.length) delete S.tables[S.table];
+        S.screen = 'paid';
+        clearTimeout(paidTimer);
+        paidTimer = setTimeout(function () { if (S.screen === 'paid') { S.screen = 'tables'; render(); } }, 2600);
+    }
+    var paidTimer;
+
+    function act(a, d) {
+        switch (a) {
+            case 'open': openTable(d.k); break;
+            case 'toog': S.extra++; openTable('Toog ' + S.extra); break;
+            case 'mee': S.extra++; openTable('Meenemen ' + S.extra); break;
+            case 'back':
+                if (S.screen === 'order') leaveOrder();
+                else if (S.screen === 'pay') { if (!isTablet() && S.pay.step === 2) S.pay.step = 1; else { S.screen = 'order'; } }
+                break;
+            case 'add': {
+                var p = P[d.pid];
+                if (p.out) { toast(p.name + ' is uitverkocht', true); return; }
+                var t = order(), l = newLines(t).filter(function (x) { return x.pid === p.id; })[0];
+                if (l) l.qty++; else t.lines.push({ id: uid++, pid: p.id, qty: 1, sent: false });
+                S.bump = p.id;
+                break;
+            }
+            case 'inc': findLine(d.id).qty++; break;
+            case 'dec': { var ln = findLine(d.id); ln.qty--; if (ln.qty <= 0) order().lines = order().lines.filter(function (x) { return x !== ln; }); break; }
+            case 'del': order().lines = order().lines.filter(function (x) { return x.id !== +d.id; }); toast('Regel verwijderd'); break;
+            case 'cat': S.cat = d.cat; S.q = ''; S.searching = false; keep[S.screen + 'grid'] = null; break;
+            case 'search': S.searching = !S.searching; S.q = ''; render(); var q = document.getElementById('q'); if (q) q.focus(); return;
+            case 'search-close': S.searching = false; S.q = ''; break;
+            case 'sheet': S.sheet = true; break;
+            case 'sheet-close': S.sheet = false; break;
+            case 'send': {
+                var t2 = order(), nw = newLines(t2), per = {};
+                if (!nw.length) return;
+                nw.forEach(function (x) { per[P[x.pid].area] = (per[P[x.pid].area] || 0) + x.qty; x.sent = true; });
+                var food = nw.filter(function (x) { return P[x.pid].area === 'Keuken'; });
+                if (food.length) S.kds.push({ id: uid++, t: label(S.table), min: 0, items: food.map(function (x) { return x.qty + ' × ' + P[x.pid].name; }) });
+                t2.min = 0; t2.ready = false; t2.fresh = false;
+                toast('Verstuurd: ' + Object.keys(per).map(function (k) { return per[k] + ' naar ' + k; }).join(', '));
+                S.screen = 'tables'; S.sheet = false; S.searching = false;
+                break;
+            }
+            case 'pay': startPay(); break;
+            case 'toggle': { var g = groups().filter(function (x) { return x.pid === d.pid; })[0]; S.pay.sel[d.pid] = S.pay.sel[d.pid] ? 0 : g.qty; break; }
+            case 'pinc': { var g2 = groups().filter(function (x) { return x.pid === d.pid; })[0]; S.pay.sel[d.pid] = Math.min(g2.qty, (S.pay.sel[d.pid] || 0) + 1); break; }
+            case 'pdec': S.pay.sel[d.pid] = Math.max(0, (S.pay.sel[d.pid] || 0) - 1); break;
+            case 'all': groups().forEach(function (x) { S.pay.sel[x.pid] = x.qty; }); break;
+            case 'none': groups().forEach(function (x) { S.pay.sel[x.pid] = 0; }); break;
+            case 'more': toast('Korting werkt zoals nu (per regel of op het ticket)'); return;
+            case 'next': S.pay.step = 2; break;
+            case 'method': S.pay.method = d.m; S.pay.given = d.m === 'cash' ? 'exact' : null; break;
+            case 'given': S.pay.given = d.v === 'exact' ? 'exact' : +d.v; break;
+            case 'confirm': confirmPay(); break;
+            case 'paid-done': clearTimeout(paidTimer); S.screen = 'tables'; break;
+            case 'ready': {
+                var k = S.kds.filter(function (x) { return x.id === +d.id; })[0];
+                S.kds = S.kds.filter(function (x) { return x !== k; });
+                var key = k.t.replace(/^Tafel /, '');
+                if (S.tables[key]) S.tables[key].ready = true;
+                toast(k.t + ' klaar gemeld: de bediening ziet 🔔');
+                break;
+            }
+            case 'menu': S.menu = !S.menu; break;
+            case 'menu-close': S.menu = false; break;
+            case 'scheme': S.scheme = d.v; break;
+            case 'size': S.size = d.v; break;
+            case 'na': S.menu = false; toast(d.what + ': werkt zoals nu, alleen verhuisd naar dit menu'); break;
+            case 'lock': S.menu = false; toast('Vergrendeld: volgende persoon tikt zijn PIN (zoals nu)'); return render();
+        }
+        render();
+    }
+
+    app.addEventListener('click', function (e) {
+        if (swipeMoved) { swipeMoved = false; return; }
+        var t = e.target.closest('[data-action]');
+        if (!t || !app.contains(t) || t.disabled) return;
+        act(t.dataset.action, t.dataset);
+    });
+    app.addEventListener('input', function (e) {
+        if (e.target.id === 'q') {
+            S.q = e.target.value;
+            document.getElementById('grid').innerHTML = gridHtml();
+            view.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', !S.q && b.dataset.cat === S.cat); });
+        }
+    });
+
+    /* Vegen om te verwijderen (U6) en paneel omlaag vegen (U2) */
+    var sw = null, drag = null, swipeMoved = false;
+    app.addEventListener('pointerdown', function (e) {
+        if (e.target.closest('button, select, input')) return;
+        var li = e.target.closest('.line[data-swipe] .li');
+        if (li) {
+            sw = { li: li, line: li.parentElement, x: e.clientX, dx: 0, open: li.parentElement.classList.contains('open') };
+            li.style.transition = 'none';
+            return;
+        }
+        var g = e.target.closest('.grab');
+        if (g) drag = { y: e.clientY, sheet: document.getElementById('sheet'), dy: 0 };
+    });
+    window.addEventListener('pointermove', function (e) {
+        if (sw) {
+            var raw = e.clientX - sw.x;
+            if (Math.abs(raw) > 6) swipeMoved = true;
+            var w = sw.li.offsetHeight ? sw.line.querySelector('.del').offsetWidth : 96;
+            sw.dx = Math.max(-w * 1.2, Math.min(0, raw + (sw.open ? -w : 0)));
+            sw.li.style.transform = 'translateX(' + sw.dx + 'px)';
+        } else if (drag && drag.sheet) {
+            drag.dy = Math.max(0, e.clientY - drag.y);
+            drag.sheet.style.transform = 'translateY(' + drag.dy + 'px)';
+        }
+    });
+    window.addEventListener('pointerup', function () {
+        if (sw) {
+            var w = sw.line.querySelector('.del').offsetWidth;
+            sw.li.style.transition = ''; sw.li.style.transform = '';
+            view.querySelectorAll('.line.open').forEach(function (l) { if (l !== sw.line) l.classList.remove('open'); });
+            if (!swipeMoved) sw.line.classList.remove('open');
+            else sw.line.classList.toggle('open', sw.dx < -w / 2);
+            sw = null;
+            setTimeout(function () { swipeMoved = false; }, 0);
+        } else if (drag) {
+            if (drag.dy > 80) { S.sheet = false; drag = null; render(); return; }
+            if (drag.sheet) drag.sheet.style.transform = '';
+            drag = null;
+        }
+    });
+
+    /* ---------- Toelichting naast het toestel ---------- */
+    var NOTES = [
+        ['U1', 'Productknoppen in de kleur van de categorie, met prijs en een teller', 'order'],
+        ['U2', 'Gsm: bestelling als paneel dat onderaan uitschuift; één knop Versturen', 'order-phone'],
+        ['U3', 'Tablet: producten over de breedte, bestelling rechts met vaste knoppen', 'order-tablet'],
+        ['U4', 'Categorieën als grote tabs; op de gsm onderaan bij je duim', 'order'],
+        ['U5', 'Zoeken (🔍) en de tab ★ Vaak', 'order'],
+        ['U6', 'Knoppen − en + van 48 px; veeg een nieuwe regel naar links om te verwijderen', 'order'],
+        ['U7', 'Tafels tonen bedrag, tijd, 🔔 klaar en ⏱ lang niets besteld', 'tables'],
+        ['U8', 'Rustige werkbalk; bijzaken in het menu ☰', 'tables menu'],
+        ['U9', 'Afrekenen: eerst wat, dan hoe; snelle cashbedragen en wisselgeld', 'pay'],
+        ['U10', 'Groot groen bevestigingsscherm', 'paid'],
+        ['U11', 'Vaste kleurtaal; licht, donker of automatisch per toestel', 'all menu'],
+        ['U12', 'Op het beginscherm: schermvullend met groene statusbalk', 'all'],
+        ['U13', 'Scherm blijft aan zolang de kassa ontgrendeld is', 'hidden'],
+        ['U14', 'Letters Normaal of Groot per toestel', 'menu'],
+        ['U15', 'Keukenscherm: kleur volgens wachttijd, grote knop Klaar', 'kds'],
+        ['U16', 'Beheer op de gsm', 'later']
+    ];
+    var TRY = {
+        phone: ['Tik tafel 2 en voeg producten toe; kijk naar de teller op de knop.', 'Tik de balk onderaan: het paneel schuift open. Veeg een nieuwe regel naar links.', 'Probeer 🔍 en typ “duv”.', 'Tik Afrekenen, zet iets uit, Verder → Cash → € 50.', 'Open ☰ en zet Donker of Groot aan.'],
+        tablet: ['Tik tafel 9 en voeg iets toe: de bestelling staat rechts.', 'Wissel van categorie met de tabs bovenaan.', 'Afrekenen: links wat, rechts hoe.', 'Open ☰ en zet Donker of Groot aan.'],
+        kds: ['Tik Klaar op een bon: aan de kassa krijgt die tafel 🔔.', 'De kleur van de kop volgt de wachttijd.']
+    };
+    function activeKey(tag) {
+        if (S.menu && tag.indexOf('menu') !== -1) return true;
+        if (tag.indexOf('all') !== -1) return true;
+        var scr = S.screen;
+        if (scr === 'order') return tag === 'order' || tag === 'order-' + (isTablet() ? 'tablet' : 'phone');
+        return tag.split(' ').indexOf(scr) !== -1;
+    }
+    var notesEl = document.getElementById('notes');
+    function renderNotes() {
+        var dev = S.screen === 'kds' ? 'kds' : S.device;
+        notesEl.innerHTML = '<h2>Probeer dit</h2><ol class="try">' + TRY[dev].map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
+            '<h2>Voorstellen (gemarkeerd: op dit scherm)</h2><ol>' + NOTES.map(function (n) {
+                var on = activeKey(n[2]);
+                var small = n[2] === 'hidden' ? '<small>Niet te zien in de mock-up</small>' : (n[2] === 'later' ? '<small>Later</small>' : '');
+                return '<li class="' + (on ? 'on' : '') + '"><b>' + n[0] + '</b><span>' + n[1] + '</span>' + small + '</li>';
+            }).join('') + '</ol>';
+    }
+
+    /* ---------- Toestelkeuze en schalen ---------- */
+    var frame = document.getElementById('frame'), holder = document.getElementById('holder'), stage = document.getElementById('stage'), layout = document.getElementById('layout');
+    var SIZES = { phone: [414, 844], tablet: [1104, 784] };
+    function fit() {
+        var big = S.device === 'phone' ? SIZES.phone : SIZES.tablet;
+        var w = stage.clientWidth || big[0], s = Math.min(1, w / big[0]);
+        frame.style.width = big[0] + 'px'; frame.style.height = big[1] + 'px';
+        frame.style.transform = 'scale(' + s + ')';
+        holder.style.width = big[0] * s + 'px'; holder.style.height = big[1] * s + 'px';
+    }
+    function setDevice(dev) {
+        if (dev === 'reset') { var sch = S.scheme, sz = S.size, d0 = S.device; S = freshState(); S.scheme = sch; S.size = sz; S.device = d0; dev = d0 === 'tablet' && S.screen === 'kds' ? 'kds' : d0; }
+        if (dev === 'kds') { S.device = 'tablet'; S.screen = 'kds'; }
+        else { if (S.screen === 'kds' || dev !== S.device) { if (S.screen === 'paid' || S.screen === 'kds') S.screen = 'tables'; } S.device = dev; if (S.screen === 'pay' && dev === 'phone') S.pay.step = 1; }
+        S.menu = false; S.sheet = false;
+        frame.classList.toggle('tablet', S.device === 'tablet');
+        layout.classList.toggle('wide', S.device === 'tablet');
+        document.querySelectorAll('[data-dev]').forEach(function (b) {
+            var on = b.dataset.dev === (S.screen === 'kds' ? 'kds' : S.device);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        render(); fit();
+    }
+    document.querySelectorAll('[data-dev]').forEach(function (b) { b.addEventListener('click', function () { setDevice(b.dataset.dev); }); });
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); else window.addEventListener('resize', fit);
+    setDevice(window.innerWidth >= 1000 ? 'tablet' : 'phone');
+})();
+</script>

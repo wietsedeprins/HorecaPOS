@@ -37,6 +37,7 @@ final class OrderService
         private AuditLogger $audit,
         private \App\Modules\Printing\PrintService $printing,
         private ClockInterface $clock,
+        private \App\Modules\Stock\StockService $stock,
     ) {
     }
 
@@ -46,6 +47,19 @@ final class OrderService
     public function floor(array $device): array
     {
         return $this->orders->floorOverview($device['organization_id'], $device['location_id']);
+    }
+
+    /**
+     * Product-id's voor de kassatab "★ Vaak": de 12 meest verkochte producten van de laatste 30 dagen.
+     *
+     * @param array<string, mixed> $device
+     * @return list<int>
+     */
+    public function favorites(array $device): array
+    {
+        $since = $this->clock->now()->setTimezone(new DateTimeZone('UTC'))->modify('-30 days')->format('Y-m-d H:i:s');
+
+        return $this->orders->bestSellers($device['organization_id'], $device['location_id'], $since, 12);
     }
 
     public function floorEtag(array $device): string
@@ -119,16 +133,21 @@ final class OrderService
                     $groups[($line['production_area_id'] ?? 0) . '|' . ($line['course'] ?? 0)][] = $line;
                 }
                 $sequence = $this->orders->nextSendSequence($org, $order['id']);
+                $stockLines = [];
                 foreach ($groups as $groupLines) {
                     $first = $groupLines[0];
                     $sendId = $this->orders->insertSend($org, $device['location_id'], $order['id'], $batchId, $first['production_area_id'], $sequence++, $first['course']);
                     foreach ($groupLines as $line) {
-                        $this->orders->insertLine($org, $order['id'], $sendId, $line);
+                        $lineId = $this->orders->insertLine($org, $order['id'], $sendId, $line);
+                        $stockLines[] = ['line_id' => $lineId, 'variant_id' => (int) $line['variant_id'], 'quantity' => (int) $line['quantity']];
                     }
                     $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'], ['lines' => count($groupLines)]);
                     // Keukenbon in dezelfde transactie: geen verzending zonder bon en omgekeerd (F4, F7).
                     $this->printing->kitchenSend($org, $device['location_id'], $sendId, $staff['display_name'] ?? null, $staff['id']);
                 }
+
+                // Voorraad (Sprint 8, I11): af bij versturen, in dezelfde transactie.
+                $this->stock->consume($org, $device['location_id'], $stockLines, $staff['id'], $device['id']);
 
                 return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
             });
@@ -328,6 +347,7 @@ final class OrderService
                 throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
             }
             $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $line['send_id'], $lineId, $staff['id'], $device['id'], ['reason' => $reason]);
+            $this->stock->restore($org, $device['location_id'], [$lineId], $staff['id'], $device['id']);
             $this->printing->voids($org, $device['location_id'], [$lineId], $reason, $staff['display_name'] ?? null, $staff['id']);
             $this->audit->record($org, 'order.line.voided', $device['location_id'], $staff['id'], $device['id'], 'order_line', $lineId, [
                 'product' => trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')), 'quantity' => (int) $line['quantity'],
@@ -365,6 +385,7 @@ final class OrderService
             }
             if ($voidedIds !== []) {
                 $this->printing->voids($org, $device['location_id'], $voidedIds, $reason, $staff['display_name'] ?? null, $staff['id']);
+                $this->stock->restore($org, $device['location_id'], $voidedIds, $staff['id'], $device['id']);
             }
             $this->orders->setOrderStatus($org, $order['id'], 'cancelled');
             $this->orders->event($org, $device['location_id'], 'order.cancelled', $order['id'], null, null, $staff['id'], $device['id'], ['reason' => $reason]);

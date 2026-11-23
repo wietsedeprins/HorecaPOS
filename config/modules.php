@@ -17,4 +17,7 @@ return [
     'Payments',
     'Reports',
     'Printing',
+    'Terminals',
+    'Analytics',
+    'Stock',
 ];

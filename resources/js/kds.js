@@ -26,13 +26,42 @@
 
     var NEXT = { new: ['in_progress', 'Start'], in_progress: ['ready', 'Klaar'], ready: ['served', 'Opgediend'] };
 
+    // ---- Wachttijd in kleur (U15): grenzen per keukenscherm, bewaard op dit toestel.
+    var LIMIT_KEY = 'horecapos.kds.limits';
+
+    function thresholds() {
+        var v = null;
+        try { v = JSON.parse(window.localStorage.getItem(LIMIT_KEY) || 'null'); } catch (e) { v = null; }
+        return v && v.orange > 0 && v.red > v.orange ? v : { orange: 10, red: 20 };
+    }
+
+    function renderLegend() {
+        var t = thresholds();
+        $('[data-bind="limit-green"]').textContent = 'tot ' + t.orange + ' min';
+        $('[data-bind="limit-orange"]').textContent = t.orange + '–' + t.red + ' min';
+        $('[data-bind="limit-red"]').textContent = 'langer dan ' + t.red + ' min';
+    }
+
+    function editThresholds() {
+        var t = thresholds();
+        var orange = parseInt(window.prompt('Na hoeveel minuten wordt een bon oranje?', String(t.orange)), 10);
+        if (!orange || orange < 1) { return; }
+        var red = parseInt(window.prompt('Na hoeveel minuten wordt een bon rood?', String(Math.max(t.red, orange + 1))), 10);
+        if (!red || red <= orange) { api.message(msg, 'Rood moet later komen dan oranje.'); return; }
+        try { window.localStorage.setItem(LIMIT_KEY, JSON.stringify({ orange: orange, red: red })); } catch (e) { /* privé-venster */ }
+        renderLegend();
+        render();
+    }
+
     function render() {
         var board = $('[data-bind="board"]');
         board.textContent = '';
         $('[data-bind="empty"]').hidden = state.board.length > 0;
         state.board.forEach(function (s) {
             var minutes = age(s.sent_at);
-            var card = el('article', null, 'kds-card status-' + s.status + (minutes >= 15 ? ' late' : ''));
+            var limits = thresholds();
+            var ageClass = minutes >= limits.red ? 'age-r' : (minutes >= limits.orange ? 'age-o' : 'age-g');
+            var card = el('article', null, 'kds-card status-' + s.status + ' ' + ageClass);
             var head = el('header', null, 'kds-head');
             head.appendChild(el('strong', (s.table ? 'Tafel ' + s.table : (s.order_type === 'take_away' ? 'Meenemen' : 'Toog')) + ' · #' + s.order_number));
             head.appendChild(el('span', (s.course ? 'gang ' + s.course + ' · ' : '') + minutes + ' min'));
@@ -137,6 +166,8 @@
         else { openLogin(null); }
     });
     $('[data-link="koppelen"]').setAttribute('href', api.base + '/koppelen');
+    $('[data-action="limits"]').addEventListener('click', editThresholds);
+    renderLegend();
     /** Printer van de keuken reageert niet: melden (het scherm zelf blijft gewoon werken). */
     function checkPrinters() {
         api.get('/api/v1/pos/printers/status').then(function (d) {
@@ -155,6 +186,7 @@
         $('[data-bind="device-name"]').textContent = info.device.name + ' · ' + info.location.name;
         if (info.device.type !== 'kds') { window.location.href = api.base + '/kassa'; return; }
         show('board');
+        api.keepAwake(true); // U13: keukenscherm gaat niet op zwart
         loop();
         checkPrinters();
         setInterval(checkPrinters, 20000);

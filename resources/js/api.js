@@ -125,12 +125,60 @@
         return node;
     }
 
+    // ---- Instellingen per toestel (U11, U14): thema en lettergrootte, bewaard in deze browser.
+    var PREF_KEYS = { theme: 'horecapos.theme', size: 'horecapos.size' };
+    var PREF_VALUES = { theme: ['auto', 'light', 'dark'], size: ['normal', 'large'] };
+
+    function pref(name) {
+        var v = null;
+        try { v = window.localStorage.getItem(PREF_KEYS[name]); } catch (e) { v = null; }
+        return PREF_VALUES[name].indexOf(v) !== -1 ? v : PREF_VALUES[name][0];
+    }
+
+    function applyPrefs() {
+        var root = document.documentElement;
+        var theme = pref('theme');
+        if (theme === 'auto') { root.removeAttribute('data-theme'); } else { root.setAttribute('data-theme', theme); }
+        root.setAttribute('data-size', pref('size'));
+    }
+
+    function setPref(name, value) {
+        if (PREF_VALUES[name].indexOf(value) === -1) { return; }
+        try { window.localStorage.setItem(PREF_KEYS[name], value); } catch (e) { /* privé-venster: alleen voor nu */ }
+        applyPrefs();
+    }
+
+    applyPrefs();
+
+    // ---- Scherm blijft aan (U13). Werkt het niet op dit toestel, dan gebeurt er niets.
+    var wake = { wanted: false, lock: null };
+
+    function requestWake() {
+        if (!wake.wanted || wake.lock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') { return; }
+        navigator.wakeLock.request('screen').then(function (l) {
+            wake.lock = l;
+            l.addEventListener('release', function () { wake.lock = null; });
+            if (!wake.wanted) { l.release(); }
+        }, function () { /* geweigerd (bv. energiebesparing): niets aan te doen */ });
+    }
+
+    function keepAwake(on) {
+        wake.wanted = !!on;
+        if (on) { requestWake(); } else if (wake.lock) { wake.lock.release(); wake.lock = null; }
+    }
+
+    document.addEventListener('visibilitychange', requestWake);
+
+    /** Korte trilling bij een fout (Android; iOS ondersteunt dit niet vanuit een webpagina). */
+    function buzz() { try { if (navigator.vibrate) { navigator.vibrate(120); } } catch (e) { /* niet ondersteund */ } }
+
     window.HorecaApi = {
         base: base,
         get: function (p) { return request('GET', p); },
         post: function (p, d) { return request('POST', p, d || {}); },
         put: function (p, d) { return request('PUT', p, d || {}); },
         patch: function (p, d) { return request('PATCH', p, d || {}); },
+        del: function (p) { return request('DELETE', p); },
         resetCsrf: function () { csrf = null; },
         getConditional: getConditional,
         uuid: uuid,
@@ -140,6 +188,10 @@
         formData: formData,
         message: message,
         errorText: errorText,
-        el: el
+        el: el,
+        pref: pref,
+        setPref: setPref,
+        keepAwake: keepAwake,
+        buzz: buzz
     };
 })();
