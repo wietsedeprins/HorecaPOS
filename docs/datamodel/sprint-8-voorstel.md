@@ -1,6 +1,10 @@
 # Sprint 8: rapportage, boekhoudexport, archief en voorraad: voorstel
 
-Status: **voorstel, wacht op akkoord (I1–I14)**.
+Status: **goedgekeurd (2026-11-23)**: I1–I14, met twee aanpassingen van de uitbater:
+- **voorraad voor alle producten** (I10 aangepast);
+- **nieuw onderdeel E "Activiteit"**: opzoeken wie wat ingaf, bv. wie welke tafel bediende.
+
+Boekhoudexport: het algemene dagboek (I6).
 
 ## 1. Wat er nu is
 
@@ -66,6 +70,27 @@ zodat Excel het goed opent).
 - Optioneel per product: **automatisch uitverkocht bij 0**.
 - Alles **append-only** (bewegingen); de stand is de som.
 
+### E. Activiteit: wie deed wat (nieuw, op vraag van de uitbater)
+- **Zoeken** op periode, medewerker, tafel, toestel en soort handeling. Soorten:
+  - tafel geopend;
+  - versturen;
+  - regel geannuleerd;
+  - bestelling geannuleerd;
+  - verplaatst;
+  - samengevoegd;
+  - afgerekend;
+  - terugbetaald;
+  - korting;
+  - lade;
+  - terminal.
+- **Per tafel (bestelling)**: een tijdlijn van alles wat er gebeurde. Per regel zie je wie hem
+  verstuurde en wie annuleerde, met reden en goedkeurder.
+- **"Wie bediende welke tafel"**: per bestelling de tafel, geopend door, wie er iets op zette,
+  afgerekend door, totaal en duur.
+- Bronnen: de bestaande gebeurtenissen (`POS_order_events`), verzendingen, regels, tickets en
+  de audit-log. Er is **geen nieuwe tabel** nodig, wel een index op tijd.
+- Recht: `reports.view` (eigenaar, manager), want het toont gegevens over personeel.
+
 ## 3. Datamodel (alleen voor D)
 
 - `POS_stock_items`:
@@ -95,7 +120,7 @@ bedrijfsdag van de tickets.
 | I7 | Archief | **ZIP per maand (en per jaar) met CSV + JSON + controlebestand**, te downloaden door wie `reports.view` heeft | Alleen CSV |
 | I8 | Archiefherinnering | **Melding in Beheer als de vorige maand nog niet gedownload is** | Geen |
 | I9 | Zware rapporten | **Max. 13 maanden per opvraging; archief per maand of jaar met een begrensde duur** (4 PHP-processen op de hosting) | Onbeperkt |
-| I10 | Voorraad: welke producten | **Alleen aangevinkte producten** | Alle producten |
+| I10 | Voorraad: welke producten | ~~Alleen aangevinkte producten~~ → **alle producten** (uitbater). Voorraad mag negatief worden (nog niet geteld); een melding alleen bij producten met een minimum | — |
 | I11 | Voorraad: wanneer aftrekken | **Bij versturen** (de bestelling gaat naar bar of keuken); bij annuleren terug | Bij afrekenen |
 | I12 | Voorraad: varianten | **Per product, met een factor per variant** (bv. fles = 1, glas = 0,2 fles), standaard 1 | Elke variant apart |
 | I13 | Automatisch uitverkocht | **Per product instelbaar, standaard uit** | Altijd |

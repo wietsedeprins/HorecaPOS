@@ -54,7 +54,10 @@
             <button type="button" class="tab" data-tab="users">Personeel</button>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
-            <button type="button" class="tab" data-tab="reports">Kassa &amp; rapporten</button>
+            <button type="button" class="tab" data-tab="reports">Kassa (X/Z)</button>
+            <button type="button" class="tab" data-tab="analytics">Rapporten</button>
+            <button type="button" class="tab" data-tab="activity">Activiteit</button>
+            <button type="button" class="tab" data-tab="stock">Voorraad</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
@@ -159,6 +162,69 @@
                     <div class="receipt-wrap" data-bind="bo-receipt"><p class="muted">Kies een rapport of ticket.</p></div>
                 </div>
             </div>
+        </section>
+
+        <section class="panel" data-panel="analytics" hidden>
+            <h2>Rapporten</h2>
+            <div class="alert printer-alert" hidden data-bind="archive-reminder"></div>
+            <div class="toolbar period-bar">
+                <label class="inline">Vestiging <select data-bind="an-location"></select></label>
+                <label class="inline">Periode <select data-bind="an-preset">
+                    <option value="today">Vandaag</option><option value="yesterday">Gisteren</option>
+                    <option value="this-week">Deze week</option><option value="last-week">Vorige week</option>
+                    <option value="this-month" selected>Deze maand</option><option value="last-month">Vorige maand</option>
+                    <option value="custom">Van–tot…</option>
+                </select></label>
+                <label class="inline">Van <input type="date" data-bind="an-from"></label>
+                <label class="inline">Tot <input type="date" data-bind="an-to"></label>
+            </div>
+            <nav class="tabs subtabs" data-bind="an-kinds">
+                <button type="button" class="tab active" data-kind="overview">Overzicht</button>
+                <button type="button" class="tab" data-kind="products">Producten</button>
+                <button type="button" class="tab" data-kind="time">Tijd</button>
+                <button type="button" class="tab" data-kind="staff">Personeel</button>
+                <button type="button" class="tab" data-kind="payments">Betalingen</button>
+                <button type="button" class="tab" data-kind="vat">Btw</button>
+                <button type="button" class="tab" data-kind="export">Boekhouding &amp; archief</button>
+            </nav>
+            <div data-bind="an-body"><p class="muted">Bezig met laden…</p></div>
+        </section>
+
+        <section class="panel" data-panel="activity" hidden>
+            <h2>Activiteit: wie deed wat</h2>
+            <div class="toolbar period-bar">
+                <label class="inline">Vestiging <select data-bind="ac-location"></select></label>
+                <label class="inline">Van <input type="date" data-bind="ac-from"></label>
+                <label class="inline">Tot <input type="date" data-bind="ac-to"></label>
+                <label class="inline">Medewerker <select data-bind="ac-user"><option value="">Iedereen</option></select></label>
+                <label class="inline">Tafel <input type="text" maxlength="20" placeholder="bv. 4" data-bind="ac-table"></label>
+                <label class="inline">Soort <select data-bind="ac-group">
+                    <option value="">Alles</option><option value="orders">Bestellen</option><option value="voids">Annuleringen</option>
+                    <option value="payments">Afrekenen, korting, terugbetaling</option><option value="cash">Lade en Z-rapport</option><option value="staff">Aanmelden, uitverkocht</option>
+                </select></label>
+                <button type="button" class="btn btn-small" data-action="ac-search">Zoeken</button>
+            </div>
+            <nav class="tabs subtabs">
+                <button type="button" class="tab active" data-ac-view="served">Wie bediende welke tafel</button>
+                <button type="button" class="tab" data-ac-view="events">Alle handelingen</button>
+            </nav>
+            <div data-bind="ac-body"></div>
+        </section>
+
+        <section class="panel" data-panel="stock" hidden>
+            <h2>Voorraad</h2>
+            <p class="muted small">Elk product wordt gevolgd. Verkoop gaat eraf bij het <strong>versturen</strong>, een annulering zet terug.
+                Geef leveringen en tellingen hier in. Een negatieve stand betekent: nog niet geteld.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="st-location"></select></label>
+                <label class="inline">Zoek <input type="search" data-bind="st-search" placeholder="product"></label>
+                <label class="inline"><input type="checkbox" data-bind="st-low"> Alleen onder minimum</label>
+                <a class="btn btn-small btn-secondary" data-bind="st-csv" href="#">CSV (Excel)</a>
+            </div>
+            <div class="alert printer-alert" hidden data-bind="st-alert"></div>
+            <div data-bind="st-body"></div>
+            <h3 class="small-title">Laatste bewegingen</h3>
+            <div data-bind="st-moves"></div>
         </section>
 
         <section class="panel" data-panel="printers" hidden>

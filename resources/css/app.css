@@ -662,3 +662,21 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 /* Keuzevensters op de kassa: veld onder het label, ook op een smal scherm */
 .pos-app .modal-box [data-bind="modal-body"] > label { display: grid; gap: .25rem; margin-bottom: .7rem; }
 .pos-app .modal-box [data-bind="modal-body"] > label input, .pos-app .modal-box [data-bind="modal-body"] > label select { width: 100%; }
+
+/* ---- Sprint 8: rapporten, activiteit, voorraad ---- */
+.period-bar { gap: .6rem 1rem; }
+.kpi-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); margin: .5rem 0 1rem; }
+.kpi { border: 1px solid var(--color-border); border-radius: var(--radius); padding: .8rem 1rem; display: grid; gap: .15rem; background: var(--color-surface); }
+.kpi-label { color: var(--color-muted); font-size: .85rem; }
+.kpi-value { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.kpi-delta { font-size: .8rem; color: var(--color-muted); }
+.table th.num, .table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.share { display: inline-flex; align-items: center; gap: .4rem; min-width: 8rem; }
+.share i { display: block; height: .6rem; border-radius: 99px; background: var(--color-primary); min-width: 2px; }
+.share b { font-weight: 600; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.bar-chart { width: 100%; max-width: 54rem; height: auto; margin: .25rem 0 1rem; }
+.bar-chart .bar { fill: var(--color-primary); }
+.bar-chart .bar-label { font-size: 11px; fill: var(--color-muted); }
+.stock-table td.actions { white-space: nowrap; }
+.stock-table tr.stock-low td { background: var(--color-warn-bg); }
+.stock-table tr.stock-negative td:nth-child(2) { color: var(--color-muted); }

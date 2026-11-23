@@ -38,6 +38,8 @@
         if (mode !== 'order') { closeSheet(); }
         if (['floor', 'tiles', 'pin', 'unpaired'].indexOf(mode) !== -1) { setTitle(deviceTitle()); }
         if (mode !== 'floor') { stopFloorPolling(); }
+        var stockBox = $('[data-bind="stock-alert"]');
+        if (stockBox) { stockBox.hidden = mode !== 'floor' || !(state.stockLow && state.stockLow.length); }
     }
 
     function setTitle(text) { $('[data-bind="device-name"]').textContent = text; }
@@ -196,9 +198,10 @@
         resetLockTimer();
         loadPrinters();
         loadTerminal();
+        loadStockLow();
         api.keepAwake(true); // U13: scherm blijft aan zolang iemand aangemeld is
         clearInterval(state.printerTimer);
-        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); loadTerminal(); } }, 20000);
+        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); loadTerminal(); loadStockLow(); } }, 20000);
     }
 
     function lock() {
@@ -1276,6 +1279,18 @@
     function clock(iso) {
         var t = Date.parse(String(iso).replace(' ', 'T') + 'Z');
         return isNaN(t) ? '' : new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    /** Weinig voorraad (Sprint 8): alleen op het tafeloverzicht, om bestellen niet te storen. */
+    function loadStockLow() {
+        return api.get('/api/v1/pos/stock/low').then(function (d) {
+            var box = $('[data-bind="stock-alert"]');
+            state.stockLow = d.low;
+            box.textContent = d.low.length ? '📦 Weinig voorraad: ' + d.low.map(function (l) {
+                return l.name + ' (' + (l.on_hand_milli / 1000).toString().replace('.', ',') + ' ' + l.unit + ')';
+            }).join(', ') : '';
+            box.hidden = !d.low.length || state.mode !== 'floor';
+        }, function () {});
     }
 
     function hasTerminal() { return !!(state.terminal && state.terminal.terminal); }

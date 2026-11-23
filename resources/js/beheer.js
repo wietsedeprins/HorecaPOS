@@ -176,7 +176,10 @@
             floor: function () { if (window.HorecaFloor) { window.HorecaFloor.open(state.me, msg); } },
             reports: function () { if (window.HorecaReports) { window.HorecaReports.open(state.me, msg); } },
             printers: function () { if (window.HorecaPrinters) { window.HorecaPrinters.open(state.me, msg); } },
-            terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } } })[name]();
+            terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } },
+            analytics: function () { if (window.HorecaAnalytics) { window.HorecaAnalytics.open(state.me, msg); } },
+            activity: function () { if (window.HorecaActivity) { window.HorecaActivity.open(state.me, msg); } },
+            stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -219,6 +222,9 @@
         $('[data-tab="reports"]').hidden = !can('reports.view');
         $('[data-tab="printers"]').hidden = !can('printers.manage');
         $('[data-tab="terminals"]').hidden = !can('terminals.manage');
+        $('[data-tab="analytics"]').hidden = !can('reports.view');
+        $('[data-tab="activity"]').hidden = !can('reports.view');
+        $('[data-tab="stock"]').hidden = !can('stock.manage') && !can('reports.view');
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
