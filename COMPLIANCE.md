@@ -34,6 +34,16 @@ Belangrijkste punt voor een Belgische horeca-kassa.
 - **Actie**: vóór Sprint 4 (afrekenen) juridisch/fiscaal advies inwinnen en de officiële
   technische specificaties van de FOD Financiën bekomen.
 
+### Update 2026-11-23: doelgroep verenigingen (beslissing uitbater)
+
+- HorecaPOS is **voorlopig alleen bedoeld voor verenigingen die niet btw-plichtig zijn**, en is
+  **geen officiële kassa**. Er komt **geen GKS-integratie**.
+- De btw-logica, de interface `FiscalDevice` en het Sprint 6-voorstel (GKS 2.0) **blijven
+  bewaard**, voor het geval dit later nodig is (bv. een btw-plichtige klant).
+- Nog na te gaan per vereniging: of ze echt niet btw-plichtig is (bv. vrijstelling voor kleine
+  ondernemingen of voor bepaalde activiteiten van een vzw). Dat is de verantwoordelijkheid van de
+  vereniging en haar boekhouder.
+
 ### Update 2026-11-21: GKS 2.0 (zie `docs/datamodel/sprint-4-voorstel.md` § 1 met bronnen)
 
 - **GKS 2.0 is verplicht sinds 1 juli 2026** voor GKS-plichtige horecazaken; bestaande kassa's

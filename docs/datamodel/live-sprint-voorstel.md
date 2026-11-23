@@ -1,135 +1,140 @@
-# Live-sprint: HorecaPOS in gebruik nemen in Café De Hoek: voorstel
+# Live-sprint: HorecaPOS in gebruik nemen: voorstel (versie 2)
 
 Status: **voorstel, wacht op akkoord**.
 
+Versie 2 (2026-11-23), na twee mededelingen van de uitbater:
+- **Alle eerdere sprints staan al online.** De gecombineerde update (vroeger onderdeel A) vervalt.
+- **Doelgroep: verenigingen die niet btw-plichtig zijn.** HorecaPOS wordt geen officiële kassa:
+  er komt geen GKS-integratie. De btw- en GKS-onderdelen blijven in de code, voor later.
+
 ## 1. Waar we staan
 
-- **Live op pos.omewiet.be:** alleen Sprint 1 (aanmelden, personeel, rollen, toestellen). In
-  `POS_schema_migrations` staan normaal **6** rijen.
-- **Klaar, maar nog niet geïnstalleerd:** Sprint 2, 3 (+3b), 4 (+4b), 5, UI, 7 en 8. Dat zijn
-  **18 migraties** en zeven losse handleidingen, die elk de vorige veronderstellen.
-- **Eén database** op one.com: er is geen aparte testomgeving. Alles wat we daar proberen, komt in
-  de echte database.
-- **Tickets en journaal zijn append-only**, met nummering zonder gaten. Proeftickets kun je achteraf
-  niet zomaar weghalen; daarvoor is een uitdrukkelijke, eenmalige stap nodig (D, L4).
-- **Btw staat op 0 %** (jouw keuze in Sprint 4, "zolang de boekhouder niets anders zegt").
-- **GKS:** volgens jou "nog niet van toepassing", nog te bevestigen door de boekhouder. Elk ticket
-  vermeldt "GEEN GELDIG BTW-KASTICKET".
+- Online: Sprint 1 t/m 8. Na Sprint 8 staan er **24** rijen in `POS_schema_migrations`.
+- Btw zit overal in het systeem: elk product heeft een btw-label, tickets tonen een btw-overzicht
+  en rapporten hebben een tabblad Btw. Voor een vereniging die niet btw-plichtig is, klopt dat
+  niet, en het verwart.
+- De teksten verwijzen naar GKS:
+  - op elk ticket: "GEEN GELDIG BTW-KASTICKET — HorecaPOS is (nog) niet GKS-gecertificeerd";
+  - in Beheer (Kassa (X/Z), Rapporten) en in het archief.
+- **Tickets en journaal zijn append-only**, met nummering zonder gaten. Proeftickets haal je
+  alleen weg met een uitdrukkelijke, eenmalige stap (onderdeel D).
 
 ## 2. Onderdelen
 
-### A. Eén gecombineerde update (Sprint 1 → 8)
-- **Eén SQL-script** voor phpMyAdmin met de 18 migraties, in de juiste volgorde. Elke migratie
-  registreert zichzelf, zodat je ziet hoever het kwam als het ergens stopt.
-- **Eén release-zip** en **één handleiding** in de volgorde waarin je het echt doet:
-  1. back-up;
-  2. database;
-  3. bestanden;
-  4. `.env` nakijken: `APP_KEY` blijft **ongewijzigd**, `APP_URL` met https;
-  5. controle.
-- **Ik test het** op een Sprint 1-database met een bestaande zaak: personeel, eigen rol en toestellen
-  blijven behouden, en elke rol krijgt de juiste nieuwe rechten.
+### A. Instelling "btw-regime" per organisatie (nieuw)
+Er komen twee regimes:
+- **Niet btw-plichtig (vereniging)**: de nieuwe standaard voor nieuwe organisaties.
+- **Btw-plichtig**: het huidige gedrag, bewaard voor later.
+
+Bij **niet btw-plichtig**:
+- **Catalogus**: de btw-velden zijn verborgen. Elk product krijgt automatisch het label 0 %, ook
+  bij een CSV-import.
+- **Tickets** (scherm en printer):
+  - geen btw-overzicht;
+  - onderaan "Betalingsbewijs — [naam vereniging] is niet btw-plichtig" in plaats van de
+    GKS-tekst.
+- **Rapporten**:
+  - het tabblad Btw is verborgen;
+  - het dagboek heeft **omzet per categorie** in plaats van per btw-label (bv. dranken, eten,
+    inkom), met ontvangsten per betaalwijze;
+  - geen GKS-teksten in Beheer en in het archief.
+- **Code en database** voor btw en GKS blijven ongewijzigd. Tickets bewaren hun momentopname,
+  zodat overschakelen naar btw-plichtig later kan. Die overstap geldt alleen voor nieuwe tickets.
+
+Wat het niet verandert:
+- het journaal met hashketen, Z-rapporten, nummering en archief blijven: goed voor de controle
+  door de penningmeester en de kascommissarissen;
+- het datamodel krijgt één kolom `POS_organizations.vat_regime` (`exempt` of `liable`).
 
 ### B. Startcontrole in Beheer (nieuw tabblad "Start")
 Een lijst die **alleen leest**, met per punt groen, oranje of rood en een knop naar de juiste
 plek:
-- tweestapsverificatie actief voor de eigenaar;
+- tweestapsverificatie voor de eigenaar;
 - catalogus niet leeg en elk product met een prijs;
-- btw: oranje zolang alles op 0 % staat, met de tekst "bevestigen met je boekhouder";
-- zaalplan met tafels;
+- btw-regime ingesteld;
+- zaalplan met tafels (of bewust zonder tafels, bv. alleen toog);
 - kassatoestellen en keukenscherm gekoppeld;
 - personeel met een PIN;
 - printers: laatst gezien, en een route per afdeling;
 - betaalterminal: gekoppeld en online, of bewust "geen";
 - voorraad: aantal producten dat nog niet geteld is;
 - archief: laatste download;
-- https en `APP_URL` in orde.
+- https in orde.
 
 De lijst toont geen geheimen, paden of serverinstellingen.
 
-### C. Proefdraaien in drie fasen
-1. **Droog oefenen** na sluitingstijd, met het personeel:
-   - bestellen, keukenbon, afrekenen (cash en kaart met kleine bedragen), terugbetalen;
+### C. Proefdraaien
+1. **Droog oefenen** met de vrijwilligers en het personeel:
+   - bestellen, keukenbon, afrekenen, terugbetalen;
    - X- en Z-rapport.
-2. **Eén rustige avond naast je huidige manier van werken.** Wat met de oude kassa (of op
-   papier) gebeurt, blijft het officiële. HorecaPOS loopt mee en je vergelijkt aan het einde de
-   totalen.
-3. **Volledig in gebruik**, met het terugvalplan (E) bij de hand.
+2. **Eén rustige avond** naast je huidige manier van werken; aan het einde de totalen vergelijken.
+3. **Volledig in gebruik**, met het terugvalplan (E).
 
-Vóór fase 2 draai ik een **belastingstest** buiten de openingsuren (`scripts/loadtest.sh`, alleen
-lezen), om te zien hoe de hosting reageert op meerdere toestellen tegelijk.
+Vóór fase 2 doe ik een **belastingstest** buiten de openingsuren (`scripts/loadtest.sh`, alleen
+lezen).
 
-### D. Nulstelling na het proefdraaien (eenmalig)
-Na fase 1 (en eventueel 2) staan er proeftickets, een proef-Z-rapport en voorraadbewegingen in
-de database. Ik maak een **script dat je zelf in phpMyAdmin uitvoert**, en alleen als je dat
-wilt. Het werkt zo:
-- **Eerst** download je het archief van de proefperiode, als bewijs van wat er gewist wordt.
+### D. Nulstelling na het proefdraaien (eenmalig, alleen als je het wilt)
+Een script dat **jij** in phpMyAdmin uitvoert:
+- **Eerst** download je het archief van de proefperiode.
 - **Het script wist alleen transactiegegevens:**
-  - bestellingen en hun gebeurtenissen;
-  - tickets en betalingen;
+  - bestellingen, tickets en betalingen;
   - journaal en Z-rapporten;
   - kassalade;
   - terminalbetalingen;
   - printopdrachten;
   - voorraadbewegingen (de standen gaan terug naar 0).
-- **Het script behoudt alle instellingen:** catalogus, prijzen, personeel, rollen, zaalplan,
-  toestellen, printers, terminal, voorraadinstellingen en de audit-log.
-- Daarna begint de nummering opnieuw bij ticket 1 en Z 1, en start het journaal opnieuw.
-- **Weigert te werken** als er al een Z-rapport bestaat na de startdatum die je opgeeft. Zo kan
-  het nooit echte gegevens raken.
+- **Het script behoudt de rest:** catalogus, personeel, rollen, zaalplan, toestellen, printers,
+  terminal, voorraadinstellingen en de audit-log.
+- Daarna begint de nummering opnieuw bij 1.
+- **Weigert te werken** als er een Z-rapport bestaat na de startdatum die je opgeeft.
 - De nulstelling komt in de audit-log.
 
 ### E. Terugvalplan
-Een blad van één pagina om af te drukken en aan de toog te hangen:
-- **Internet weg:** de kassa toont "offline". Noteer op papier en geef het later in.
-- **Printer weg:** de bestelling staat op het keukenscherm; de reserveprinter neemt over.
-- **Terminal weg:** *Kaart manueel*, met de SumUp-app.
-- **Server weg:** papieren bonnen, en mij verwittigen.
-- **Terug naar vóór de update:** de back-up van stap 1 terugzetten en de Sprint 1-release
-  opnieuw uploaden. Dit gaat alleen vóór er echte verkopen in HorecaPOS staan.
+Een blad van één pagina voor aan de toog:
+- **internet weg:** noteer op papier en geef het later in;
+- **printer weg:** keukenscherm of reserveprinter;
+- **terminal weg:** *Kaart manueel*;
+- **server weg:** papieren bonnen;
+- **terug naar een vorige versie:** de back-up terugzetten en de vorige release uploaden.
 
 ### F. Kinderziektes
-Wat je tijdens het proefdraaien merkt, bundel ik in kleine updates. Waar het kan, zijn dat
-alleen bestanden, zonder databasewijziging.
+Wat je tijdens het proefdraaien merkt, bundel ik in kleine updates. Waar het kan, zijn dat alleen
+bestanden.
 
 ## 3. Beslissingen
 
 | Nr | Onderwerp | Voorstel | Alternatief |
 |---|---|---|---|
-| L1 | Update | **Eén gecombineerde update Sprint 1 → 8** | De zeven losse kits na elkaar |
-| L2 | Startcontrole | **Tabblad "Start" in Beheer, alleen lezen** | Alleen een papieren checklist |
-| L3 | Waar proefdraaien | **Op productie** (er is maar één database), in drie fasen | Een tweede hostingpakket als testomgeving (extra kosten) |
-| L4 | Proefgegevens | **Nulstellingsscript (D), met archief vooraf en een beveiliging tegen echte gegevens** | Proeftickets laten staan en de echte start markeren met een Z-rapport |
-| L5 | Btw bij de start | **0 % behouden tot de boekhouder bevestigt; de startcontrole blijft oranje** | Nu al de horecatarieven instellen (21 % dranken, 12 % eten ter plaatse, 6 % meenemen) |
-| L6 | GKS | **Starten als niet-GKS-kassa, met de vermelding op elk ticket, na bevestiging door de boekhouder** | Wachten op Sprint 6 (GKS 2.0) |
-| L7 | Fase 2 | **Eén avond naast de huidige manier van werken** | Meteen volledig overschakelen |
-| L8 | Belastingstest | **Verplicht vóór fase 2, buiten de openingsuren** | Overslaan |
+| L1 | Btw | **Instelling "btw-regime"; niet btw-plichtig verbergt alle btw** (code blijft) | Alles op 0 % laten en de btw zichtbaar houden |
+| L2 | Tekst onderaan het ticket | **"Betalingsbewijs — [naam] is niet btw-plichtig"** | Geen tekst |
+| L3 | Dagboek | **Omzet per categorie + betaalwijzen** | Per btw-label (alles 0 %) |
+| L4 | GKS | **Geen integratie; Sprint 6-voorstel en `FiscalDevice` blijven bewaard** | — |
+| L5 | Startcontrole | **Tabblad "Start" in Beheer, alleen lezen** | Alleen een papieren checklist |
+| L6 | Proefgegevens | **Nulstellingsscript (D), met archief vooraf en een beveiliging** | Proeftickets laten staan |
+| L7 | Proefdraaien | **Drie fasen, belastingstest vóór fase 2** | Meteen volledig |
 
 ## 4. Vragen aan jou
 
-1. Staan er nu **6** rijen in `POS_schema_migrations`? (phpMyAdmin → SQL:
-   `SELECT COUNT(*) FROM POS_schema_migrations;`)
-2. Hoe werk je **vandaag**: een andere kassa, SumUp alleen, of op papier? Dat bepaalt fase 2.
-3. Hoeveel **toestellen** komen er: kassa's (gsm/tablet), keukenscherm(en), printers?
-4. Wil je de **SumUp Solo** meteen gebruiken, of eerst alleen *Kaart manueel*?
-5. Heb je al antwoord van je **boekhouder** over btw (L5) en GKS (L6)?
-6. Is het tijdelijke controlebestand (`controle-tijdelijk-….php`) van de eerste installatie van de
-   server **verwijderd**? (Cyberduck → `public/`.)
-7. Welke **startdatum** heb je in gedachten?
+1. Zijn **alle** sprints online, **ook Sprint 8**? Dan geeft
+   `SELECT COUNT(*) FROM POS_schema_migrations;` het getal **24**.
+2. Wordt HorecaPOS **al echt gebruikt**, of zijn het nog proefgegevens? Dat bepaalt of D nodig is.
+3. Welke naam moet er op het ticket staan? De naam van de organisatie in HorecaPOS, of een
+   andere, bv. "VZW …"?
+4. Heb je het tijdelijke controlebestand (`controle-tijdelijk-….php` in `public/`) van de
+   server verwijderd?
 
 ## 5. Wat ik test
 
-- Gecombineerd script van een Sprint 1-database met een bestaande zaak naar Sprint 8:
-  - gegevens behouden;
-  - rechten per rol correct;
-  - 24 migraties geregistreerd;
-  - daarna werkt alles (bestellen, afrekenen, Z, voorraad, rapporten).
-- Startcontrole: elk punt groen, oranje en rood; alleen voor wie Beheer mag zien; geen geheimen
-  in de uitvoer.
+- Btw-regime:
+  - niet btw-plichtig: geen btw op ticket, printbon, catalogus en rapporten;
+  - nieuwe producten en CSV-import op 0 %;
+  - dagboek per categorie met dezelfde totalen als het Z-rapport;
+  - btw-plichtig: alles zoals nu (de bestaande tests blijven slagen);
+  - overschakelen geldt alleen voor nieuwe tickets;
+  - alleen de eigenaar kan het regime wijzigen, en de wijziging staat in de audit-log.
+- Startcontrole: elk punt groen, oranje en rood; alleen voor Beheer; geen geheimen.
 - Nulstelling:
-  - wist precies de transactietabellen en behoudt de rest;
+  - wist precies de transactietabellen;
   - weigert bij een Z-rapport na de startdatum;
-  - daarna begint de nummering bij 1;
-  - de journaalcontrole is OK;
-  - een nieuwe verkoop werkt.
-- Eind-tot-eind: de hele handleiding nagespeeld op een lokale kopie, vanaf een Sprint 1-database.
+  - daarna nummering vanaf 1, journaalcontrole OK en een nieuwe verkoop werkt.
+- Upgradepad van Sprint 8 naar de live-sprint.
