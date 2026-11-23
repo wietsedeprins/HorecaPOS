@@ -4,7 +4,7 @@
 
     var api = window.HorecaApi;
     var el = api.el;
-    var METHODS = { cash: 'Cash', card: 'Kaart', voucher: 'Bon', other: 'Overige' };
+    var METHODS = { cash: 'Cash', card: 'Kaart', voucher: 'Bon', other: 'Overige', tokens: 'Drankkaart' };
 
     function row(box, left, right, cls) {
         var r = el('div', null, 'r-row' + (cls ? ' ' + cls : ''));
@@ -52,7 +52,7 @@
         row(box, 'TOTAAL', api.euro(t.total_cents), 'r-strong r-big');
         if (t.rounding_cents) { row(box, 'Afronding cash', api.euro(t.rounding_cents)); row(box, 'Te betalen', api.euro(t.paid_cents), 'r-strong'); }
         t.payments.forEach(function (p) {
-            row(box, METHODS[p.method] || p.method, api.euro(p.amount_cents));
+            row(box, (METHODS[p.method] || p.method) + (p.tokens ? ' (' + p.tokens + ' vakjes)' : ''), api.euro(p.amount_cents));
             if (p.tendered_cents !== null && p.method === 'cash') { row(box, '  gegeven', api.euro(p.tendered_cents), 'r-small'); row(box, '  terug', api.euro(p.change_cents), 'r-small'); }
             if (p.tip_cents) { row(box, '  fooi', api.euro(p.tip_cents), 'r-small'); }
         });
@@ -95,7 +95,8 @@
             box.appendChild(el('hr'));
         }
         box.appendChild(el('div', 'Betaalwijzen', 'r-strong'));
-        r.payments.forEach(function (p) { row(box, (METHODS[p.method] || p.method) + ' (' + p.count + ')', api.euro(p.amount_cents)); });
+        if (r.prepaid_cents) { row(box, 'Voorverkoop drankkaart', api.euro(r.prepaid_cents)); }
+        r.payments.forEach(function (p) { row(box, (METHODS[p.method] || p.method) + ' (' + (p.tokens !== undefined ? p.tokens + ' vakjes' : p.count) + ')', api.euro(p.amount_cents)); });
         box.appendChild(el('hr'));
         var t = r.tickets;
         row(box, 'Verkooptickets', t.sale.count + (t.sale.count ? ' (#' + t.sale.first + '–' + t.sale.last + ')' : ''));

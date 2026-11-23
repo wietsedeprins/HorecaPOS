@@ -147,6 +147,9 @@ final class ReportService
         $rows[] = ['Verkoop', self::eur($report['sales']['total_cents'])];
         $rows[] = ['Terugbetalingen', self::eur(-$report['refunds']['total_cents'])];
         $rows[] = ['Netto omzet', self::eur($report['net_total_cents'])];
+        if (!empty($report['prepaid_cents'])) {
+            $rows[] = ['Voorverkoop drankkaarten (geen omzet)', self::eur($report['prepaid_cents'])];
+        }
         $rows[] = ['Afronding cash', self::eur($report['rounding_cents'])];
         $rows[] = ['Fooien (buiten omzet)', self::eur($report['tips_cents'])];
         $rows[] = [];
@@ -218,15 +221,26 @@ final class ReportService
         }
         ksort($vat, SORT_STRING);
         $payments = [];
-        foreach ($this->db->query("SELECT t.ticket_type, p.method, SUM(p.amount_cents) AS a, SUM(p.tip_cents) AS tip, COUNT(*) AS n
+        foreach ($this->db->query("SELECT t.ticket_type, p.method, SUM(p.amount_cents) AS a, SUM(p.tip_cents) AS tip, COUNT(*) AS n, SUM(p.tokens) AS tk
                                      FROM POS_ticket_payments p JOIN POS_tickets t ON t.organization_id = p.organization_id AND t.id = p.ticket_id
                                     WHERE $where GROUP BY t.ticket_type, p.method", $range)->fetchAll() as $r) {
             $sign = $r['ticket_type'] === 'refund' ? -1 : 1;
-            $payments[$r['method']] ??= ['method' => $r['method'], 'amount_cents' => 0, 'tip_cents' => 0, 'count' => 0];
+            $payments[$r['method']] ??= ['method' => $r['method'], 'amount_cents' => 0, 'tip_cents' => 0, 'count' => 0] + ($r['method'] === 'tokens' ? ['tokens' => 0] : []);
             $payments[$r['method']]['amount_cents'] += $sign * (int) $r['a'];
             $payments[$r['method']]['tip_cents'] += (int) $r['tip'];
             $payments[$r['method']]['count'] += (int) $r['n'];
+            if ($r['method'] === 'tokens') {
+                $payments['tokens']['tokens'] += $sign * (int) $r['tk'];
+            }
         }
+        // Sprint 9 (B1): verkoop van drankkaarten is voorverkoop, geen omzet.
+        $prepaid = (int) $this->db->query(
+            "SELECT COALESCE(SUM(IF(t.ticket_type = 'refund', -tl.total_cents, tl.total_cents)), 0)
+               FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
+               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
+              WHERE $where AND t.ticket_type IN ('sale', 'refund') AND ol.is_prepaid = 1",
+            $range,
+        )->fetchColumn();
         ksort($payments, SORT_STRING);
         $drawers = array_map(static fn (array $r): array => [
             'session_id' => (int) $r['id'], 'device' => $r['device_name'], 'opened_at' => $r['opened_at'], 'closed_at' => $r['closed_at'],
@@ -257,12 +271,15 @@ final class ReportService
 
         // Niet btw-plichtig: momentopname in het rapport (alleen dan een extra sleutel, zodat btw-plichtige rapporten gelijk blijven).
         $exempt = $this->settings->isExempt($org) ? ['vat_exempt' => true] : [];
+        if ($prepaid !== 0) {
+            $exempt['prepaid_cents'] = $prepaid;
+        }
 
         return $exempt + [
             'tickets' => $tickets,
             'sales' => ['gross_cents' => $sums['sale']['gross_cents'], 'discount_cents' => $sums['sale']['discount_cents'], 'total_cents' => $sums['sale']['total_cents']],
             'refunds' => ['total_cents' => $sums['refund']['total_cents']],
-            'net_total_cents' => $sums['sale']['total_cents'] - $sums['refund']['total_cents'],
+            'net_total_cents' => $sums['sale']['total_cents'] - $sums['refund']['total_cents'] - $prepaid,
             'rounding_cents' => $sums['sale']['rounding_cents'] - $sums['refund']['rounding_cents'],
             'tips_cents' => $sums['sale']['tip_cents'],
             'vat' => array_values($vat),

@@ -6,7 +6,7 @@
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
     var state = { msg: null, location: null, kind: 'overview', bound: false, productSort: 'total', exempt: false };
-    var METHODS = { cash: 'Cash', card_terminal: 'Kaart (terminal)', card_manual: 'Kaart (manueel)', voucher: 'Bon', other: 'Overige', card: 'Kaart' };
+    var METHODS = { cash: 'Cash', card_terminal: 'Kaart (terminal)', card_manual: 'Kaart (manueel)', voucher: 'Bon', other: 'Overige', card: 'Kaart', tokens: 'Drankkaart (vakjes)' };
     var DAYS = ['', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 
     function fail(err) { api.message(state.msg, api.errorText(err)); }

@@ -12,7 +12,7 @@ use DateTimeZone;
  */
 final class Layouts
 {
-    private const METHODS = ['cash' => 'Cash', 'card' => 'Kaart', 'voucher' => 'Bon', 'other' => 'Overige'];
+    private const METHODS = ['cash' => 'Cash', 'card' => 'Kaart', 'voucher' => 'Bon', 'other' => 'Overige', 'tokens' => 'Drankkaart'];
 
     public function __construct(private int $columns, private bool $cutter, private string $timezone = 'Europe/Brussels')
     {
@@ -112,7 +112,7 @@ final class Layouts
             $p->row('Afronding cash', self::euro($t['rounding_cents']))->bold()->row('Te betalen', self::euro($t['paid_cents']))->bold(false);
         }
         foreach ($t['payments'] as $pay) {
-            $p->row(self::METHODS[$pay['method']] ?? $pay['method'], self::euro($pay['amount_cents']));
+            $p->row((self::METHODS[$pay['method']] ?? $pay['method']) . (isset($pay['tokens']) ? ' (' . $pay['tokens'] . ' vakjes)' : ''), self::euro($pay['amount_cents']));
             if ($pay['method'] === 'cash' && $pay['tendered_cents'] !== null) {
                 $p->row('  gegeven', self::euro($pay['tendered_cents']))->row('  terug', self::euro((int) $pay['change_cents']));
             }
@@ -150,12 +150,15 @@ final class Layouts
             ->bold()->row('NETTO OMZET', self::euro($r['net_total_cents']))->bold(false)
             ->row('Afronding cash', self::euro($r['rounding_cents']))
             ->row('Fooien', self::euro($r['tips_cents']));
+        if (!empty($r['prepaid_cents'])) {
+            $p->row('Voorverkoop drankkaart', self::euro($r['prepaid_cents']));
+        }
         $p->rule();
         foreach (empty($r['vat_exempt']) ? $r['vat'] : [] as $v) {
             $p->row('Btw ' . $v['tax_label'] . ' ' . self::rate($v['tax_rate_basis_points']), self::euro($v['vat_cents']));
         }
         foreach ($r['payments'] as $pay) {
-            $p->row((self::METHODS[$pay['method']] ?? $pay['method']) . ' (' . $pay['count'] . ')', self::euro($pay['amount_cents']));
+            $p->row((self::METHODS[$pay['method']] ?? $pay['method']) . ' (' . (isset($pay['tokens']) ? $pay['tokens'] . ' vakjes' : $pay['count']) . ')', self::euro($pay['amount_cents']));
         }
         $p->rule();
         $t = $r['tickets'];

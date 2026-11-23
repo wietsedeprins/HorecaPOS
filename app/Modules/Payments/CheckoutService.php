@@ -10,6 +10,7 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Input;
 use App\Core\Http\ValidationException;
 use App\Core\Uuid;
+use App\Modules\Club\ClubRepository;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Cash\CashService;
@@ -33,7 +34,7 @@ use PDOException;
  */
 final class CheckoutService
 {
-    public const METHODS = ['cash', 'card', 'voucher', 'other'];
+    public const METHODS = ['cash', 'card', 'voucher', 'other', 'tokens'];
     private const MAX_LINES = 200;
     private const MAX_CENTS = 10_000_000;
 
@@ -51,6 +52,7 @@ final class CheckoutService
         private TicketView $view,
         private TerminalService $terminals,
         private OrganizationSettings $settings,
+        private ClubRepository $club,
     ) {
     }
 
@@ -162,7 +164,7 @@ final class CheckoutService
             if ($hasDiscount && array_sum(array_column($lines, 'discount_cents')) === 0) {
                 $hasDiscount = false;
             }
-            [$payments, $rounding] = $this->settle($total, $rawPayments);
+            [$payments, $rounding] = $this->settle($total, $rawPayments, $this->tokenInfo($device, $lines));
             // Kaart via de terminal (Sprint 7): alleen een geslaagde, nog vrije terminalbetaling met
             // exact dit bedrag; vergrendeld tot het ticket er is (dezelfde transactie).
             $seenTerminal = [];
@@ -248,6 +250,17 @@ final class CheckoutService
             $total = array_sum(array_column($lines, 'total_cents'));
             $amount = $method === 'cash' ? TicketMath::roundCash($total) : $total;
             $payments = [['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => null, 'change_cents' => null, 'tip_cents' => 0, 'reference' => null]];
+            if ($method === 'tokens') {
+                // Sprint 9: vakjes teruggeven kan alleen voor een ticket dat met vakjes betaald werd, en alleen voor regels met vakjes.
+                if (!in_array('tokens', array_column($this->tickets->payments($org, $original['id']), 'method'), true)) {
+                    throw ValidationException::field('method', 'Dit ticket werd niet met een drankkaart betaald.');
+                }
+                $info = $this->tokenInfo($device, $lines);
+                if ($info['amount'] !== $total) {
+                    throw ValidationException::field('method', 'Niet alle regels kunnen in vakjes terugbetaald worden. Kies een andere manier.');
+                }
+                $payments[0]['tokens'] = $info['tokens'];
+            }
             if ($terminalRefund !== null) {
                 if ($terminalRefund['amount_cents'] !== $amount) {
                     throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Betaalterminal.');
@@ -412,10 +425,35 @@ final class CheckoutService
                 'unit_gross_cents' => $unit, 'gross_cents' => $gross, 'discount_cents' => 0, 'total_cents' => $gross,
                 'tax_label' => $r['tax_label'], 'tax_rate_basis_points' => (int) $r['tax_rate_basis_points'],
                 'line_discount' => $s['discount'] ?? null,
+                'token_count' => $r['token_count'] !== null ? (int) $r['token_count'] : null, 'is_prepaid' => (bool) $r['is_prepaid'],
             ];
         }
 
         return $lines;
+    }
+
+    /**
+     * Sprint 9 (B1): wat de drankkaart op deze regels kan betalen. Alleen regels met vakjes (geen
+     * verkoop van een drankkaart); bedrag = het eurobedrag van die regels (na korting).
+     *
+     * @param list<array<string, mixed>> $lines
+     * @return array{amount: int, tokens: int, enabled: bool}
+     */
+    private function tokenInfo(array $device, array $lines): array
+    {
+        $enabled = $this->club->tokenValue($device['organization_id'], $device['location_id']) !== null;
+        $tokenCounts = $this->tickets->tokenCounts($device['organization_id'], array_column($lines, 'order_line_id'));
+        $amount = 0;
+        $tokens = 0;
+        foreach ($lines as $l) {
+            $t = $tokenCounts[$l['order_line_id']] ?? null;
+            if ($enabled && $t !== null) {
+                $amount += $l['total_cents'];
+                $tokens += $t * $l['quantity'];
+            }
+        }
+
+        return ['amount' => $amount, 'tokens' => $tokens, 'enabled' => $enabled];
     }
 
     /**
@@ -449,15 +487,16 @@ final class CheckoutService
      * @param list<mixed> $raw
      * @return array{0: list<array<string, mixed>>, 1: int} betalingen en afronding
      */
-    private function settle(int $total, array $raw): array
+    private function settle(int $total, array $raw, array $tokenInfo = ['amount' => 0, 'tokens' => 0]): array
     {
+        $tokensSeen = false;
         $payments = [];
         $errors = [];
         $cashIndex = null;
         foreach ($raw as $i => $p) {
             $in = new Input(is_array($p) ? $p : []);
             $method = $in->oneOf('method', self::METHODS, true);
-            $amount = $in->int('amount_cents', $method !== 'cash', 0, self::MAX_CENTS);
+            $amount = $in->int('amount_cents', $method !== 'cash' && $method !== 'tokens', 0, self::MAX_CENTS);
             $tendered = $in->int('tendered_cents', false, 0, self::MAX_CENTS);
             $tip = $in->int('tip_cents', false, 0, self::MAX_CENTS) ?? 0;
             $reference = $in->string('reference', false, 40);
@@ -479,6 +518,8 @@ final class CheckoutService
             } elseif ($tendered !== null) {
                 $errors["payments.$i.tendered_cents"] = 'Alleen bij cash.';
                 continue;
+            } elseif ($method === 'tokens' && $amount === null) {
+                $amount = $tokenInfo['amount'];
             } elseif ((int) $amount === 0) {
                 $errors["payments.$i.amount_cents"] = 'Bedrag moet groter dan 0 zijn.';
                 continue;
@@ -487,7 +528,31 @@ final class CheckoutService
                 $errors["payments.$i.terminal_payment_uuid"] = 'Alleen bij een kaartbetaling.';
                 continue;
             }
-            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference, 'terminal_uuid' => $terminalUuid];
+            $tokens = null;
+            if ($method === 'tokens') {
+                // Sprint 9 (B1): de drankkaart dekt precies de regels met vakjes; de kassa rekent het bedrag niet zelf uit.
+                if ($tokensSeen) {
+                    $errors["payments.$i.method"] = 'Maximaal één drankkaartbetaling per ticket.';
+                    continue;
+                }
+                $tokensSeen = true;
+                if ($tokenInfo['amount'] === 0) {
+                    $errors["payments.$i.method"] = $tokenInfo['enabled'] ?? true
+                        ? 'Niets op dit ticket kan met een drankkaart betaald worden.'
+                        : 'De drankkaart wordt in deze vestiging niet gebruikt (Beheer → Start).';
+                    continue;
+                }
+                if ($tip !== 0) {
+                    $errors["payments.$i.tip_cents"] = 'Geen fooi op een drankkaart.';
+                    continue;
+                }
+                if ($amount !== $tokenInfo['amount']) {
+                    $errors["payments.$i.amount_cents"] = sprintf('Met de drankkaart: %d vakjes (%s).', $tokenInfo['tokens'], self::euro($tokenInfo['amount']));
+                    continue;
+                }
+                $tokens = $tokenInfo['tokens'];
+            }
+            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference, 'terminal_uuid' => $terminalUuid, 'tokens' => $tokens];
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
@@ -544,6 +609,8 @@ final class CheckoutService
             'cash_session_id' => $sessionId, 'issued_by_user_id' => $staff['id'], 'issued_by_device_id' => $device['id'],
             'journal_seq' => $position['seq'], 'fiscal_mode' => $this->fiscal->mode(),
             'vat_regime' => $this->settings->get($org)['vat_regime'],
+            // Sprint 9: evenement (bij een terugbetaling dat van het oorspronkelijke ticket).
+            'event_id' => $refundOf !== null ? ($this->tickets->find($org, $refundOf)['event_id'] ?? null) : ($this->club->activeEvent($org, $device['location_id'])['id'] ?? null),
         ]);
         foreach ($lines as $l) {
             $this->tickets->insertLine($org, $ticketId, $l);

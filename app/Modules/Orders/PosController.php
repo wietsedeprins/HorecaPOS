@@ -67,6 +67,12 @@ final class PosController
         return JsonResponse::data($this->orders->moveOrder($this->posDevice($request), $request->attribute('staff'), $uuid, (int) $tableId));
     }
 
+    /** Sprint 9: ledenprijs aan/uit voor nieuwe regels van deze bestelling. */
+    public function member(Request $request, string $uuid): JsonResponse
+    {
+        return JsonResponse::data($this->orders->setMember($this->posDevice($request), $request->attribute('staff'), $uuid, ($request->all()['is_member'] ?? false) === true));
+    }
+
     /** Tafels samenvoegen zonder af te rekenen: de bestelling {uuid} krijgt alles van source_uuid. */
     public function merge(Request $request, string $uuid): JsonResponse
     {

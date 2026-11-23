@@ -378,6 +378,9 @@ final class CatalogService
             'tax_label_take_away' => $exempt ? 'D' : $in->oneOf('tax_label_take_away', Vat::LABELS, true),
             'color' => $this->color($in, 'color'),
             'sort_order' => $in->int('sort_order', false, 0, 65535) ?? 0,
+            // Sprint 9: drankkaart (voorverkoop) en alleen tijdens evenementen.
+            'is_token_card' => $this->bool($in, $data, 'is_token_card', false),
+            'only_in_events' => $this->bool($in, $data, 'only_in_events', false),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];
@@ -413,6 +416,8 @@ final class CatalogService
                 'price_cents' => $v->int('price_cents', true, 0, self::MAX_PRICE_CENTS),
                 'take_away_price_cents' => $v->int('take_away_price_cents', false, 0, self::MAX_PRICE_CENTS),
                 'plu' => $v->string('plu', false, 20),
+                'token_count' => $v->int('token_count', false, 1, 1000),
+                'member_price_cents' => $v->int('member_price_cents', false, 0, self::MAX_PRICE_CENTS),
             ];
             $this->validateNested($v, "variants.$i");
             if ($variant['id'] !== null && !isset($existing[$variant['id']])) {

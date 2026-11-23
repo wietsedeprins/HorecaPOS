@@ -18,7 +18,7 @@ final class ActivityService
 
     /** Soorten om op te filteren → gebeurtenissen (bestellingen) en audit-acties. */
     public const GROUPS = [
-        'orders' => ['events' => ['order.opened', 'send.created', 'order.moved', 'order.merged', 'order.merged_in', 'send.status'], 'audit' => ['print.reprint']],
+        'orders' => ['events' => ['order.opened', 'send.created', 'order.moved', 'order.member', 'order.merged', 'order.merged_in', 'send.status'], 'audit' => ['print.reprint']],
         'voids' => ['events' => ['line.voided', 'order.cancelled'], 'audit' => ['approval.failed']],
         'payments' => ['events' => ['order.paid', 'order.closed'], 'audit' => ['ticket.refund', 'ticket.discount', 'terminal.refund', 'terminal.payment_resolved']],
         'cash' => ['events' => [], 'audit' => ['cash.paid_in', 'cash.paid_out', 'cash.no_sale', 'cash.opened', 'cash.closed', 'report.z']],
@@ -248,6 +248,7 @@ final class ActivityService
             'send.status' => 'Status ' . ($r['area'] ?? '') . ': ' . ($status[$p['from'] ?? ''] ?? '?') . ' → ' . ($status[$p['to'] ?? ''] ?? '?'),
             'line.voided' => 'Regel geannuleerd: ' . $line . ' — "' . ($p['reason'] ?? $r['void_reason'] ?? '') . '"' . ($r['approver'] && $r['approver'] !== $r['who'] ? ' (goedgekeurd door ' . $r['approver'] . ')' : ''),
             'order.cancelled' => 'Bestelling geannuleerd — "' . ($p['reason'] ?? '') . '"',
+            'order.member' => !empty($p['is_member']) ? 'Ledenprijs aangezet' : 'Ledenprijs uitgezet',
             'order.moved' => 'Verplaatst van tafel ' . ($tables[(int) ($p['from'] ?? 0)] ?? '?') . ' naar tafel ' . ($tables[(int) ($p['to'] ?? 0)] ?? '?'),
             'order.merged' => 'Samengevoegd bij een andere tafel',
             'order.merged_in' => 'Andere tafel hierbij gevoegd',

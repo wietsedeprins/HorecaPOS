@@ -115,7 +115,7 @@ final class CatalogRepository
     public function findProduct(int $organizationId, int $id): ?array
     {
         $row = $this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events
                FROM POS_products WHERE organization_id = ? AND id = ?',
             [$organizationId, $id],
         )->fetch();
@@ -132,9 +132,10 @@ final class CatalogRepository
     public function createProduct(int $organizationId, array $p): int
     {
         $this->db->query(
-            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$organizationId, $p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order']],
+            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, is_token_card, only_in_events)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$organizationId, $p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false)],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -144,9 +145,11 @@ final class CatalogRepository
     public function updateProduct(int $organizationId, int $id, array $p): void
     {
         $this->db->query(
-            'UPDATE POS_products SET category_id = ?, production_area_id = ?, name = ?, button_label = ?, description = ?, tax_label_eat_in = ?, tax_label_take_away = ?, color = ?, sort_order = ?
+            'UPDATE POS_products SET category_id = ?, production_area_id = ?, name = ?, button_label = ?, description = ?, tax_label_eat_in = ?, tax_label_take_away = ?, color = ?, sort_order = ?,
+                    is_token_card = ?, only_in_events = ?
               WHERE organization_id = ? AND id = ?',
-            [$p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'], $organizationId, $id],
+            [$p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), $organizationId, $id],
         );
     }
 
@@ -161,7 +164,7 @@ final class CatalogRepository
     public function variantsOfProduct(int $organizationId, int $productId): array
     {
         $rows = $this->db->query(
-            'SELECT id, name, price_cents, take_away_price_cents, plu, sort_order, status FROM POS_product_variants WHERE organization_id = ? AND product_id = ?',
+            'SELECT id, name, price_cents, take_away_price_cents, plu, sort_order, status, token_count, member_price_cents FROM POS_product_variants WHERE organization_id = ? AND product_id = ?',
             [$organizationId, $productId],
         )->fetchAll();
         $out = [];
@@ -194,8 +197,8 @@ final class CatalogRepository
     public function createVariant(int $organizationId, int $productId, array $v, int $sortOrder): int
     {
         $this->db->query(
-            'INSERT INTO POS_product_variants (organization_id, product_id, name, price_cents, take_away_price_cents, plu, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$organizationId, $productId, $v['name'], $v['price_cents'], $v['take_away_price_cents'], $v['plu'], $sortOrder],
+            'INSERT INTO POS_product_variants (organization_id, product_id, name, price_cents, take_away_price_cents, plu, sort_order, token_count, member_price_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$organizationId, $productId, $v['name'], $v['price_cents'], $v['take_away_price_cents'], $v['plu'], $sortOrder, $v['token_count'] ?? null, $v['member_price_cents'] ?? null],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -205,9 +208,9 @@ final class CatalogRepository
     public function updateVariant(int $organizationId, int $id, array $v, int $sortOrder): void
     {
         $this->db->query(
-            "UPDATE POS_product_variants SET name = ?, price_cents = ?, take_away_price_cents = ?, plu = ?, sort_order = ?, status = 'active'
+            "UPDATE POS_product_variants SET name = ?, price_cents = ?, take_away_price_cents = ?, plu = ?, sort_order = ?, status = 'active', token_count = ?, member_price_cents = ?
               WHERE organization_id = ? AND id = ?",
-            [$v['name'], $v['price_cents'], $v['take_away_price_cents'], $v['plu'], $sortOrder, $organizationId, $id],
+            [$v['name'], $v['price_cents'], $v['take_away_price_cents'], $v['plu'], $sortOrder, $v['token_count'] ?? null, $v['member_price_cents'] ?? null, $organizationId, $id],
         );
     }
 
@@ -333,15 +336,15 @@ final class CatalogRepository
     public function full(int $organizationId): array
     {
         $products = $this->ints($this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events
                FROM POS_products WHERE organization_id = ? ORDER BY sort_order, name, id',
             [$organizationId],
-        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order']);
+        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order'], ['is_token_card', 'only_in_events']);
         $variants = $this->ints($this->db->query(
-            'SELECT id, product_id, name, price_cents, take_away_price_cents, plu, sort_order, status
+            'SELECT id, product_id, name, price_cents, take_away_price_cents, plu, sort_order, status, token_count, member_price_cents
                FROM POS_product_variants WHERE organization_id = ? ORDER BY sort_order, id',
             [$organizationId],
-        )->fetchAll(), ['id', 'product_id', 'price_cents', 'take_away_price_cents', 'sort_order']);
+        )->fetchAll(), ['id', 'product_id', 'price_cents', 'take_away_price_cents', 'sort_order', 'token_count', 'member_price_cents']);
         $settings = $this->ints($this->db->query(
             'SELECT variant_id, location_id, price_cents, is_available FROM POS_variant_location_settings WHERE organization_id = ?',
             [$organizationId],

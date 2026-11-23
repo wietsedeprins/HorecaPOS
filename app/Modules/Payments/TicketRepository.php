@@ -40,11 +40,11 @@ final class TicketRepository
     {
         $this->db->query(
             'INSERT INTO POS_tickets (uuid, organization_id, location_id, business_date, ticket_type, number, refund_of_ticket_id, gross_cents, discount_cents, total_cents,
-                    rounding_cents, tip_cents, reason, approved_by_user_id, cash_session_id, issued_by_user_id, issued_by_device_id, issued_at, journal_seq, fiscal_mode, vat_regime)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    rounding_cents, tip_cents, reason, approved_by_user_id, cash_session_id, issued_by_user_id, issued_by_device_id, issued_at, journal_seq, fiscal_mode, vat_regime, event_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$t['uuid'], $t['organization_id'], $t['location_id'], $t['business_date'], $t['ticket_type'], $t['number'], $t['refund_of_ticket_id'],
                 $t['gross_cents'], $t['discount_cents'], $t['total_cents'], $t['rounding_cents'], $t['tip_cents'], $t['reason'], $t['approved_by_user_id'],
-                $t['cash_session_id'], $t['issued_by_user_id'], $t['issued_by_device_id'], $this->now(), $t['journal_seq'], $t['fiscal_mode'], $t['vat_regime'] ?? null],
+                $t['cash_session_id'], $t['issued_by_user_id'], $t['issued_by_device_id'], $this->now(), $t['journal_seq'], $t['fiscal_mode'], $t['vat_regime'] ?? null, $t['event_id'] ?? null],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -77,8 +77,8 @@ final class TicketRepository
     public function insertPayment(int $org, int $ticketId, array $p): void
     {
         $this->db->query(
-            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tendered_cents, change_cents, tip_cents, reference, terminal_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference'], $p['terminal_payment_id'] ?? null],
+            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tokens, tendered_cents, change_cents, tip_cents, reference, terminal_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['method'] === 'tokens' ? (int) ($p['tokens'] ?? 0) : null, $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference'], $p['terminal_payment_id'] ?? null],
         );
     }
 
@@ -137,12 +137,13 @@ final class TicketRepository
     /** @return list<array<string, mixed>> */
     public function payments(int $org, int $ticketId): array
     {
+        // 'tokens' alleen bij een drankkaartbetaling (Sprint 9): zo blijft de journaalinhoud van oudere tickets ongewijzigd.
         return array_map(static fn (array $r): array => [
             'method' => $r['method'], 'amount_cents' => (int) $r['amount_cents'],
             'tendered_cents' => $r['tendered_cents'] !== null ? (int) $r['tendered_cents'] : null,
             'change_cents' => $r['change_cents'] !== null ? (int) $r['change_cents'] : null,
             'tip_cents' => (int) $r['tip_cents'], 'reference' => $r['reference'],
-        ], $this->db->query('SELECT method, amount_cents, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
+        ] + ($r['method'] === 'tokens' ? ['tokens' => (int) $r['tokens']] : []), $this->db->query('SELECT method, amount_cents, tokens, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
     }
 
     /**
@@ -198,6 +199,28 @@ final class TicketRepository
     }
 
     /**
+     * Vakjes per stuk van bestelregels (alleen regels die met een drankkaart betaald kunnen worden).
+     *
+     * @param list<int> $orderLineIds
+     * @return array<int, int> order_line_id => vakjes per stuk
+     */
+    public function tokenCounts(int $org, array $orderLineIds): array
+    {
+        if ($orderLineIds === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->query(
+            'SELECT id, token_count FROM POS_order_lines WHERE organization_id = ? AND is_prepaid = 0 AND token_count IS NOT NULL AND id IN (' . implode(',', array_fill(0, count($orderLineIds), '?')) . ')',
+            array_merge([$org], $orderLineIds),
+        )->fetchAll() as $r) {
+            $out[(int) $r['id']] = (int) $r['token_count'];
+        }
+
+        return $out;
+    }
+
+    /**
      * Bestelregels voor afrekenen, met de bestelling. Vergrendelt de bestellingen (FOR UPDATE)
      * t.o.v. gelijktijdig annuleren.
      *
@@ -216,6 +239,7 @@ final class TicketRepository
         }
         $rows = $this->db->query(
             "SELECT l.id, l.order_id, l.product_name, l.variant_name, l.quantity, l.unit_price_cents, l.modifiers_price_cents, l.tax_label, l.tax_rate_basis_points, l.voided_at,
+                    l.token_count, l.is_prepaid,
                     o.location_id, o.status AS order_status, o.order_number,
                     (SELECT GROUP_CONCAT(m.name ORDER BY m.modifier_id SEPARATOR ', ') FROM POS_order_line_modifiers m WHERE m.organization_id = l.organization_id AND m.line_id = l.id) AS modifiers_text
                FROM POS_order_lines l JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
@@ -279,8 +303,8 @@ final class TicketRepository
     private function cast(array $row): array
     {
         foreach (['id', 'organization_id', 'location_id', 'number', 'refund_of_ticket_id', 'gross_cents', 'discount_cents', 'total_cents', 'rounding_cents', 'tip_cents',
-            'approved_by_user_id', 'cash_session_id', 'issued_by_user_id', 'issued_by_device_id', 'journal_seq'] as $k) {
-            if ($row[$k] !== null) {
+            'approved_by_user_id', 'cash_session_id', 'issued_by_user_id', 'issued_by_device_id', 'journal_seq', 'event_id'] as $k) {
+            if (($row[$k] ?? null) !== null) {
                 $row[$k] = (int) $row[$k];
             }
         }

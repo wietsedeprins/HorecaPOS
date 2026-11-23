@@ -1,6 +1,12 @@
 # Sprint 9 en 10: functies voor verenigingen (B) en SaaS (A): voorstel
 
-Status: **voorstel, wacht op akkoord**.
+Status: **goedgekeurd (2026-11-23)**: M1–M10. Antwoorden van de uitbater:
+- drankkaart met **vakjes van € 1,00**;
+- evenementen: fuif, festival, kleine drinks, teambuildings, kwissen …;
+- ledenprijzen: nog niet zeker → wordt gebouwd, maar staat **standaard uit** (aan te zetten per
+  organisatie);
+- hosting: beslist de uitbater na de vergelijking (Sprint 10);
+- abonnementen via **Mollie**; adres `app.omewiet.be`.
 
 De uitbater wil beide. Voorstel: **eerst B (Sprint 9), dan A (Sprint 10)**.
 - **B** kan op de huidige hosting en maakt HorecaPOS aantrekkelijk voor de doelgroep.

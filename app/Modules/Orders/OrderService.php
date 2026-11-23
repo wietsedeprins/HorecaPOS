@@ -10,6 +10,7 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Input;
 use App\Core\Http\ValidationException;
 use App\Core\Uuid;
+use App\Modules\Club\ClubRepository;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Catalog\TaxRateRepository;
@@ -38,6 +39,7 @@ final class OrderService
         private \App\Modules\Printing\PrintService $printing,
         private ClockInterface $clock,
         private \App\Modules\Stock\StockService $stock,
+        private ClubRepository $club,
     ) {
     }
 
@@ -124,7 +126,7 @@ final class OrderService
                     throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
                 }
 
-                $lines = $this->priceLines($device, $order['service_mode'], $rawLines, $rates);
+                $lines = $this->priceLines($device, $order, $rawLines, $rates);
                 $batchId = $this->orders->insertBatch(Uuid::toBinary($batchUuid), $org, $order['id'], $staff['id'], $device['id']);
 
                 // Per afdeling en gang één verzending (= één keukenbon / KDS-kaartje).
@@ -175,6 +177,7 @@ final class OrderService
         $tableId = $in->int('table_id', $type === 'table', 1);
         $covers = $in->int('covers', false, 1, 99);
         $note = $in->string('note', false, 200);
+        $isMember = ($meta['is_member'] ?? false) === true;
         try {
             $in->validate();
         } catch (ValidationException $e) {
@@ -196,6 +199,7 @@ final class OrderService
             'business_date' => $businessDate, 'order_number' => $number, 'order_type' => $type,
             'service_mode' => $type === 'take_away' ? 'take_away' : 'eat_in', 'table_id' => $tableId,
             'covers' => $covers, 'note' => $note, 'user_id' => $staff['id'], 'device_id' => $device['id'],
+            'is_member' => $isMember && $this->club->memberPricesEnabled($device['organization_id']),
         ]);
         $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => $type]);
 
@@ -209,9 +213,13 @@ final class OrderService
      * @param array<string, array{rate_basis_points: int, description: string}> $rates
      * @return list<array<string, mixed>>
      */
-    private function priceLines(array $device, string $serviceMode, array $rawLines, array $rates): array
+    private function priceLines(array $device, array $order, array $rawLines, array $rates): array
     {
         $org = $device['organization_id'];
+        $serviceMode = (string) $order['service_mode'];
+        // Sprint 9: evenementprijs > ledenprijs > prijs van de vestiging > basisprijs.
+        $event = $this->club->activeEvent($org, $device['location_id']);
+        $member = $order['is_member'] && $this->club->memberPricesEnabled($org);
         $out = [];
         $errors = [];
         foreach ($rawLines as $i => $raw) {
@@ -229,7 +237,7 @@ final class OrderService
                 }
                 continue;
             }
-            $v = $this->orders->variantForSale($org, (int) $variantId, $device['location_id']);
+            $v = $this->orders->variantForSale($org, (int) $variantId, $device['location_id'], $event['id'] ?? null);
             if ($v === null || $v['variant_status'] !== 'active' || $v['product_status'] !== 'active' || !(bool) $v['category_active']) {
                 $errors["lines.$i.variant_id"] = 'Product niet (meer) beschikbaar in de catalogus.';
                 continue;
@@ -237,6 +245,10 @@ final class OrderService
             $label = $v['variant_name'] !== null ? $v['product_name'] . ' ' . $v['variant_name'] : $v['product_name'];
             if ($v['is_available'] !== null && !(bool) $v['is_available']) {
                 $errors["lines.$i.variant_id"] = "Uitverkocht: $label.";
+                continue;
+            }
+            if ((bool) $v['only_in_events'] && $v['in_event'] === null) {
+                $errors["lines.$i.variant_id"] = "Alleen te koop tijdens een evenement: $label.";
                 continue;
             }
 
@@ -275,6 +287,13 @@ final class OrderService
             if ($serviceMode === 'take_away' && $v['take_away_price_cents'] !== null) {
                 $price = (int) $v['take_away_price_cents'];
             }
+            $source = 'normal';
+            if ($v['in_event'] !== null && $v['event_price_cents'] !== null) {
+                [$price, $source] = [(int) $v['event_price_cents'], 'event'];
+            } elseif ($member && $v['member_price_cents'] !== null) {
+                [$price, $source] = [(int) $v['member_price_cents'], 'member'];
+            }
+            $prepaid = (bool) $v['is_token_card'];
             $taxLabel = $serviceMode === 'take_away' ? (string) $v['tax_label_take_away'] : (string) $v['tax_label_eat_in'];
             if (!isset($rates[$taxLabel])) {
                 throw new RuntimeException("Geen geldig btw-tarief voor label $taxLabel.");
@@ -292,6 +311,9 @@ final class OrderService
                 'note' => $note,
                 'course' => $course,
                 'production_area_id' => $v['production_area_id'] !== null ? (int) $v['production_area_id'] : null,
+                'price_source' => $source,
+                'token_count' => !$prepaid && $v['token_count'] !== null ? (int) $v['token_count'] : null,
+                'is_prepaid' => $prepaid,
             ];
         }
         if ($errors !== []) {
@@ -422,6 +444,33 @@ final class OrderService
                 throw HttpException::conflict('table_occupied', 'Aan die tafel loopt al een bestelling.');
             }
             throw $e;
+        }
+
+        return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Sprint 9 (B3): ledenprijs aan of uit voor deze bestelling. Geldt voor regels die daarna
+     * verstuurd worden; verstuurde regels houden hun prijs (momentopname).
+     *
+     * @return array<string, mixed>
+     */
+    public function setMember(array $device, array $staff, string $uuid, bool $isMember): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $org = $device['organization_id'];
+        if (!$this->club->memberPricesEnabled($org)) {
+            throw HttpException::conflict('member_prices_off', 'Ledenprijzen staan uit (Beheer → Start).');
+        }
+        $order = $this->orderAtDevice($device, $uuid);
+        if ($order['status'] !== 'open') {
+            throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+        }
+        if ($order['is_member'] !== $isMember) {
+            $this->db->transaction(function () use ($org, $device, $staff, $order, $isMember): void {
+                $this->db->query('UPDATE POS_orders SET is_member = ? WHERE organization_id = ? AND id = ?', [(int) $isMember, $org, $order['id']]);
+                $this->orders->event($org, $device['location_id'], 'order.member', $order['id'], null, null, $staff['id'], $device['id'], ['is_member' => $isMember]);
+            });
         }
 
         return $this->orders->orderView($org, $order['id']);

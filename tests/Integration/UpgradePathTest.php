@@ -20,6 +20,7 @@ final class UpgradePathTest extends DatabaseTestCase
     private const LAST_SPRINT_5 = '2026_11_22_000001_create_printing';
     private const LAST_SPRINT_7 = '2026_11_23_000001_create_terminal_payments';
     private const LAST_SPRINT_8 = '2026_11_23_000002_create_stock';
+    private const LAST_LIVE = '2026_11_23_000003_add_vat_regime';
 
     protected function tearDown(): void
     {
@@ -41,11 +42,13 @@ final class UpgradePathTest extends DatabaseTestCase
         $sprint5 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_4) > 0 && strcmp($v, self::LAST_SPRINT_5) <= 0, ARRAY_FILTER_USE_KEY);
         $sprint7 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_5) > 0 && strcmp($v, self::LAST_SPRINT_7) <= 0, ARRAY_FILTER_USE_KEY);
         $sprint8 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_7) > 0 && strcmp($v, self::LAST_SPRINT_8) <= 0, ARRAY_FILTER_USE_KEY);
-        $live = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_8) > 0, ARRAY_FILTER_USE_KEY);
+        $live = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_SPRINT_8) > 0 && strcmp($v, self::LAST_LIVE) <= 0, ARRAY_FILTER_USE_KEY);
+        $sprint9 = array_filter($all, static fn (string $v): bool => strcmp($v, self::LAST_LIVE) > 0, ARRAY_FILTER_USE_KEY);
         self::assertCount(1, $sprint5);
         self::assertCount(1, $sprint7);
         self::assertCount(1, $sprint8);
         self::assertCount(1, $live);
+        self::assertCount(1, $sprint9);
         self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
@@ -62,7 +65,7 @@ final class UpgradePathTest extends DatabaseTestCase
         $this->runScript(Migrator::buildManualScript($sprint2));
 
         $migrator = new Migrator($pdo, $dir);
-        self::assertSame(array_merge(array_keys($sprint3), array_keys($sprint4), array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live)), array_keys($migrator->pending()), 'Na de Sprint 2-update staan alleen de latere migraties nog open');
+        self::assertSame(array_merge(array_keys($sprint3), array_keys($sprint4), array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()), 'Na de Sprint 2-update staan alleen de latere migraties nog open');
 
         $perms = [];
         foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
@@ -83,7 +86,7 @@ final class UpgradePathTest extends DatabaseTestCase
         // ---- Sprint 3-update (zoals in phpMyAdmin)
         $pdo->exec("INSERT INTO POS_categories (organization_id, name) VALUES (1, 'Dranken')");
         $this->runScript(Migrator::buildManualScript($sprint3));
-        self::assertSame(array_merge(array_keys($sprint4), array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live)), array_keys($migrator->pending()));
+        self::assertSame(array_merge(array_keys($sprint4), array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()));
 
         $perms = [];
         foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
@@ -101,7 +104,7 @@ final class UpgradePathTest extends DatabaseTestCase
 
         // ---- Sprint 4-update (afrekenen)
         $this->runScript(Migrator::buildManualScript($sprint4));
-        self::assertSame(array_merge(array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live)), array_keys($migrator->pending()));
+        self::assertSame(array_merge(array_keys($sprint5), array_keys($sprint7), array_keys($sprint8), array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()));
         $perms = [];
         foreach ($pdo->query('SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission') as $row) {
             $perms[$row['code']][] = $row['permission'];
@@ -118,7 +121,7 @@ final class UpgradePathTest extends DatabaseTestCase
 
         // ---- Sprint 5-update (printen)
         $this->runScript(Migrator::buildManualScript($sprint5));
-        self::assertSame(array_merge(array_keys($sprint7), array_keys($sprint8), array_keys($live)), array_keys($migrator->pending()));
+        self::assertSame(array_merge(array_keys($sprint7), array_keys($sprint8), array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()));
         $owner = $pdo->query("SELECT GROUP_CONCAT(p.permission) FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchColumn();
         self::assertStringContainsString('printers.manage', (string) $owner);
         self::assertSame(['printers.manage'], array_values(array_diff(
@@ -131,7 +134,7 @@ final class UpgradePathTest extends DatabaseTestCase
         $pdo->exec("INSERT INTO POS_devices (organization_id, location_id, name, type) VALUES (1, 1, 'Kassa', 'tablet')");
         $ownerBefore = $pdo->query("SELECT p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchAll(\PDO::FETCH_COLUMN);
         $this->runScript(Migrator::buildManualScript($sprint7));
-        self::assertSame(array_merge(array_keys($sprint8), array_keys($live)), array_keys($migrator->pending()));
+        self::assertSame(array_merge(array_keys($sprint8), array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()));
         self::assertSame(['terminals.manage'], array_values(array_diff(
             $pdo->query("SELECT p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchAll(\PDO::FETCH_COLUMN),
             $ownerBefore,
@@ -145,7 +148,7 @@ final class UpgradePathTest extends DatabaseTestCase
         $pdo->exec("INSERT INTO POS_product_variants (organization_id, product_id, price_cents) VALUES (1, LAST_INSERT_ID(), 330)");
         $before = $pdo->query("SELECT p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchAll(\PDO::FETCH_COLUMN);
         $this->runScript(Migrator::buildManualScript($sprint8));
-        self::assertSame(array_keys($live), array_keys($migrator->pending()));
+        self::assertSame(array_merge(array_keys($live), array_keys($sprint9)), array_keys($migrator->pending()));
         self::assertSame(['stock.manage'], array_values(array_diff(
             $pdo->query("SELECT p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id WHERE r.code = 'owner'")->fetchAll(\PDO::FETCH_COLUMN), $before,
         )), 'Alleen stock.manage komt erbij');
@@ -156,14 +159,28 @@ final class UpgradePathTest extends DatabaseTestCase
         $version = (int) $pdo->query('SELECT catalog_version FROM POS_organizations WHERE id = 1')->fetchColumn();
         $before = $pdo->query('SELECT COUNT(*) FROM POS_role_permissions')->fetchColumn();
         $this->runScript(Migrator::buildManualScript($live));
-        self::assertSame([], $migrator->pending());
-        self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
+        self::assertSame(array_keys($sprint9), array_keys($migrator->pending()));
         self::assertSame(25, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
         self::assertSame(['exempt', null], array_values($pdo->query('SELECT vat_regime, receipt_name FROM POS_organizations WHERE id = 1')->fetch(\PDO::FETCH_NUM)));
         self::assertSame(['D', 'D'], $pdo->query("SELECT tax_label_eat_in, tax_label_take_away FROM POS_products WHERE name = 'Pils'")->fetch(\PDO::FETCH_NUM));
         self::assertSame($version + 1, (int) $pdo->query('SELECT catalog_version FROM POS_organizations WHERE id = 1')->fetchColumn());
         self::assertSame($before, $pdo->query('SELECT COUNT(*) FROM POS_role_permissions')->fetchColumn(), 'Geen nieuwe rechten');
         self::assertSame('Zoë', $pdo->query('SELECT display_name FROM POS_users WHERE id = 1')->fetchColumn());
+
+        // ---- Sprint 9: alleen club.manage erbij (eigenaar en manager), standaard-kascategorieën, niets aan bestaande gegevens
+        $before = $pdo->query("SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission")->fetchAll(\PDO::FETCH_NUM);
+        $this->runScript(Migrator::buildManualScript($sprint9));
+        self::assertSame([], $migrator->pending());
+        self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
+        self::assertSame(26, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        $after = $pdo->query("SELECT r.code, p.permission FROM POS_roles r JOIN POS_role_permissions p ON p.role_id = r.id ORDER BY r.id, p.permission")->fetchAll(\PDO::FETCH_NUM);
+        self::assertSame([['owner', 'club.manage'], ['manager', 'club.manage']], array_values(array_udiff($after, $before, static fn (array $a, array $b): int => strcmp(implode('|', $a), implode('|', $b)))));
+        self::assertSame(['Aankopen', 'Storting naar de bank', 'Wisselgeld van de bank', 'Onkostenvergoeding', 'Andere'],
+            $pdo->query('SELECT name FROM POS_cash_categories WHERE organization_id = 1 ORDER BY sort_order')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertSame([null, 0], array_map(static fn ($v) => $v === null ? null : (int) $v, $pdo->query('SELECT l.token_value_cents, o.member_prices_enabled FROM POS_locations l JOIN POS_organizations o ON o.id = l.organization_id')->fetch(\PDO::FETCH_NUM)));
+        self::assertSame([null, null, 0, 0], array_map(static fn ($v) => $v === null ? null : (int) $v, $pdo->query(
+            "SELECT v.token_count, v.member_price_cents, p.is_token_card, p.only_in_events FROM POS_product_variants v JOIN POS_products p ON p.id = v.product_id WHERE p.name = 'Pils'",
+        )->fetch(\PDO::FETCH_NUM)), 'Bestaande producten: geen vakjes, geen ledenprijs');
     }
 
     private function runScript(string $sql): void

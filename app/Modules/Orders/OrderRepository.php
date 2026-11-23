@@ -32,7 +32,7 @@ final class OrderRepository
     public function findOrderByUuid(int $org, string $uuidBin, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member
                FROM POS_orders WHERE organization_id = ? AND uuid = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $uuidBin],
         )->fetch();
@@ -44,7 +44,7 @@ final class OrderRepository
     public function findOrder(int $org, int $id, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member
                FROM POS_orders WHERE organization_id = ? AND id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $id],
         )->fetch();
@@ -65,10 +65,10 @@ final class OrderRepository
     public function insertOrder(array $o): int
     {
         $this->db->query(
-            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at, is_member)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$o['uuid'], $o['organization_id'], $o['location_id'], $o['business_date'], $o['order_number'], $o['order_type'], $o['service_mode'],
-                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now()],
+                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now(), (int) ($o['is_member'] ?? false)],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -163,10 +163,12 @@ final class OrderRepository
     public function insertLine(int $org, int $orderId, int $sendId, array $l): int
     {
         $this->db->query(
-            'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at,
+                    price_source, token_count, is_prepaid)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [Uuid::toBinary(Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
-                $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now()],
+                $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now(),
+                $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false)],
         );
         $lineId = (int) $this->db->pdo()->lastInsertId();
         foreach ($l['modifiers'] as $m) {
@@ -288,6 +290,7 @@ final class OrderRepository
             'table' => $order['table_id'] !== null ? ['id' => $order['table_id'], 'name' => (string) $table] : null,
             'covers' => $order['covers'],
             'status' => $order['status'],
+            'is_member' => $order['is_member'],
             'note' => $order['note'],
             'opened_at' => $order['opened_at'],
             'total_cents' => $total,
@@ -312,7 +315,7 @@ final class OrderRepository
     {
         $lines = $this->db->query(
             "SELECT l.id, l.order_id, l.send_id, l.variant_id, l.product_name, l.variant_name, l.quantity, l.unit_price_cents, l.modifiers_price_cents,
-                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason
+                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason, l.price_source, l.token_count, l.is_prepaid
                FROM POS_order_lines l WHERE l.organization_id = ? AND $where ORDER BY l.id",
             array_merge([$org], $params),
         )->fetchAll();
@@ -349,6 +352,9 @@ final class OrderRepository
                 'modifiers' => $modsByLine[(int) $l['id']] ?? [],
                 'voided_at' => $l['voided_at'],
                 'void_reason' => $l['void_reason'],
+                'price_source' => $l['price_source'],
+                'token_count' => $l['token_count'] !== null ? (int) $l['token_count'] : null,
+                'is_prepaid' => (bool) $l['is_prepaid'],
             ];
         }, $lines);
     }
@@ -511,19 +517,22 @@ final class OrderRepository
     // ---------------------------------------------------------------- catalogusgegevens voor verkoop
 
     /** @return array<string, mixed>|null variant + product + vestigingsinstelling */
-    public function variantForSale(int $org, int $variantId, int $locationId): ?array
+    public function variantForSale(int $org, int $variantId, int $locationId, ?int $eventId = null): ?array
     {
         $row = $this->db->query(
             "SELECT v.id, v.name AS variant_name, v.price_cents, v.take_away_price_cents, v.status AS variant_status,
+                    v.token_count, v.member_price_cents,
                     p.id AS product_id, p.name AS product_name, p.status AS product_status, p.production_area_id,
-                    p.tax_label_eat_in, p.tax_label_take_away, c.is_active AS category_active,
-                    s.price_cents AS location_price_cents, s.is_available
+                    p.tax_label_eat_in, p.tax_label_take_away, p.is_token_card, p.only_in_events, c.is_active AS category_active,
+                    s.price_cents AS location_price_cents, s.is_available,
+                    ep.variant_id AS in_event, ep.price_cents AS event_price_cents
                FROM POS_product_variants v
                JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
                JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
                LEFT JOIN POS_variant_location_settings s ON s.variant_id = v.id AND s.location_id = ?
+               LEFT JOIN POS_event_prices ep ON ep.event_id = ? AND ep.variant_id = v.id
               WHERE v.organization_id = ? AND v.id = ?",
-            [$locationId, $org, $variantId],
+            [$locationId, $eventId ?? 0, $org, $variantId],
         )->fetch();
 
         return $row === false ? null : $row;
@@ -558,6 +567,7 @@ final class OrderRepository
                 $row[$k] = (int) $row[$k];
             }
         }
+        $row['is_member'] = (bool) ($row['is_member'] ?? false);
 
         return $row;
     }
