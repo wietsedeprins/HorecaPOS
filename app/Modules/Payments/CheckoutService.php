@@ -19,6 +19,7 @@ use App\Modules\Orders\BusinessDay;
 use App\Modules\Orders\ManagerApproval;
 use App\Modules\Orders\OrderRepository;
 use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Organization\OrganizationSettings;
 use App\Modules\Terminals\TerminalService;
 use PDOException;
 
@@ -49,6 +50,7 @@ final class CheckoutService
         private ClockInterface $clock,
         private TicketView $view,
         private TerminalService $terminals,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -541,6 +543,7 @@ final class CheckoutService
             'tip_cents' => array_sum(array_column($payments, 'tip_cents')), 'reason' => $reason, 'approved_by_user_id' => $approvedBy,
             'cash_session_id' => $sessionId, 'issued_by_user_id' => $staff['id'], 'issued_by_device_id' => $device['id'],
             'journal_seq' => $position['seq'], 'fiscal_mode' => $this->fiscal->mode(),
+            'vat_regime' => $this->settings->get($org)['vat_regime'],
         ]);
         foreach ($lines as $l) {
             $this->tickets->insertLine($org, $ticketId, $l);

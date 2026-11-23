@@ -150,7 +150,8 @@
         bar.appendChild(button('+ Nieuw product', function () { editProduct(null); }));
         b.appendChild(bar);
 
-        var t = table(['Product', 'Categorie', 'Varianten en prijzen', 'Btw', 'Afdeling', '']);
+        var exempt = !!S.data.vat_exempt; // niet btw-plichtig: geen btw tonen (live-sprint)
+        var t = table(exempt ? ['Product', 'Categorie', 'Varianten en prijzen', 'Afdeling', ''] : ['Product', 'Categorie', 'Varianten en prijzen', 'Btw', 'Afdeling', '']);
         S.data.products.filter(function (p) {
             return (S.showArchived || p.status === 'active') && (!S.filterCategory || String(p.category_id) === S.filterCategory);
         }).forEach(function (p) {
@@ -165,7 +166,8 @@
             var name = el('span');
             name.appendChild(swatch(p.color || (byId(S.data.categories, p.category_id) || {}).color));
             name.appendChild(document.createTextNode(' ' + p.name + (p.status === 'active' ? '' : ' (gearchiveerd)')));
-            t.body.appendChild(row([name, categoryName(p.category_id), variants, p.tax_label_eat_in + ' / ' + p.tax_label_take_away, areaName(p.production_area_id), actions]));
+            t.body.appendChild(row(exempt ? [name, categoryName(p.category_id), variants, areaName(p.production_area_id), actions]
+                : [name, categoryName(p.category_id), variants, p.tax_label_eat_in + ' / ' + p.tax_label_take_away, areaName(p.production_area_id), actions]));
         });
         b.appendChild(t.wrap);
     }
@@ -194,15 +196,17 @@
         grid.appendChild(field('Korte naam (knop/bon)', f.button_label));
         grid.appendChild(field('Categorie', f.category_id));
         grid.appendChild(field('Afdeling', f.production_area_id));
-        grid.appendChild(field('Btw ter plaatse', f.tax_label_eat_in));
-        grid.appendChild(field('Btw meenemen', f.tax_label_take_away));
+        if (!S.data.vat_exempt) {
+            grid.appendChild(field('Btw ter plaatse', f.tax_label_eat_in));
+            grid.appendChild(field('Btw meenemen', f.tax_label_take_away));
+        }
         grid.appendChild(field('Knopkleur', f.color));
         grid.appendChild(field('Omschrijving', f.description));
         form.appendChild(grid);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
         // Varianten
-        form.appendChild(el('h4', 'Varianten en prijzen (incl. btw)'));
+        form.appendChild(el('h4', S.data.vat_exempt ? 'Varianten en prijzen' : 'Varianten en prijzen (incl. btw)'));
         var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)', 'PLU (optioneel)', '']);
         var variantRows = [];
         function addVariant(v) {
@@ -472,6 +476,12 @@
         + 'Dranken;Pils;25 cl;3,00;;A;A;Bar;\n'
         + 'Dranken;Pils;33 cl;4,00;;A;A;Bar;\n'
         + 'Eten;Croque monsieur;;8,50;8,00;B;C;Keuken;\n';
+    var EXAMPLE_EXEMPT = 'categorie;product;variant;prijs;prijs_meenemen;afdeling;plu\n'
+        + 'Dranken;Cola;;2,00;;Bar;\n'
+        + 'Dranken;Pils;25 cl;2,00;;Bar;\n'
+        + 'Dranken;Pils;33 cl;3,00;;Bar;\n'
+        + 'Eten;Croque monsieur;;6,00;;Keuken;\n';
+    function example() { return S.data.vat_exempt ? EXAMPLE_EXEMPT : EXAMPLE; }
 
     function renderImport(b) {
         b.appendChild(el('p', 'Plak een CSV-lijst of kies een bestand (Excel/Numbers: "Exporteer als CSV"). Eerst wordt alles gecontroleerd; er wordt pas iets opgeslagen als élke regel klopt.', 'muted'));
@@ -479,7 +489,7 @@
         var area = document.createElement('textarea');
         area.rows = 10;
         area.className = 'csv-input';
-        area.placeholder = EXAMPLE;
+        area.placeholder = example();
         var result = el('div');
         var importBtn = button('Importeren', function () { send(false); });
         importBtn.disabled = true;
@@ -516,12 +526,14 @@
         b.appendChild(field('Bestand', file));
         b.appendChild(field('Of plak hier', area));
         var bar = el('p', null, 'toolbar');
-        bar.appendChild(button('Voorbeeld invullen', function () { area.value = EXAMPLE; importBtn.disabled = true; }, 'btn-secondary'));
+        bar.appendChild(button('Voorbeeld invullen', function () { area.value = example(); importBtn.disabled = true; }, 'btn-secondary'));
         bar.appendChild(button('Controleren', function () { send(true); }));
         bar.appendChild(importBtn);
         b.appendChild(bar);
         b.appendChild(result);
-        b.appendChild(el('p', 'Kolommen: categorie, product, variant, prijs, prijs_meenemen, btw_ter_plaatse (A/B/C/D), btw_meenemen, afdeling, plu. Meerdere regels met dezelfde categorie en product worden varianten.', 'muted'));
+        b.appendChild(el('p', S.data.vat_exempt
+            ? 'Kolommen: categorie, product, variant, prijs, prijs_meenemen, afdeling, plu. Meerdere regels met dezelfde categorie en product worden varianten. Btw-kolommen mogen er staan, maar worden genegeerd (niet btw-plichtig).'
+            : 'Kolommen: categorie, product, variant, prijs, prijs_meenemen, btw_ter_plaatse (A/B/C/D), btw_meenemen, afdeling, plu. Meerdere regels met dezelfde categorie en product worden varianten.', 'muted'));
     }
 
     // ---------------------------------------------------------------- start

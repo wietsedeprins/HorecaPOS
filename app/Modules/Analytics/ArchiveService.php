@@ -9,6 +9,7 @@ use App\Core\Clock\SystemClock;
 use App\Core\Database\Database;
 use App\Core\Http\ValidationException;
 use App\Modules\Audit\AuditLogger;
+use App\Modules\Organization\OrganizationSettings;
 use App\Modules\Reports\JournalCheck;
 use DateTimeImmutable;
 
@@ -24,6 +25,7 @@ final class ArchiveService
         private JournalCheck $journal,
         private AuditLogger $audit,
         private ClockInterface $clock,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -146,7 +148,9 @@ final class ArchiveService
             . "- stock_movements: voorraadbewegingen\r\n\r\n"
             . "Bewaar dit bestand 7 jaar, op minstens twee plaatsen buiten de hosting.\r\n"
             . "Tijden staan in UTC. Bedragen zijn gehele eurocenten.\r\n"
-            . "De tickets zijn geen geldige btw-kastickets zolang HorecaPOS niet GKS-gecertificeerd is.\r\n";
+            . ($this->settings->isExempt($org)
+                ? "De organisatie is niet btw-plichtig: de tickets zijn betalingsbewijzen, geen btw-kastickets.\r\n"
+                : "De tickets zijn geen geldige btw-kastickets zolang HorecaPOS niet GKS-gecertificeerd is.\r\n");
         $control = "Controle archief $label\r\n\r\nJournaalcontrole: " . strtoupper($check['status'])
             . ($check['status'] === 'ok' ? ' (' . $check['checked'] . ' posities, keten en brontabellen kloppen)' : '')
             . ($check['problem'] !== null ? ' — ' . $check['problem'] . ' (positie ' . $check['broken_at'] . ')' : '') . "\r\n";

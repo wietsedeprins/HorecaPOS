@@ -51,6 +51,7 @@
 
     <div data-when="auth" hidden>
         <nav class="tabs" aria-label="Beheer">
+            <button type="button" class="tab" data-tab="start">Start</button>
             <button type="button" class="tab" data-tab="users">Personeel</button>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
@@ -65,6 +66,31 @@
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
             <button type="button" class="tab" data-tab="account">Mijn account</button>
         </nav>
+
+        <section class="panel" data-panel="start" hidden>
+            <h2>Start</h2>
+            <p class="muted small">Een overzicht om te zien of alles klaar is om de kassa te gebruiken. Deze lijst wijzigt niets; tik op een punt om het op te lossen.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="sc-location"></select></label>
+                <button type="button" class="btn btn-small btn-secondary" data-action="sc-refresh">Opnieuw controleren</button>
+            </div>
+            <ul class="check-list" data-bind="sc-items"></ul>
+            <h3 class="small-title">Vereniging en ticket</h3>
+            <form class="form sc-settings" data-form="sc-settings">
+                <label>Btw
+                    <select name="vat_regime" data-bind="sc-regime">
+                        <option value="exempt">Niet btw-plichtig (vereniging)</option>
+                        <option value="liable">Btw-plichtig</option>
+                    </select>
+                </label>
+                <label>Naam op het ticket
+                    <input name="receipt_name" maxlength="150" data-bind="sc-receipt-name" placeholder="leeg = naam van de organisatie">
+                </label>
+                <p class="muted small" data-bind="sc-preview"></p>
+                <div><button type="submit" class="btn" data-bind="sc-save">Bewaren</button></div>
+            </form>
+            <p class="muted small" data-bind="sc-readonly" hidden>Alleen de eigenaar kan deze instellingen wijzigen.</p>
+        </section>
 
         <section class="panel" data-panel="users" hidden>
             <h2>Personeel</h2>
@@ -136,7 +162,7 @@
 
         <section class="panel" data-panel="reports" hidden>
             <h2>Kassa &amp; rapporten</h2>
-            <p class="muted small">Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
+            <p class="muted small" data-bind="report-vat-note" hidden>Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
             <div class="toolbar">
                 <label class="inline">Vestiging <select data-bind="report-location"></select></label>
                 <button type="button" class="btn btn-small" data-action="report-x">X-rapport (nu)</button>

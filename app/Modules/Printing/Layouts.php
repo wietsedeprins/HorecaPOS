@@ -92,7 +92,7 @@ final class Layouts
         }
         $p->align('left')->rule();
         foreach ($t['lines'] as $l) {
-            $p->row($l['quantity'] . 'x ' . trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')) . ' ' . $l['tax_label'], self::euro($l['gross_cents']));
+            $p->row($l['quantity'] . 'x ' . trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')) . rtrim(' ' . $l['tax_label']), self::euro($l['gross_cents']));
             if ($l['modifiers_text']) {
                 $p->text('  ' . $l['modifiers_text']);
             }
@@ -151,7 +151,7 @@ final class Layouts
             ->row('Afronding cash', self::euro($r['rounding_cents']))
             ->row('Fooien', self::euro($r['tips_cents']));
         $p->rule();
-        foreach ($r['vat'] as $v) {
+        foreach (empty($r['vat_exempt']) ? $r['vat'] : [] as $v) {
             $p->row('Btw ' . $v['tax_label'] . ' ' . self::rate($v['tax_rate_basis_points']), self::euro($v['vat_cents']));
         }
         foreach ($r['payments'] as $pay) {

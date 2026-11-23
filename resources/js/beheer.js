@@ -179,7 +179,8 @@
             terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } },
             analytics: function () { if (window.HorecaAnalytics) { window.HorecaAnalytics.open(state.me, msg); } },
             activity: function () { if (window.HorecaActivity) { window.HorecaActivity.open(state.me, msg); } },
-            stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } } })[name]();
+            stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
+            start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -228,8 +229,12 @@
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
+        var canStart = can('organization.manage') || can('reports.view');
+        $('[data-tab="start"]').hidden = !canStart;
+        // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
+        api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});
         show('auth');
-        loadRoles().then(function () { selectTab(can('users.view') ? 'users' : 'account'); });
+        loadRoles().then(function () { selectTab(canStart ? 'start' : (can('users.view') ? 'users' : 'account')); });
     }
 
     $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); }); });

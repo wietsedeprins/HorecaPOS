@@ -42,7 +42,7 @@
         if (t.issued_by) { box.appendChild(el('div', 'Bediend door ' + t.issued_by, 'r-center')); }
         box.appendChild(el('hr'));
         t.lines.forEach(function (l) {
-            row(box, l.quantity + '× ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '') + ' ' + l.tax_label, api.euro(l.gross_cents));
+            row(box, l.quantity + '× ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '') + (l.tax_label ? ' ' + l.tax_label : ''), api.euro(l.gross_cents));
             if (l.modifiers_text) { box.appendChild(el('div', '  ' + l.modifiers_text, 'r-small')); }
             if (l.quantity > 1) { box.appendChild(el('div', '  à ' + api.euro(l.unit_gross_cents), 'r-small')); }
             if (l.discount_cents) { row(box, '  korting', '-' + api.euro(l.discount_cents), 'r-small'); }
@@ -88,10 +88,12 @@
         row(box, 'Afronding cash', api.euro(r.rounding_cents));
         row(box, 'Fooien (buiten omzet)', api.euro(r.tips_cents));
         box.appendChild(el('hr'));
-        box.appendChild(el('div', 'Btw', 'r-strong'));
-        r.vat.forEach(function (v) { row(box, v.tax_label + ' ' + rate(v.tax_rate_basis_points) + ' excl. ' + api.euro(v.net_cents), 'btw ' + api.euro(v.vat_cents), 'r-small'); });
-        if (!r.vat.length) { box.appendChild(el('div', '—', 'r-small')); }
-        box.appendChild(el('hr'));
+        if (!r.vat_exempt) {
+            box.appendChild(el('div', 'Btw', 'r-strong'));
+            r.vat.forEach(function (v) { row(box, v.tax_label + ' ' + rate(v.tax_rate_basis_points) + ' excl. ' + api.euro(v.net_cents), 'btw ' + api.euro(v.vat_cents), 'r-small'); });
+            if (!r.vat.length) { box.appendChild(el('div', '—', 'r-small')); }
+            box.appendChild(el('hr'));
+        }
         box.appendChild(el('div', 'Betaalwijzen', 'r-strong'));
         r.payments.forEach(function (p) { row(box, (METHODS[p.method] || p.method) + ' (' + p.count + ')', api.euro(p.amount_cents)); });
         box.appendChild(el('hr'));

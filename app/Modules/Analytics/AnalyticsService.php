@@ -8,6 +8,7 @@ use App\Core\Database\Database;
 use App\Core\Http\HttpException;
 use App\Core\Http\ValidationException;
 use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Organization\OrganizationSettings;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -24,6 +25,7 @@ final class AnalyticsService
     public function __construct(
         private Database $db,
         private OrganizationRepository $organizations,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -364,23 +366,53 @@ final class AnalyticsService
             $day($days, $r['business_date']);
             $days[$r['business_date']]['z_number'] = (int) $r['number'];
         }
+        $exempt = $this->settings->isExempt($org);
+        $categories = [];
+        if ($exempt) {
+            // Niet btw-plichtig (L3): omzet per (hoofd)categorie in plaats van per btw-label.
+            foreach ($this->db->query(
+                "SELECT t.business_date, COALESCE(pc.name, c.name) AS category,
+                        SUM(IF(t.ticket_type = 'refund', -l.total_cents, l.total_cents)) AS total
+                   FROM POS_ticket_lines l
+                   JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
+                   JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
+                   JOIN POS_product_variants v ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
+                   JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
+                   JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
+                   LEFT JOIN POS_categories pc ON pc.organization_id = c.organization_id AND pc.id = c.parent_id
+                  WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
+                  GROUP BY t.business_date, COALESCE(pc.name, c.name)",
+                [$org, $loc, $from, $to],
+            )->fetchAll() as $r) {
+                $day($days, $r['business_date']);
+                $categories[$r['category']] = true;
+                $days[$r['business_date']]['categories'][$r['category']] = (int) $r['total'];
+            }
+            $categories = array_keys($categories);
+            sort($categories);
+        }
         ksort($days);
         $labels = array_keys($labels);
         sort($labels);
         $order = ['cash', 'card', 'voucher', 'other'];
         $methods = array_values(array_filter($order, static fn (string $m): bool => isset($methods[$m])));
+        $book = ['from' => $from, 'to' => $to, 'vat_labels' => $labels, 'methods' => $methods, 'days' => array_values($days)];
 
-        return ['from' => $from, 'to' => $to, 'vat_labels' => $labels, 'methods' => $methods, 'days' => array_values($days)];
+        return $exempt ? ['vat_exempt' => true, 'vat_labels' => [], 'categories' => $categories] + $book : $book;
     }
 
     public function daybookCsv(array $book): string
     {
         $names = ['cash' => 'Cash', 'card' => 'Kaart', 'voucher' => 'Bon', 'other' => 'Overige'];
+        $exempt = !empty($book['vat_exempt']);
         $head = ['Bedrijfsdag', 'Z-nummer', 'Tickets'];
-        foreach ($book['vat_labels'] as $l) {
+        foreach ($exempt ? [] : $book['vat_labels'] as $l) {
             array_push($head, "Maatstaf $l", "Btw $l");
         }
-        array_push($head, 'Verkoop incl. btw', 'Terugbetaald', 'Netto omzet');
+        foreach ($exempt ? $book['categories'] : [] as $c) {
+            $head[] = "Omzet $c";
+        }
+        array_push($head, $exempt ? 'Verkoop' : 'Verkoop incl. btw', 'Terugbetaald', 'Netto omzet');
         foreach ($book['methods'] as $m) {
             $head[] = 'Ontvangen ' . $names[$m];
         }
@@ -388,8 +420,11 @@ final class AnalyticsService
         $rows = [$head];
         foreach ($book['days'] as $d) {
             $r = [$d['business_date'], $d['z_number'] ?? '', $d['tickets']];
-            foreach ($book['vat_labels'] as $l) {
+            foreach ($exempt ? [] : $book['vat_labels'] as $l) {
                 array_push($r, Csv::eur($d['vat'][$l]['net_cents'] ?? 0), Csv::eur($d['vat'][$l]['vat_cents'] ?? 0));
+            }
+            foreach ($exempt ? $book['categories'] : [] as $c) {
+                $r[] = Csv::eur($d['categories'][$c] ?? 0);
             }
             array_push($r, Csv::eur($d['sales_cents']), Csv::eur(-$d['refunds_cents']), Csv::eur($d['net_cents']));
             foreach ($book['methods'] as $m) {
@@ -405,7 +440,9 @@ final class AnalyticsService
     /** Detailexport: één regel per ticketregel, met ticketgegevens. */
     public function detailCsv(int $org, int $loc, string $from, string $to): string
     {
-        $rows = [['Bedrijfsdag', 'Tijd', 'Type', 'Ticket', 'Medewerker', 'Product', 'Variant', 'Extra\'s', 'Aantal', 'Bruto', 'Korting', 'Totaal', 'Btw-label', 'Btw %', 'Betaalwijzen']];
+        $exempt = $this->settings->isExempt($org);
+        $rows = [array_merge(['Bedrijfsdag', 'Tijd', 'Type', 'Ticket', 'Medewerker', 'Product', 'Variant', 'Extra\'s', 'Aantal', 'Bruto', 'Korting', 'Totaal'],
+            $exempt ? [] : ['Btw-label', 'Btw %'], ['Betaalwijzen'])];
         $tz = new DateTimeZone($this->location($org, $loc)['timezone']);
         $stmt = $this->db->query(
             "SELECT t.business_date, t.issued_at, t.ticket_type, t.number, u.display_name, l.product_name, l.variant_name, l.modifiers_text, l.quantity,
@@ -419,12 +456,11 @@ final class AnalyticsService
         );
         while (($r = $stmt->fetch()) !== false) {
             $sign = $r['ticket_type'] === 'refund' ? -1 : 1;
-            $rows[] = [
+            $rows[] = array_merge([
                 $r['business_date'], (new DateTimeImmutable($r['issued_at'], new DateTimeZone('UTC')))->setTimezone($tz)->format('H:i'),
                 $r['ticket_type'] === 'refund' ? 'Terugbetaling' : 'Verkoop', $r['number'], $r['display_name'], $r['product_name'], $r['variant_name'] ?? '', $r['modifiers_text'] ?? '',
                 $sign * (int) $r['quantity'], Csv::eur($sign * (int) $r['gross_cents']), Csv::eur($sign * (int) $r['discount_cents']), Csv::eur($sign * (int) $r['total_cents']),
-                $r['tax_label'], number_format((int) $r['tax_rate_basis_points'] / 100, 2, ',', ''), (string) $r['methods'],
-            ];
+            ], $exempt ? [] : [$r['tax_label'], number_format((int) $r['tax_rate_basis_points'] / 100, 2, ',', '')], [(string) $r['methods']]);
         }
 
         return Csv::build($rows);

@@ -10,6 +10,7 @@ use App\Modules\Access\AuthContext;
 use App\Modules\Access\Authorizer;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
+use App\Modules\Organization\OrganizationSettings;
 
 /**
  * Productlijst importeren uit CSV (Excel/Numbers: "Opslaan als CSV").
@@ -17,6 +18,7 @@ use App\Modules\Audit\AuditLogger;
  * Kolommen (eerste regel, volgorde vrij, hoofdletters maken niet uit):
  *   categorie; product; variant; prijs; prijs_meenemen; btw_ter_plaatse; btw_meenemen; afdeling; plu
  * Verplicht: categorie, product, prijs, btw_ter_plaatse, btw_meenemen.
+ * Niet btw-plichtig (live-sprint): de btw-kolommen zijn optioneel en worden genegeerd; elk product krijgt D (0 %).
  * Meerdere regels met dezelfde categorie + product = varianten van één product.
  * Scheidingsteken ; of , (automatisch herkend). Prijs als 3,50 of 3.50.
  *
@@ -35,6 +37,7 @@ final class CsvImporter
         private CatalogService $service,
         private Authorizer $authz,
         private AuditLogger $audit,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -88,6 +91,7 @@ final class CsvImporter
      */
     public function analyse(int $org, string $csv): array
     {
+        $exempt = $this->settings->isExempt($org);
         $errors = [];
         $fail = static function (int $line, string $message) use (&$errors): void {
             $errors[] = ['line' => $line, 'message' => $message];
@@ -112,7 +116,7 @@ final class CsvImporter
 
         $delimiter = substr_count($lines[0], ';') >= substr_count($lines[0], ',') ? ';' : ',';
         $header = array_map(static fn (string $h): string => str_replace([' ', '-'], '_', mb_strtolower(trim($h))), str_getcsv($lines[0], $delimiter, '"', ''));
-        foreach (self::REQUIRED as $column) {
+        foreach (array_diff(self::REQUIRED, $exempt ? ['btw_ter_plaatse', 'btw_meenemen'] : []) as $column) {
             if (!in_array($column, $header, true)) {
                 $fail(1, "Kolom \"$column\" ontbreekt in de kopregel.");
             }
@@ -149,8 +153,8 @@ final class CsvImporter
             $variant = ($row['variant'] ?? '') !== '' ? $row['variant'] : null;
             $price = Vat::parseEuro($row['prijs']);
             $takeAway = ($row['prijs_meenemen'] ?? '') !== '' ? Vat::parseEuro($row['prijs_meenemen']) : null;
-            $taxEatIn = strtoupper($row['btw_ter_plaatse']);
-            $taxTakeAway = strtoupper($row['btw_meenemen']);
+            $taxEatIn = $exempt ? 'D' : strtoupper($row['btw_ter_plaatse']);
+            $taxTakeAway = $exempt ? 'D' : strtoupper($row['btw_meenemen']);
             $area = ($row['afdeling'] ?? '') !== '' ? $row['afdeling'] : null;
             $plu = ($row['plu'] ?? '') !== '' ? $row['plu'] : null;
 

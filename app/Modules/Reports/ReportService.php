@@ -14,6 +14,7 @@ use App\Modules\Cash\CashRepository;
 use App\Modules\Fiscal\FiscalJournal;
 use App\Modules\Orders\BusinessDay;
 use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Organization\OrganizationSettings;
 use App\Modules\Payments\TicketRepository;
 
 /**
@@ -31,6 +32,7 @@ final class ReportService
         private OrganizationRepository $organizations,
         private AuditLogger $audit,
         private ClockInterface $clock,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -148,8 +150,10 @@ final class ReportService
         $rows[] = ['Afronding cash', self::eur($report['rounding_cents'])];
         $rows[] = ['Fooien (buiten omzet)', self::eur($report['tips_cents'])];
         $rows[] = [];
-        $rows[] = ['Btw-label', 'Tarief %', 'Incl. btw', 'Excl. btw', 'Btw'];
-        foreach ($report['vat'] as $v) {
+        if (empty($report['vat_exempt'])) {
+            $rows[] = ['Btw-label', 'Tarief %', 'Incl. btw', 'Excl. btw', 'Btw'];
+        }
+        foreach (empty($report['vat_exempt']) ? $report['vat'] : [] as $v) {
             $rows[] = [$v['tax_label'], number_format($v['tax_rate_basis_points'] / 100, 2, ',', ''), self::eur($v['total_cents']), self::eur($v['net_cents']), self::eur($v['vat_cents'])];
         }
         $rows[] = [];
@@ -251,7 +255,10 @@ final class ReportService
             [$org, $locationId, $since !== false ? $since : '1970-01-01 00:00:00'],
         )->fetch();
 
-        return [
+        // Niet btw-plichtig: momentopname in het rapport (alleen dan een extra sleutel, zodat btw-plichtige rapporten gelijk blijven).
+        $exempt = $this->settings->isExempt($org) ? ['vat_exempt' => true] : [];
+
+        return $exempt + [
             'tickets' => $tickets,
             'sales' => ['gross_cents' => $sums['sale']['gross_cents'], 'discount_cents' => $sums['sale']['discount_cents'], 'total_cents' => $sums['sale']['total_cents']],
             'refunds' => ['total_cents' => $sums['refund']['total_cents']],

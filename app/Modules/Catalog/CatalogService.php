@@ -13,6 +13,7 @@ use App\Modules\Access\Authorizer;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Organization\OrganizationRepository;
+use App\Modules\Organization\OrganizationSettings;
 
 /**
  * Use cases voor catalogusbeheer: validatie, autorisatie, audit en catalogusversie.
@@ -29,6 +30,7 @@ final class CatalogService
         private OrganizationRepository $organizations,
         private Authorizer $authz,
         private AuditLogger $audit,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -43,6 +45,7 @@ final class CatalogService
             'version' => $this->catalog->version($ctx->organizationId),
             'allergens' => Allergen::catalog(),
             'tax_labels' => Vat::LABELS,
+            'vat_exempt' => $this->settings->isExempt($ctx->organizationId),
         ];
     }
 
@@ -363,14 +366,16 @@ final class CatalogService
     public function validateProduct(int $org, array $data, ?int $productId): array
     {
         $in = new Input($data);
+        $exempt = $this->settings->isExempt($org);
         $p = [
             'category_id' => $in->int('category_id', true, 1),
             'production_area_id' => $in->int('production_area_id', false, 1),
             'name' => (string) $in->string('name', true, 100),
             'button_label' => $in->string('button_label', false, 30),
             'description' => $in->string('description', false, 500),
-            'tax_label_eat_in' => $in->oneOf('tax_label_eat_in', Vat::LABELS, true),
-            'tax_label_take_away' => $in->oneOf('tax_label_take_away', Vat::LABELS, true),
+            // Niet btw-plichtig: altijd D (0 %), wat er ook gestuurd wordt.
+            'tax_label_eat_in' => $exempt ? 'D' : $in->oneOf('tax_label_eat_in', Vat::LABELS, true),
+            'tax_label_take_away' => $exempt ? 'D' : $in->oneOf('tax_label_take_away', Vat::LABELS, true),
             'color' => $this->color($in, 'color'),
             'sort_order' => $in->int('sort_order', false, 0, 65535) ?? 0,
         ];

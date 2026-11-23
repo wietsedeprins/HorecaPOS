@@ -95,6 +95,8 @@ abstract class ApiTestCase extends DatabaseTestCase
             $this->db->pdo()->exec($statement);
         }
         $org = (int) $this->db->query('SELECT id FROM POS_organizations WHERE name = ?', [$name])->fetchColumn();
+        // De tests van Sprint 2–8 controleren het btw-plichtige gedrag; de live-sprinttests zetten zelf 'exempt'.
+        $this->db->query("UPDATE POS_organizations SET vat_regime = 'liable' WHERE id = ?", [$org]);
 
         return [
             'org' => $org,

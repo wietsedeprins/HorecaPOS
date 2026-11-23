@@ -680,3 +680,19 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .stock-table td.actions { white-space: nowrap; }
 .stock-table tr.stock-low td { background: var(--color-warn-bg); }
 .stock-table tr.stock-negative td:nth-child(2) { color: var(--color-muted); }
+
+/* ---- Live-sprint: startcontrole */
+.check-list { list-style: none; margin: .5rem 0 1.25rem; padding: 0; display: grid; gap: .5rem; }
+.check-item { display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem; border: 1px solid var(--color-border); border-radius: .6rem; background: var(--color-surface, #fff); }
+.check-text { flex: 1; min-width: 0; }
+.check-badge { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; font-weight: 700; color: #fff; }
+.check-ok .check-badge { background: #15803d; }
+.check-warn .check-badge { background: #b45309; }
+.check-fail .check-badge { background: #b91c1c; }
+.check-fail { border-color: #fca5a5; }
+.check-warn { border-color: #fcd34d; }
+.sc-settings { max-width: 32rem; }
+@media (max-width: 760px) {
+    .check-item { flex-wrap: wrap; }
+    .check-item .btn { margin-left: 2.75rem; }
+}
