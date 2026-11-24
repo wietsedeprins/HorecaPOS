@@ -28,8 +28,11 @@ final class HelpController
             $md = (string) file_get_contents($file);
             preg_match('/^#\s+(.+)$/m', $md, $t);
             $body = trim((string) preg_replace('/^#\s+.+$/m', '', $md, 1));
-            $first = trim((string) strtok($body, "\n\n"));
-            $plain = trim((string) preg_replace('/[#*`|>-]+/', ' ', $md));
+            $blocks = array_values(array_filter(array_map('trim', preg_split('/\R\s*\R/', $body) ?: []), static fn (string $b): bool => $b !== '' && !str_starts_with($b, '#')));
+            $first = (string) preg_replace('/^\s*(-|\d+\.)\s+/m', '', $blocks[0] ?? '');
+            $first = (string) preg_replace('/\s+/', ' ', $first);
+            // Zoektekst: zonder opmaak, maar met koppeltekens in woorden (bv. "print-bridge").
+            $plain = trim((string) preg_replace(['/^\s*(#+|[-*]|\d+\.)\s+/m', '/[#*`|>]+/'], ' ', $md));
             $out[] = ['slug' => (string) preg_replace('/^\d\d-|\.md$/', '', basename($file)), 'title' => trim($t[1] ?? basename($file)),
                 'summary' => (string) preg_replace('/\*\*(.+?)\*\*/', '$1', $first), 'text' => mb_strtolower((string) preg_replace('/\s+/', ' ', $plain)), 'file' => $file];
         }

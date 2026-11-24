@@ -58,7 +58,7 @@ final class InvoiceApiTest extends ApiTestCase
         self::assertCount(1, $list);
         $i = $list[0];
         self::assertSame(['2026-0001', 'invoice', 2000, 2000, 0, 'exempt'], [$i['number'], $i['kind'], $i['total_cents'], $i['net_cents'], $i['vat_cents'], $i['vat_mode']]);
-        self::assertSame(['Omewiet', '0123.456.789', 'Bijzondere vrijstellingsregeling kleine ondernemingen'], [$i['seller']['name'], $i['seller']['company_number'], $i['seller']['exempt_note']]);
+        self::assertSame(['Omewiet', '0123456789', 'Bijzondere vrijstellingsregeling kleine ondernemingen'], [$i['seller']['name'], $i['seller']['company_number'], $i['seller']['exempt_note']]);
         self::assertSame('VC Factuur', $i['customer']['name']);
         self::assertSame('Abonnement HorecaPOS, 1 maand (26/11/2026 – 25/12/2026)', $i['description']);
         $mail = end($this->mailer->sent);

@@ -1,5 +1,7 @@
 # De kassa: bestellen en afrekenen
 
+Aanmelden met je PIN, bestellen per tafel of aan de toog, afrekenen en de lade.
+
 ## Aanmelden
 
 Kies je naam en geef je **PIN**. Het slotje bovenaan meldt je af. Na een tijdje zonder gebruik

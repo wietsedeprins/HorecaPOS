@@ -1,5 +1,7 @@
 # Dag afsluiten, rapporten en kasboek
 
+De dag afsluiten met een Z-rapport, en waar je omzet, kasboek en archief vindt.
+
 ## Na de avond
 
 1. Menu ☰ → Kassalade → **Lade sluiten**: tel het geld. De kassa toont het verschil.

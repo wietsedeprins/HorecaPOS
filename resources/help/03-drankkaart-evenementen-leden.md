@@ -1,5 +1,7 @@
 # Drankkaart, evenementen en ledenprijzen
 
+De drankkaart met vakjes, evenementen met een eigen prijslijst, en ledenprijzen.
+
 ## Drankkaart
 
 1. Beheer → **Vereniging** → zet de drankkaart aan en kies de waarde van één vakje (bv. € 1,00).

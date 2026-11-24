@@ -207,7 +207,7 @@ final class InvoiceService
         }
         $seller = [
             'name' => trim($c['seller_name']), 'legal_form' => trim($c['seller_legal_form']) ?: null, 'address' => trim($c['seller_address']),
-            'postcode' => trim($c['seller_postcode']), 'city' => trim($c['seller_city']), 'company_number' => trim($c['seller_company_number']),
+            'postcode' => trim($c['seller_postcode']), 'city' => trim($c['seller_city']), 'company_number' => self::normalizeNumber($c['seller_company_number']),
             'vat_number' => trim($c['seller_vat_number']) ?: null, 'iban' => trim($c['seller_iban']) ?: null, 'email' => trim($c['seller_email']) ?: null,
             'exempt_note' => $vatMode === 'exempt' ? trim($c['exempt_note']) : null,
         ];

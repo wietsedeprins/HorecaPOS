@@ -11,6 +11,8 @@
 
     function eur(c) { return (c < 0 ? '-' : '') + '€ ' + (Math.abs(c) / 100).toFixed(2).replace('.', ','); }
     function day(s) { if (!s) { return ''; } var p = String(s).slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+    /** Ondernemingsnummer als 0123.456.789 (opgeslagen als 10 cijfers). */
+    function kbo(n) { var d = String(n || '').replace(/\D/g, ''); return d.length === 10 ? d.slice(0, 4) + '.' + d.slice(4, 7) + '.' + d.slice(7) : String(n || ''); }
     function lines(box, parts) { parts.forEach(function (t) { if (t) { box.appendChild(el('div', t)); } }); }
     function party(title, p) {
         var b = el('div', null, 'invoice-party');
@@ -18,7 +20,7 @@
         lines(b, [
             p.name + (p.legal_form ? ' ' + p.legal_form : ''),
             p.address, [p.postcode, p.city].filter(Boolean).join(' ') + (p.country && p.country !== 'BE' ? ' (' + p.country + ')' : ''),
-            p.company_number ? 'Ondernemingsnummer ' + p.company_number : '',
+            p.company_number ? 'Ondernemingsnummer ' + kbo(p.company_number) : '',
             p.vat_number ? 'Btw ' + p.vat_number : '',
             p.email || '',
         ]);

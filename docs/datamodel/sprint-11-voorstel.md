@@ -1,6 +1,9 @@
 # Sprint 11: marktintroductie: voorstel
 
-Status: **voorstel, wacht op goedkeuring**.
+Status: **goedgekeurd (2026-11-24) en uitgevoerd**: P1–P6. Vragen 1–5 niet beantwoord; uitgevoerd
+volgens het voorstel (startpagina met *Aanmelden*, naam HorecaPOS, beide btw-regelingen met keuze in
+`.env`, geen Peppol, hulponderwerpen zelf gekozen). Extra: onderhoudsmodus en
+`scripts/mollie-webhooks.php` voor de verhuis. Update-gids: `docs/UPDATE-SPRINT-11.md`.
 
 Doel: alles klaarzetten zodat HorecaPOS aan andere verenigingen verkocht kan worden zodra de
 onderneming bestaat. Niets hiervan zet zelf aanmelden of echte betalingen aan: dat blijven

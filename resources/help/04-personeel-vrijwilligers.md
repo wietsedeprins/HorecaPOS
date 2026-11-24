@@ -1,5 +1,7 @@
 # Personeel, vrijwilligers en rechten
 
+Wie mag wat: personeel met een PIN, rollen, vrijwilligers voor één avond, en wat te doen bij een vergeten PIN of wachtwoord.
+
 ## Personeel
 
 Beheer → **Personeel**: iedereen die aan de kassa staat, met een eigen **PIN** van 4 tot 6

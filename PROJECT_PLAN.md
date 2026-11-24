@@ -32,18 +32,22 @@ product (SaaS) voor meerdere organisaties.
 | Live *(afgerond, live)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
 | 9 *(afgerond, live)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
 | 10 *(afgerond; update-kit klaar, nog niet live; hosting voorlopig one.com, zelf aanmelden staat uit)* | SaaS: zelf aanmelden, abonnement via Mollie, Mollie-betaalterminal, isolatie, export/verwijderen, platformbeheer, juridische concepten | Commercieel product (na onderneming en juridische controle) |
+| 11 *(afgerond; update-kit klaar, nog niet live)* | Marktintroductie: startpagina, hulp, facturen, draaiboek verhuis, onderhoudsmodus, controlelijst lancering, welkomstmail | Klaar om te verkopen zodra de onderneming bestaat |
+| 12 *(voorstel in `docs/datamodel/sprint-12-voorstel.md`, wacht op antwoorden)* | Ledenbeheer | Leden bij naam, lidgeld, eventueel digitale drankkaart |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
 de GKS-voorbereiding in de code blijft bestaan voor later (zie `COMPLIANCE.md`). Wie btw-plichtig
 is, moet zelf nagaan of een GKS verplicht is; HorecaPOS is daar nu niet voor bedoeld.
 
-### Na Sprint 10 (nog geen sprint gepland)
+### Na Sprint 11
 
-- Sprint 10 online zetten (`docs/UPDATE-SPRINT-10.md`) en Mollie met de eigen testsleutel proberen.
+- Sprint 10 en 11 online zetten (`docs/UPDATE-SPRINT-10.md`, `docs/UPDATE-SPRINT-11.md`) en
+  Mollie met de eigen testsleutel proberen.
 - Vóór de marktintroductie: onderneming oprichten, juridische teksten laten nakijken en invullen
-  (`docs/juridisch/README.md`), hostingkeuze (`app.omewiet.be`), live-sleutel van Mollie,
-  `SIGNUP_ENABLED=true`.
+  (`docs/juridisch/README.md`), verkopersgegevens voor de facturen, hostingkeuze en verhuis
+  (`docs/VERHUIS-HOSTING.md`), live-sleutel van Mollie. Platformbeheer → *Klaar voor de
+  lancering?* toont wat nog ontbreekt; daarna zelf `SIGNUP_ENABLED=true` en `SITE_PUBLIC=true`.
 
 ## Definition of Done (per user story)
 
