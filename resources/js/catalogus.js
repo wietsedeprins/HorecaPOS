@@ -203,25 +203,41 @@
         grid.appendChild(field('Knopkleur', f.color));
         grid.appendChild(field('Omschrijving', f.description));
         form.appendChild(grid);
+        // Sprint 9: drankkaart (voorverkoop) en alleen tijdens evenementen.
+        var tokenCard = input('is_token_card', '', { type: 'checkbox' });
+        tokenCard.checked = !!p.is_token_card;
+        var onlyEvents = input('only_in_events', '', { type: 'checkbox' });
+        onlyEvents.checked = !!p.only_in_events;
+        var club = el('div', null, 'checks');
+        var l1 = el('label', ' Dit is een drankkaart (voorverkoop, geen omzet)', 'inline');
+        l1.insertBefore(tokenCard, l1.firstChild);
+        var l2 = el('label', ' Alleen te koop tijdens een evenement', 'inline');
+        l2.insertBefore(onlyEvents, l2.firstChild);
+        club.appendChild(l1);
+        club.appendChild(l2);
+        form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
         // Varianten
         form.appendChild(el('h4', S.data.vat_exempt ? 'Varianten en prijzen' : 'Varianten en prijzen (incl. btw)'));
-        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)', 'PLU (optioneel)', '']);
+        var memberCol = !!S.data.member_prices;
+        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(['Vakjes (drankkaart)', 'PLU (optioneel)', '']));
         var variantRows = [];
         function addVariant(v) {
             var r = { id: v.id, name: input('v_name', v.name, { maxlength: 40 }), price: input('v_price', euro(v.price_cents), { inputmode: 'decimal', placeholder: '3,50' }),
-                ta: input('v_ta', euro(v.take_away_price_cents), { inputmode: 'decimal' }), plu: input('v_plu', v.plu, { maxlength: 20 }) };
-            var tr = row([r.name, r.price, r.ta, r.plu, button('✕', function () {
+                ta: input('v_ta', euro(v.take_away_price_cents), { inputmode: 'decimal' }), plu: input('v_plu', v.plu, { maxlength: 20 }),
+                member: input('v_member', euro(v.member_price_cents), { inputmode: 'decimal' }),
+                tokens: input('v_tokens', v.token_count ? String(v.token_count) : '', { inputmode: 'numeric', placeholder: 'bv. 2' }) };
+            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat([r.tokens, r.plu, button('✕', function () {
                 if (variantRows.length > 1) { variantRows.splice(variantRows.indexOf(r), 1); tr.remove(); }
-            }, 'btn-small btn-secondary')]);
+            }, 'btn-small btn-secondary')]));
             r.tr = tr;
             variantRows.push(r);
             vt.body.appendChild(tr);
         }
         p.variants.filter(function (v) { return v.status !== 'archived'; }).forEach(addVariant);
         form.appendChild(vt.wrap);
-        form.appendChild(button('+ Variant', function () { addVariant({ id: null, name: '', price_cents: null, take_away_price_cents: null, plu: '' }); }, 'btn-small btn-secondary'));
+        form.appendChild(button('+ Variant', function () { addVariant({ id: null, name: '', price_cents: null, take_away_price_cents: null, plu: '', member_price_cents: null, token_count: null }); }, 'btn-small btn-secondary'));
 
         // Extra-groepen
         var groupBoxes = [];
@@ -271,13 +287,21 @@
                     api.message(S.msg, 'Ongeldige prijs bij variant ' + (i + 1) + ' (gebruik bv. 3,50).');
                     return;
                 }
-                variants.push({ id: r.id || undefined, name: r.name.value.trim() || null, price_cents: price, take_away_price_cents: ta, plu: r.plu.value.trim() || null });
+                var mp = r.member.value.trim() === '' ? null : parseEuro(r.member.value);
+                var tk = r.tokens.value.trim() === '' ? null : parseInt(r.tokens.value, 10);
+                if ((r.member.value.trim() !== '' && mp === null) || (tk !== null && (isNaN(tk) || tk < 1 || tk > 1000))) {
+                    api.message(S.msg, 'Ongeldige ledenprijs of aantal vakjes bij variant ' + (i + 1) + '.');
+                    return;
+                }
+                variants.push({ id: r.id || undefined, name: r.name.value.trim() || null, price_cents: price, take_away_price_cents: ta, plu: r.plu.value.trim() || null,
+                    member_price_cents: mp, token_count: tk });
             }
             var payload = {
                 name: f.name.value, button_label: f.button_label.value || null, description: f.description.value || null,
                 category_id: parseInt(f.category_id.value, 10),
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
+                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),

@@ -46,6 +46,7 @@ final class CatalogService
             'allergens' => Allergen::catalog(),
             'tax_labels' => Vat::LABELS,
             'vat_exempt' => $this->settings->isExempt($ctx->organizationId),
+            'member_prices' => (bool) $this->db->query('SELECT member_prices_enabled FROM POS_organizations WHERE id = ?', [$ctx->organizationId])->fetchColumn(),
         ];
     }
 

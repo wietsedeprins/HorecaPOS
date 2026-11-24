@@ -59,6 +59,7 @@
             <button type="button" class="tab" data-tab="analytics">Rapporten</button>
             <button type="button" class="tab" data-tab="activity">Activiteit</button>
             <button type="button" class="tab" data-tab="stock">Voorraad</button>
+            <button type="button" class="tab" data-tab="club">Vereniging</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
@@ -90,6 +91,20 @@
                 <div><button type="submit" class="btn" data-bind="sc-save">Bewaren</button></div>
             </form>
             <p class="muted small" data-bind="sc-readonly" hidden>Alleen de eigenaar kan deze instellingen wijzigen.</p>
+        </section>
+
+        <section class="panel" data-panel="club" hidden>
+            <h2>Vereniging</h2>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="cl-location"></select></label>
+            </div>
+            <div class="club-sub" data-bind="cl-views">
+                <button type="button" class="tab btn-small active" data-cl-view="events">Evenementen</button>
+                <button type="button" class="tab btn-small" data-cl-view="cashbook">Kasboek</button>
+                <button type="button" class="tab btn-small" data-cl-view="presence">Aanwezigheden</button>
+                <button type="button" class="tab btn-small" data-cl-view="settings">Drankkaart en ledenprijzen</button>
+            </div>
+            <div data-bind="cl-body"></div>
         </section>
 
         <section class="panel" data-panel="users" hidden>

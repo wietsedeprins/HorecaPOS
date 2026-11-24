@@ -696,3 +696,17 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
     .check-item { flex-wrap: wrap; }
     .check-item .btn { margin-left: 2.75rem; }
 }
+
+/* ---- Sprint 9: vereniging */
+.event-badge { margin-left: .5rem; padding: .2rem .6rem; border-radius: 999px; background: #fef3c7; color: #78350f; font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.member-btn { margin-left: auto; margin-right: .5rem; min-height: 2.75rem; }
+.member-btn.active { background: #15803d; color: #fff; }
+.club-sub { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+.club-sub .tab.active { background: var(--color-primary, #14532d); color: #fff; }
+.result-pos { color: #15803d; font-weight: 700; }
+.result-neg { color: #b91c1c; font-weight: 700; }
+.price-input { width: 6.5rem; }
+.tag-expired { display: inline-block; padding: .05rem .45rem; border-radius: .4rem; background: #fee2e2; color: #991b1b; font-size: .8rem; }
+@media (max-width: 760px) {
+    .event-badge { max-width: 30vw; font-size: .75rem; }
+}

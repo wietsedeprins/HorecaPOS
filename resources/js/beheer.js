@@ -50,13 +50,20 @@
                 tr.appendChild(api.el('td', u.email || '—'));
                 tr.appendChild(api.el('td', u.roles.map(function (r) { return r.role_name + ' (' + locationName(r.location_id) + ')'; }).join(', ') || '—'));
                 tr.appendChild(api.el('td', u.has_pin ? 'ja' : 'nee'));
-                tr.appendChild(api.el('td', u.status === 'active' ? 'actief' : 'uitgeschakeld'));
+                // Sprint 9 (B4): vrijwilliger met einddatum.
+                var until = u.valid_until ? new Date(Date.parse(String(u.valid_until).replace(' ', 'T') + 'Z')).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+                tr.appendChild(api.el('td', u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld')));
                 var actions = document.createElement('td');
                 if (can('users.manage') && u.id !== state.me.user.id) {
                     actions.appendChild(button('PIN', function () {
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
                     }));
+                    actions.appendChild(button('Geldig tot', function () {
+                        var d = window.prompt('Geldig tot en met welke dag? (JJJJ-MM-DD, leeg = onbeperkt)\nTot het wisseluur van de dag erna, bv. 05:00.', '');
+                        if (d === null) { return; }
+                        api.put('/api/v1/users/' + u.id + '/valid-until', { valid_until: d.trim() || null }).then(function () { ok(d.trim() ? 'Einddatum ingesteld.' : 'Geen einddatum meer.'); return loadUsers(); }, fail);
+                    }, 'btn-secondary'));
                     if (can('organization.manage') && u.has_password) {
                         actions.appendChild(button('MFA reset', function () {
                             if (window.confirm('Tweestapsverificatie van ' + u.display_name + ' resetten? Die persoon moet ze bij de volgende aanmelding opnieuw instellen.')) {
@@ -180,7 +187,8 @@
             analytics: function () { if (window.HorecaAnalytics) { window.HorecaAnalytics.open(state.me, msg); } },
             activity: function () { if (window.HorecaActivity) { window.HorecaActivity.open(state.me, msg); } },
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
-            start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } } })[name]();
+            start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
+            club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -230,6 +238,7 @@
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
         var canStart = can('organization.manage') || can('reports.view');
+        $('[data-tab="club"]').hidden = !can('club.manage') && !can('reports.view');
         $('[data-tab="start"]').hidden = !canStart;
         // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
         api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});

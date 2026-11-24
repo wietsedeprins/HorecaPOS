@@ -2,6 +2,7 @@
 <header class="pos-head">
     <button type="button" class="head-btn head-back" hidden data-action="head-back" aria-label="Terug">‹</button>
     <span class="pos-title" data-bind="device-name"><?= $e($appName) ?></span>
+    <span class="event-badge" hidden data-bind="event-badge"></span>
     <button type="button" class="head-btn" hidden data-action="search" aria-label="Product zoeken">🔍</button>
     <span class="head-staff" hidden data-staff-bar>
         <span class="head-name" data-bind="staff-name"></span>
@@ -17,6 +18,7 @@
     <button type="button" class="menu-item" role="menuitem" hidden data-action="drawer">💶 Kassalade</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="tickets">🧾 Tickets</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="report">📊 X/Z-rapport</button>
+    <button type="button" class="menu-item" role="menuitem" hidden data-action="volunteer">🙋 Vrijwilliger toevoegen</button>
     <div class="menu-rule"></div>
     <div class="menu-label" id="menu-theme">Thema op dit toestel</div>
     <div class="seg" role="group" aria-labelledby="menu-theme" data-pref="theme">
@@ -97,6 +99,7 @@
                     <h2 data-bind="order-title"></h2>
                     <span class="muted small" data-bind="order-sub"></span>
                 </div>
+                <button type="button" class="btn btn-small btn-secondary member-btn" hidden data-action="member-toggle" aria-pressed="false">Lid</button>
                 <button type="button" class="head-btn op-close" data-action="sheet-close" aria-label="Sluiten">✕</button>
             </div>
             <div class="op-lines" data-bind="op-lines">
@@ -167,6 +170,7 @@
                 <div class="pay-methods" data-bind="pay-methods">
                     <button type="button" class="pay-method" data-action="pay-cash"><i aria-hidden="true">💶</i>Cash</button>
                     <button type="button" class="pay-method" data-action="pay-card"><i aria-hidden="true">💳</i>Kaart</button>
+                    <button type="button" class="pay-method" hidden data-action="pay-tokens"><i aria-hidden="true">🎫</i><span data-bind="tokens-label">Drankkaart</span></button>
                     <button type="button" class="pay-method" data-action="pay-voucher"><i aria-hidden="true">🎟</i>Bon</button>
                     <button type="button" class="pay-method" data-action="pay-other"><i aria-hidden="true">…</i>Overige</button>
                 </div>
