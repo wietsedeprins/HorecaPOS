@@ -61,6 +61,12 @@
                     var r = window.prompt('Reden van de blokkering (zichtbaar in de audit-log van de vereniging):', '');
                     if (r && r.trim().length >= 3) { act(o.id, 'block', { reason: r.trim() }); }
                 }));
+            if (o.deletable) {
+                a.appendChild(button('Verwijderen', 'btn-danger', function () {
+                    var c = window.prompt('DEFINITIEF verwijderen, met alle gegevens. Typ de naam "' + o.name + '" om te bevestigen:', '');
+                    if (c) { act(o.id, 'delete', { confirm: c }); }
+                }));
+            }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
             return [o.id, o.name, LABEL[o.subscription] || o.subscription, date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));

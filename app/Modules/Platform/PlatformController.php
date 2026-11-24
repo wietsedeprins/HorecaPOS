@@ -65,6 +65,14 @@ final class PlatformController
         return JsonResponse::data(['organizations' => $this->platform->organizations()]);
     }
 
+    /** Definitief verwijderen: alleen na opzegging en bewaartermijn (of een lang verlopen, nooit betaalde proef). */
+    public function delete(Request $request, string $id): JsonResponse
+    {
+        $this->platform->delete((int) $request->attribute('platform_user')['id'], (int) $id, (string) ($request->all()['confirm'] ?? ''));
+
+        return JsonResponse::data(['organizations' => $this->platform->organizations()]);
+    }
+
     public function support(Request $request, string $id): JsonResponse
     {
         return JsonResponse::data($this->platform->support((int) $request->attribute('platform_user')['id'], (int) $id));

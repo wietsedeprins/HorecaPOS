@@ -26,6 +26,7 @@ final class PlatformService
         private PlatformAudit $audit,
         private AuditLogger $orgAudit,
         private ClockInterface $clock,
+        private \App\Modules\Organization\OrganizationData $data,
     ) {
     }
 
@@ -47,6 +48,7 @@ final class PlatformService
             'cancelled_at' => $r['cancelled_at'], 'delete_after' => $r['delete_after'], 'blocked' => $r['blocked_at'] !== null,
             'devices' => (int) $r['devices'], 'users' => (int) $r['users'], 'last_activity' => $r['last_activity'],
             'support_until' => $this->grants->active((int) $r['id'])['expires_at'] ?? null,
+            'deletable' => $this->data->whyNotDeletable((int) $r['id']) === null,
         ], $rows);
     }
 
@@ -87,6 +89,12 @@ final class PlatformService
         }
         $this->audit->record($platformUser, $org, 'platform.' . $action, $details);
         $this->orgAudit->record($org, 'platform.' . $action, null, null, null, 'organization', $org, $details);
+    }
+
+    public function delete(int $platformUser, int $org, string $confirm): void
+    {
+        $name = $this->data->delete($org, $confirm);
+        $this->audit->record($platformUser, $org, 'platform.deleted', ['name' => $name]);
     }
 
     /**

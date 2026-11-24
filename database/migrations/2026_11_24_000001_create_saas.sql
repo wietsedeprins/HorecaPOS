@@ -25,6 +25,7 @@ CREATE TABLE POS_subscriptions (
     delete_after           DATETIME(3)     NULL COMMENT 'Opgezegd + 90 dagen',
     blocked_at             DATETIME(3)     NULL COMMENT 'Geblokkeerd door platformbeheer (misbruik)',
     blocked_reason         VARCHAR(200)    NULL,
+    exported_at            DATETIME(3)     NULL COMMENT 'Laatste volledige export door de eigenaar (voorwaarde voor nulstellen)',
     created_at             DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at             DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (organization_id),

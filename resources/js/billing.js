@@ -67,6 +67,7 @@
         }
         b.appendChild(bar);
         renderSupport(b);
+        renderData(b);
         b.appendChild(el('p', 'Betalen gaat via Mollie: de eerste keer met Bancontact of kaart, daarna automatisch per domiciliëring. Je gegevens worden nooit gewist zonder dat je opzegt.', 'muted small'));
         if (v.payments.length) {
             b.appendChild(el('h4', 'Betalingen'));
@@ -109,6 +110,27 @@
                 box.appendChild(give);
             }
         }, function () { box.textContent = ''; });
+    }
+
+    /** Volledige export (ZIP) en nulstelling van de kassagegevens. */
+    function renderData(b) {
+        b.appendChild(el('h4', 'Je gegevens'));
+        b.appendChild(el('p', 'Download op elk moment alle gegevens van je vereniging (ZIP, zonder wachtwoorden of sleutels). Ook na een opzegging, tot de gegevens verwijderd worden.', 'muted small'));
+        var a = el('a', 'Alles exporteren (ZIP)', 'btn btn-small btn-secondary');
+        a.href = api.base + '/api/v1/organization/export';
+        a.setAttribute('download', '');
+        b.appendChild(a);
+        var reset = el('button', 'Kassagegevens wissen…', 'btn btn-small btn-danger');
+        reset.type = 'button';
+        reset.addEventListener('click', function () {
+            var name = window.prompt('Wist ALLE bestellingen, tickets, betalingen, Z-rapporten, kassalades en voorraadbewegingen. Catalogus, personeel en instellingen blijven.\n\nDownload eerst de export (verplicht, max. 24 uur oud).\n\nTyp de naam van je vereniging om te bevestigen:', '');
+            if (!name) { return; }
+            var pw = window.prompt('Je wachtwoord:', '');
+            if (!pw) { return; }
+            api.post('/api/v1/organization/reset', { confirm: name, password: pw }).then(function () { api.message(state.msg, 'Kassagegevens gewist. De kassa begint opnieuw bij ticket 1.', true); }, fail);
+        });
+        b.appendChild(document.createTextNode(' '));
+        b.appendChild(reset);
     }
 
     function load() {

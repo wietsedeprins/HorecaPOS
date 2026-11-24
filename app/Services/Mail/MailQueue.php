@@ -56,7 +56,7 @@ final class MailQueue
         }
         try {
             $this->mailer->send((string) $m['to_email'], (string) $m['subject'], (string) $m['body']);
-            $this->db->query("UPDATE POS_mail_outbox SET status = 'sent', sent_at = ?, attempts = attempts + 1 WHERE id = ?", [SystemClock::toDb($this->clock->now()), $id]);
+            $this->db->query("UPDATE POS_mail_outbox SET status = 'sent', sent_at = ?, attempts = attempts + 1, body = '' WHERE id = ?", [SystemClock::toDb($this->clock->now()), $id]);
 
             return true;
         } catch (MailException $e) {

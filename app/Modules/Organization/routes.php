@@ -6,6 +6,7 @@ use App\Core\Router;
 use App\Middleware\RequireBackofficeUserMiddleware;
 use App\Middleware\StartSessionMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Modules\Organization\DataController;
 use App\Modules\Organization\LocationsController;
 use App\Modules\Organization\SettingsController;
 use App\Modules\Organization\SignupController;
@@ -16,6 +17,10 @@ return static function (Router $router): void {
     // Eenmalige installatie (alleen met SETUP_TOKEN en zolang er geen organisatie is).
     $router->get('/setup', [SetupController::class, 'page']);
     $router->post('/api/v1/setup', [SetupController::class, 'run'], [StartSessionMiddleware::class, CsrfMiddleware::class]);
+
+    // Sprint 10: volledige export en nulstelling (eigenaar).
+    $router->get('/api/v1/organization/export', [DataController::class, 'export'], [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class]);
+    $router->post('/api/v1/organization/reset', [DataController::class, 'reset'], [StartSessionMiddleware::class, CsrfMiddleware::class, RequireBackofficeUserMiddleware::class]);
 
     // Btw-regime en naam op het ticket (live-sprint).
     $router->get('/api/v1/organization/settings', [SettingsController::class, 'show'], [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class]);

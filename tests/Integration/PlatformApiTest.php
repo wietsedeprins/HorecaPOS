@@ -134,4 +134,40 @@ final class PlatformApiTest extends ApiTestCase
             self::assertContains($a, $actions, $a);
         }
     }
+
+    public function testDeleteOnlyAfterCancellationAndRetentionAndOnlyThatOrganization(): void
+    {
+        $a = $this->bootstrapOrganization('VC Weg', 'weg@example.test');
+        $b = $this->bootstrapOrganization('VC Blijft', 'blijft@example.test');
+        $this->login('weg@example.test'); // MFA, sessies, audit: zoveel mogelijk rijen
+        $this->createUser($a['org'], $a['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->platformUser();
+        $p = $this->platformLogin();
+        $url = '/api/v1/platform/organizations/' . $a['org'] . '/delete';
+
+        $p->json('POST', $url, ['confirm' => 'VC Weg']);
+        self::assertSame(409, $p->status(), 'Gratis organisatie');
+        $this->db->query("UPDATE POS_subscriptions SET complimentary = 0, paid_until = '2026-11-30 12:00:00', cancelled_at = '2026-11-11 12:00:00', delete_after = '2027-02-28 12:00:00' WHERE organization_id = ?", [$a['org']]);
+        $p->json('POST', $url, ['confirm' => 'VC Weg']);
+        self::assertStringContainsString('bewaartermijn', $p->last->content());
+        self::assertFalse($p->json('GET', '/api/v1/platform/organizations')['data']['organizations'][0]['deletable']);
+
+        $this->clock->advance(110 * 86400);
+        $p = $this->platformLogin();
+        self::assertTrue($p->json('GET', '/api/v1/platform/organizations')['data']['organizations'][0]['deletable']);
+        $p->json('POST', $url, ['confirm' => 'VC weg']);
+        self::assertSame('confirm_required', json_decode($p->last->content(), true)['error']['code']);
+        $p->json('POST', $url, ['confirm' => 'VC Weg']);
+        self::assertSame(200, $p->status(), $p->last->content());
+
+        foreach ($this->db->query("SELECT table_name FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name = 'organization_id' AND table_name <> 'POS_platform_audit'")->fetchAll(\PDO::FETCH_COLUMN) as $t) {
+            self::assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM $t WHERE organization_id = ?", [$a['org']])->fetchColumn(), $t);
+        }
+        self::assertSame(['VC Blijft'], $this->db->query('SELECT name FROM POS_organizations')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertGreaterThan(0, (int) $this->db->query('SELECT COUNT(*) FROM POS_users WHERE organization_id = ?', [$b['org']])->fetchColumn());
+        self::assertSame(1, (int) $this->db->query("SELECT COUNT(*) FROM POS_platform_audit WHERE action = 'platform.deleted' AND organization_id = ?", [$a['org']])->fetchColumn(), 'Spoor in het platformlog');
+        $other = $this->login('blijft@example.test');
+        $other->json('GET', '/api/v1/auth/me');
+        self::assertSame(200, $other->status(), 'De andere vereniging werkt gewoon verder');
+    }
 }
