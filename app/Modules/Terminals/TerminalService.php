@@ -14,6 +14,7 @@ use App\Core\Http\ValidationException;
 use App\Core\Uuid;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
+use App\Services\Mollie\MollieClient;
 use App\Services\Http\HttpTransport;
 use App\Services\Security\SecretBox;
 use App\Services\Security\TokenGenerator;
@@ -28,6 +29,7 @@ final class TerminalService
 {
     private const PURPOSE_API_KEY = 'payments.sumup.api_key';
     private const PURPOSE_AFFILIATE = 'payments.sumup.affiliate_key';
+    private const PURPOSE_MOLLIE = 'payments.mollie.api_key';
     private const PURPOSE_WEBHOOK = 'payments.webhook_token';
     private const MAX_CENTS = 10_000_000;
     /** Na zoveel seconden zonder resultaat: de terminal laten stoppen. */
@@ -76,7 +78,7 @@ final class TerminalService
     public function saveProvider(int $org, int $userId, array $data): void
     {
         $in = new Input($data);
-        $type = $in->oneOf('type', ['sumup', 'simulator'], true);
+        $type = $in->oneOf('type', ['mollie', 'sumup', 'simulator'], true);
         $merchant = $in->string('merchant_code', $type === 'sumup', 32, 3);
         $apiKey = $in->secret('api_key', false, 200);
         $apiKey = $apiKey !== null ? trim($apiKey) : null;
@@ -92,6 +94,18 @@ final class TerminalService
             throw ValidationException::field('api_key', 'Geef de API-sleutel van SumUp.');
         }
         $fields = [];
+        if ($type === 'mollie') {
+            // N13: Mollie-terminal. Alleen de API-sleutel (test_… of live_…), versleuteld bewaard.
+            if (($apiKey === null || $apiKey === '') && ($existing === null || $existing['api_key_encrypted'] === null)) {
+                throw ValidationException::field('api_key', 'Geef de API-sleutel van Mollie (begint met test_ of live_).');
+            }
+            if ($apiKey !== null && $apiKey !== '') {
+                if (!preg_match('/^(test|live)_[A-Za-z0-9]{20,}$/', $apiKey)) {
+                    throw ValidationException::field('api_key', 'Een Mollie-sleutel begint met test_ of live_ (Mollie → Ontwikkelaars → API-sleutels).');
+                }
+                $fields['api_key_encrypted'] = $this->secrets->encrypt($apiKey, self::PURPOSE_MOLLIE);
+            }
+        }
         if ($type === 'sumup') {
             $fields['merchant_code'] = strtoupper((string) $merchant);
             $fields['affiliate_app_id'] = $appId !== '' ? $appId : null;
@@ -121,7 +135,7 @@ final class TerminalService
         ]);
     }
 
-    /** @return array{readers: int} test de verbinding en werkt de koppelstatus van de terminals bij */
+    /** @return array{readers: int, available: list<array{external_id: string, name: string, status: string}>} test de verbinding en werkt de koppelstatus bij */
     public function testConnection(int $org): array
     {
         [$provider, $impl, $config] = $this->provider($org);
@@ -134,14 +148,21 @@ final class TerminalService
             $this->db->query('UPDATE POS_payment_terminals SET status = ? WHERE provider_id = ? AND external_id = ?', [$r['status'], $provider['id'], $r['external_id']]);
         }
 
-        return ['readers' => count($readers)];
+        return ['readers' => count($readers), 'available' => $readers];
     }
 
     /** @return array<string, mixed> de nieuwe terminal */
     public function pair(int $org, int $userId, int $locationId, string $code, string $name): array
     {
         [$provider, $impl, $config] = $this->provider($org);
-        $code = strtoupper(preg_replace('/[\s-]+/', '', $code) ?? '');
+        $code = trim($code);
+        if ($provider['provider'] === 'mollie') {
+            if (!preg_match('/^term_[A-Za-z0-9]{4,40}$/', $code)) {
+                throw ValidationException::field('pairing_code', 'Kies de Mollie-terminal uit de lijst (een id die begint met term_).');
+            }
+        } else {
+            $code = strtoupper(preg_replace('/[\s-]+/', '', $code) ?? '');
+        }
         if ($provider['provider'] === 'sumup' && !preg_match('/^[A-Z0-9]{8,9}$/', $code)) {
             throw ValidationException::field('pairing_code', 'De koppelcode op de Solo heeft 8 of 9 letters en cijfers.');
         }
@@ -151,7 +172,7 @@ final class TerminalService
             throw self::http($e);
         }
         if ($reader['external_id'] === '') {
-            throw new HttpException(502, 'provider_error', 'SumUp gaf geen terminal terug.');
+            throw new HttpException(502, 'provider_error', 'De betaalaanbieder gaf geen terminal terug.');
         }
         $id = $this->repo->insertTerminal($org, $locationId, $provider['id'], $reader['external_id'], $name, $reader['status']);
         $this->audit->record($org, 'terminal.paired', $locationId, $userId, null, 'payment_terminal', $id, ['name' => $name, 'provider' => $provider['provider']]);
@@ -341,7 +362,7 @@ final class TerminalService
         $t = (array) $this->repo->terminal($p['organization_id'], $p['terminal_id']);
         [, $impl, $config] = $this->provider($p['organization_id']);
         try {
-            $impl->terminate($config, (string) $t['external_id']);
+            $impl->terminate($config, (string) $t['external_id'], $p);
         } catch (ProviderException) {
             // Geen bevestiging mogelijk; de status volgt via opvragen of webhook.
         }
@@ -360,7 +381,8 @@ final class TerminalService
             return;
         }
         $payload = is_array($body['payload'] ?? null) ? $body['payload'] : [];
-        $clientTxn = $payload['client_transaction_id'] ?? $payload['transaction_id'] ?? null;
+        // SumUp stuurt JSON met payload; Mollie stuurt enkel id=tr_… (formulier).
+        $clientTxn = $provider['provider'] === 'mollie' ? ($body['id'] ?? null) : ($payload['client_transaction_id'] ?? $payload['transaction_id'] ?? null);
         if (!is_string($clientTxn) || $clientTxn === '' || strlen($clientTxn) > 64) {
             return;
         }
@@ -508,7 +530,7 @@ final class TerminalService
         } elseif ($p['status'] === 'pending' && $age > self::TERMINATE_AFTER && $p['cancel_requested_at'] === null) {
             $fields['cancel_requested_at'] = SystemClock::toDb($now);
             try {
-                $impl->terminate($config, (string) $t['external_id']);
+                $impl->terminate($config, (string) $t['external_id'], $p);
             } catch (ProviderException) {
                 // zie cancel()
             }
@@ -544,8 +566,19 @@ final class TerminalService
         if ($p['provider'] === 'simulator') {
             return [$p, new SimulatorProvider($this->clock), []];
         }
-        $base = (string) $this->config->get('payments.sumup_base_url', 'https://api.sumup.com');
         $env = (string) $this->config->get('app.env', 'production');
+        if ($p['provider'] === 'mollie') {
+            $base = (string) $this->config->get('payments.mollie_base_url', MollieClient::BASE_URL);
+            if (!str_starts_with($base, 'https://') && !in_array($env, ['local', 'testing'], true)) {
+                throw new HttpException(500, 'provider_misconfigured', 'Het adres van de betaalaanbieder moet https zijn.');
+            }
+
+            return [$p, new MollieTerminalProvider(new MollieClient($this->http)), [
+                'base_url' => $base,
+                'api_key' => $p['api_key_encrypted'] !== null ? $this->secrets->decrypt($p['api_key_encrypted'], self::PURPOSE_MOLLIE) : '',
+            ]];
+        }
+        $base = (string) $this->config->get('payments.sumup_base_url', 'https://api.sumup.com');
         if (!str_starts_with($base, 'https://') && !in_array($env, ['local', 'testing'], true)) {
             throw new HttpException(500, 'provider_misconfigured', 'Het adres van de betaalaanbieder moet https zijn.');
         }
@@ -562,7 +595,7 @@ final class TerminalService
     /** Webhook-adres (alleen als APP_URL https is; anders volstaat opvragen). */
     private function webhookUrl(array $provider): ?string
     {
-        if ($provider['provider'] !== 'sumup') {
+        if (!in_array($provider['provider'], ['sumup', 'mollie'], true)) {
             return null;
         }
         $url = rtrim((string) $this->config->get('app.url', ''), '/');
@@ -572,7 +605,7 @@ final class TerminalService
         $base = trim((string) $this->config->get('app.base_path', ''), '/');
         $token = $this->secrets->decrypt($provider['webhook_token_encrypted'], self::PURPOSE_WEBHOOK);
 
-        return $url . ($base !== '' && !str_ends_with($url, '/' . $base) ? '/' . $base : '') . '/api/v1/webhooks/sumup/' . $token;
+        return $url . ($base !== '' && !str_ends_with($url, '/' . $base) ? '/' . $base : '') . '/api/v1/webhooks/' . $provider['provider'] . '/' . $token;
     }
 
     /** @return array<string, mixed> */

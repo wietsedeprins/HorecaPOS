@@ -1,4 +1,4 @@
-/* HorecaPOS - back-office: betaalterminal (SumUp of oefenterminal), terminals koppelen en toewijzen,
+/* HorecaPOS - back-office: betaalterminal (Mollie, SumUp of oefenterminal; Sprint 10: Mollie), terminals koppelen en toewijzen,
    betalingen die lukten maar aan geen ticket hangen (Sprint 7). */
 (function () {
     'use strict';
@@ -6,7 +6,7 @@
     var api = window.HorecaApi;
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
-    var state = { msg: null, location: null, data: null, bound: false };
+    var state = { msg: null, location: null, data: null, bound: false, available: [] };
     var STATUS = { pending: 'bezig', succeeded: 'betaald', failed: 'mislukt', cancelled: 'geannuleerd', expired: 'verlopen' };
     var PAIRING = { unknown: 'onbekend', processing: 'wacht op de terminal', paired: 'gekoppeld', expired: 'koppeling verlopen' };
 
@@ -57,8 +57,9 @@
         body.appendChild(el('h3', '1. Aanbieder', 'small-title'));
         var f = el('form', null, 'form grid-form');
         var type = document.createElement('select');
-        [['sumup', 'SumUp (Solo)'], ['simulator', 'Oefenterminal (geen echt geld)']].forEach(function (o) { var opt = el('option', o[1]); opt.value = o[0]; type.appendChild(opt); });
-        type.value = p ? p.type : 'sumup';
+        [['mollie', 'Mollie (betaalterminal)'], ['sumup', 'SumUp (Solo)'], ['simulator', 'Oefenterminal (geen echt geld)']].forEach(function (o) { var opt = el('option', o[1]); opt.value = o[0]; type.appendChild(opt); });
+        type.value = p ? p.type : 'mollie';
+        var mollieKey = input('password', '', { maxlength: 200, autocomplete: 'new-password', placeholder: p && p.type === 'mollie' && p.api_key_set ? '•••••••• (ingesteld, leeg = ongewijzigd)' : 'test_… of live_…' });
         var merchant = input('text', p && p.merchant_code ? p.merchant_code : '', { maxlength: 32, autocomplete: 'off', placeholder: 'bv. MC1A2B3C' });
         var key = input('password', '', { maxlength: 200, autocomplete: 'new-password', placeholder: p && p.api_key_set ? '•••••••• (ingesteld, leeg = ongewijzigd)' : 'sup_sk_…' });
         var appId = input('text', p && p.affiliate_app_id ? p.affiliate_app_id : '', { maxlength: 100, autocomplete: 'off' });
@@ -71,7 +72,12 @@
             labeled('Affiliate key', affKey)
         ];
         sumupFields.forEach(function (x) { f.appendChild(x); });
-        var toggle = function () { sumupFields.forEach(function (x) { x.hidden = type.value !== 'sumup'; }); };
+        var mollieFields = [labeled('API-sleutel van Mollie', mollieKey, 'Mollie → Ontwikkelaars → API-sleutels. Begin met de testsleutel (test_…). Wordt versleuteld bewaard en nooit meer getoond.')];
+        mollieFields.forEach(function (x) { f.appendChild(x); });
+        var toggle = function () {
+            sumupFields.forEach(function (x) { x.hidden = type.value !== 'sumup'; });
+            mollieFields.forEach(function (x) { x.hidden = type.value !== 'mollie'; });
+        };
         type.addEventListener('change', toggle);
         toggle();
         var save = el('button', 'Opslaan', 'btn');
@@ -80,6 +86,7 @@
         f.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var payload = { type: type.value };
+            if (type.value === 'mollie' && mollieKey.value) { payload.api_key = mollieKey.value.trim(); }
             if (type.value === 'sumup') {
                 payload.merchant_code = merchant.value.trim();
                 if (key.value) { payload.api_key = key.value; }
@@ -91,11 +98,12 @@
         body.appendChild(f);
         if (p) {
             var bar = el('div', null, 'toolbar');
-            if (p.type === 'sumup') {
+            if (p.type === 'sumup' || p.type === 'mollie') {
+                var who = p.type === 'mollie' ? 'Mollie' : 'SumUp';
                 bar.appendChild(button('Verbinding testen', 'btn-secondary', function () {
-                    api.post('/api/v1/terminals/test').then(function (r) { ok('Verbinding met SumUp in orde: ' + r.readers + ' terminal(s) bij SumUp.'); return load(); }, fail);
+                    api.post('/api/v1/terminals/test').then(function (r) { state.available = r.available || []; ok('Verbinding met ' + who + ' in orde: ' + r.readers + ' terminal(s) bij ' + who + '.'); return load(); }, fail);
                 }));
-                bar.appendChild(el('span', p.webhook ? '✓ SumUp meldt resultaten ook rechtstreeks (webhook).' : 'Resultaten worden opgevraagd (geen webhook: APP_URL is geen https).', 'muted small'));
+                bar.appendChild(el('span', p.webhook ? '✓ ' + who + ' meldt resultaten ook rechtstreeks (webhook).' : 'Resultaten worden opgevraagd (geen webhook: APP_URL is geen https).', 'muted small'));
             } else {
                 bar.appendChild(el('span', '⚠ Oefenterminal: elke betaling lukt na 4 s (bedrag op ,13 wordt geweigerd). Er gaat geen echt geld over; gebruik dit niet tijdens de dienst.', 'muted small'));
             }
@@ -145,18 +153,26 @@
 
         // koppelen
         var sim = d.provider.type === 'simulator';
+        var mollie = d.provider.type === 'mollie';
         var f = el('form', null, 'form grid-form');
-        var name = input('text', sim ? 'Oefenterminal' : 'Solo toog', { maxlength: 60 });
+        var name = input('text', sim ? 'Oefenterminal' : (mollie ? 'Terminal toog' : 'Solo toog'), { maxlength: 60 });
         var code = input('text', '', { maxlength: 12, autocomplete: 'off', placeholder: 'bv. AB12CD34', inputmode: 'text' });
         f.appendChild(labeled('Naam', name));
-        if (!sim) { f.appendChild(labeled('Koppelcode van de Solo', code, 'De Solo toont een code van 8 of 9 tekens als je hem koppelt voor de API. Meld de Solo daarvoor eerst af.')); }
+        if (mollie) {
+            // Mollie: de terminal is al aan je Mollie-account gekoppeld; kies hem uit de lijst.
+            code = document.createElement('select');
+            var avail = (state.available || []).filter(function (a) { return a.status === 'paired' && !d.terminals.some(function (t) { return t.external_id === a.external_id; }); });
+            if (!avail.length) { var none = el('option', 'Tik eerst op "Verbinding testen" om je Mollie-terminals op te halen'); none.value = ''; code.appendChild(none); }
+            avail.forEach(function (a) { var o = el('option', a.name + ' (' + a.external_id + ')'); o.value = a.external_id; code.appendChild(o); });
+            f.appendChild(labeled('Mollie-terminal', code, 'Een nieuwe terminal koppel je eerst in het Mollie-dashboard. Alleen actieve terminals staan in de lijst.'));
+        } else if (!sim) { f.appendChild(labeled('Koppelcode van de Solo', code, 'De Solo toont een code van 8 of 9 tekens als je hem koppelt voor de API. Meld de Solo daarvoor eerst af.')); }
         var add = el('button', sim ? '+ Oefenterminal' : '+ Terminal koppelen', 'btn');
         add.type = 'submit';
         f.appendChild(add);
         f.addEventListener('submit', function (ev) {
             ev.preventDefault();
             api.post('/api/v1/terminals', { location_id: state.location, name: name.value.trim(), pairing_code: code.value.trim() }).then(function () {
-                ok(sim ? 'Oefenterminal toegevoegd.' : 'Terminal gekoppeld. Bevestig zo nodig op de Solo; daarna staat hij op "gekoppeld" (Verbinding testen).');
+                ok(sim ? 'Oefenterminal toegevoegd.' : (mollie ? 'Mollie-terminal gekoppeld.' : 'Terminal gekoppeld. Bevestig zo nodig op de Solo; daarna staat hij op "gekoppeld" (Verbinding testen).'));
                 return load();
             }, fail);
         });
@@ -180,12 +196,12 @@
     function renderUnattached(body, list) {
         body.appendChild(el('h3', '4. Betaald op de terminal, maar zonder ticket', 'small-title'));
         if (!list.length) { body.appendChild(el('p', 'Niets openstaand. 👍', 'muted')); return; }
-        body.appendChild(el('p', 'Deze betalingen lukten op de terminal, maar hangen aan geen ticket (bv. kassa uitgevallen). Gebruik ze bij het afrekenen op de kassa ("Betaalde kaartbetaling gebruiken"), of betaal terug in de SumUp-app en markeer ze hier als afgehandeld.', 'alert printer-alert'));
+        body.appendChild(el('p', 'Deze betalingen lukten op de terminal, maar hangen aan geen ticket (bv. kassa uitgevallen). Gebruik ze bij het afrekenen op de kassa ("Betaalde kaartbetaling gebruiken"), of betaal terug in de app of het dashboard van je betaalaanbieder en markeer ze hier als afgehandeld.', 'alert printer-alert'));
         list.forEach(function (p) {
             var row = el('div', null, 'toolbar');
             row.appendChild(el('span', (p.kind === 'refund' ? 'Terugbetaling ' : '') + api.euro(p.amount_cents) + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + ' · ' + time(p.created_at) + (p.reference ? ' · ' + p.reference : '')));
             row.appendChild(button('Afgehandeld…', 'btn-secondary', function () {
-                var note = window.prompt('Wat is ermee gebeurd? (bv. "terugbetaald in de SumUp-app")', '');
+                var note = window.prompt('Wat is ermee gebeurd? (bv. "terugbetaald in het Mollie-dashboard")', '');
                 if (!note || note.trim().length < 3) { return; }
                 api.post('/api/v1/terminal-payments/' + p.id + '/resolve', { note: note.trim() }).then(function () { ok('Afgehandeld.'); return load(); }, fail);
             }));

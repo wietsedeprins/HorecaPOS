@@ -39,8 +39,8 @@ interface TerminalProvider
      */
     public function checkoutStatus(array $config, string $externalId, array $payment): array;
 
-    /** @param array<string, mixed> $config */
-    public function terminate(array $config, string $externalId): void;
+    /** @param array<string, mixed> $config @param array<string, mixed> $payment de lopende betaling (Mollie annuleert per betaling) */
+    public function terminate(array $config, string $externalId, array $payment = []): void;
 
     /** @param array<string, mixed> $config */
     public function refund(array $config, string $transactionId, int $amountCents): void;

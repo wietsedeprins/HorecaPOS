@@ -1,6 +1,24 @@
 # Sprint 10: HorecaPOS als dienst voor verenigingen (SaaS): voorstel
 
-Status: **voorstel, wacht op akkoord en op jouw hostingkeuze**.
+Status: **goedgekeurd (2026-11-24)**: N1–N12, met deze antwoorden en aanpassingen van de uitbater.
+
+- **Hosting blijft voorlopig one.com.** De keuze uit § 2 volgt pas bij de marktintroductie. Gevolgen:
+  - **zelf aanmelden staat standaard uit** (`SIGNUP_ENABLED=false`);
+  - **Mollie draait in testmodus** tot de marktintroductie;
+  - er is **geen cron**: de abonnementsstatus wordt bij elk verzoek uit de datums berekend en
+    e-mails worden verstuurd via de bestaande opportunistische taken. `scripts/cron.php`
+    staat klaar voor de nieuwe hosting.
+- **Mollie:** de uitbater heeft een ontwikkelaarsaccount. Testsleutels komen in `.env` of in
+  Beheer, nooit in de chat.
+- **N13 (nieuw): betaalterminal via Mollie** (Mollie-terminal, *point of sale*) of *Kaart
+  (manueel)*. SumUp blijft in de code voor wie het al gebruikt, maar Mollie wordt de standaard.
+- **Proefperiode 15 dagen; € 20 per maand** (een jaarformule kan later).
+- **Onderneming:** eerst alles uitwerken, later als onderneming verkopen. Er komen dus nog geen
+  eigen facturen; die volgen bij de marktintroductie.
+- **Café De Hoek blijft gratis** (instelling *gratis* per organisatie, door jou te wijzigen in
+  platformbeheer).
+- **Maildienst:** geen voorkeur opgegeven. Standaard `mail()` van de server; SMTP (bv. Brevo of
+  Mailjet) is in te stellen in `.env`.
 
 Basis: M8–M10 uit `sprint-9-voorstel.md` zijn al goedgekeurd:
 - hosting in de EU met cron en staging, jij kiest;
@@ -78,7 +96,7 @@ Voor beide geldt:
   - een eenvoudige vraag tegen bots, zonder externe diensten.
 
 ### B. Abonnement via Mollie
-- **Proefperiode** (bv. 30 dagen), daarna **per maand of per jaar**.
+- **Proefperiode 15 dagen**, daarna **€ 20 per maand**.
 - De eerste betaling met **Bancontact** of kaart. Dat geeft een **SEPA-domiciliëring** voor de
   volgende betalingen (Mollie Subscriptions).
 - Statussen:

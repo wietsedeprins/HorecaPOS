@@ -278,7 +278,7 @@
 
         <section class="panel" data-panel="terminals" hidden>
             <h2>Betaalterminal</h2>
-            <p class="muted small">De kassa stuurt het bedrag zelf naar de terminal (SumUp Solo). Het ticket wordt pas gemaakt als de terminal
+            <p class="muted small">De kassa stuurt het bedrag zelf naar de terminal (Mollie of SumUp Solo). Het ticket wordt pas gemaakt als de terminal
                 "betaald" meldt. Zie <code>docs/UPDATE-SPRINT-7.md</code>.</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="terminal-location"></select></label></div>
             <div data-terminals-body></div>

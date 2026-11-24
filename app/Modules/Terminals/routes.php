@@ -22,6 +22,7 @@ return static function (Router $router): void {
 
     // Webhook van SumUp: geen sessie of CSRF; het geheim staat in de URL (H5).
     $router->post('/api/v1/webhooks/sumup/{token:[A-Za-z0-9_-]+}', [T::class, 'webhook']);
+    $router->post('/api/v1/webhooks/mollie/{token:[A-Za-z0-9_-]+}', [T::class, 'webhook']);
 
     // Beheer.
     $bRead = [ReadSession::class, Backoffice::class];

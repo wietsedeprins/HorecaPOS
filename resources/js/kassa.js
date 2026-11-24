@@ -1615,7 +1615,7 @@
             method = document.createElement('select');
             var viaTerminal = hasTerminal() && t.payments.some(function (p) { return p.method === 'card'; });
             (viaTerminal ? ['card_terminal'] : []).concat(['cash', 'card', 'voucher', 'other']).forEach(function (m) {
-                var o = el('option', m === 'card_terminal' ? 'Kaart, via de terminal (SumUp)' : (m === 'card' ? 'Kaart (manueel)' : receipt.methods[m]));
+                var o = el('option', m === 'card_terminal' ? 'Kaart, via de terminal' : (m === 'card' ? 'Kaart (manueel)' : receipt.methods[m]));
                 o.value = m;
                 method.appendChild(o);
             });
