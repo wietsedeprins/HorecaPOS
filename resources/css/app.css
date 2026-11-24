@@ -713,3 +713,9 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 
 /* ---- Sprint 10: aanmelden (valstrik voor bots, onzichtbaar voor mensen) */
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Sprint 10: juridische teksten */
+.legal { max-width: 52rem; line-height: 1.55; }
+.legal h1 { font-size: 1.5rem; }
+.legal h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+.legal li { margin: .25rem 0; }

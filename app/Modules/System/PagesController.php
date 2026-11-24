@@ -35,6 +35,17 @@ final class PagesController
         return $this->page('pages/platform', ['api.js', 'platform.js']);
     }
 
+    /** Sprint 10: voorwaarden, privacyverklaring, verwerkersovereenkomst, subverwerkers (publiek). */
+    public function juridisch(Request $request, string $doc): Response
+    {
+        $file = LegalText::file(dirname(__DIR__, 3), $doc);
+        if ($file === null || !is_file($file)) {
+            throw \App\Core\Http\HttpException::notFound();
+        }
+
+        return $this->page('pages/juridisch', [], null, ['html' => LegalText::toHtml((string) file_get_contents($file))]);
+    }
+
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);
@@ -51,9 +62,9 @@ final class PagesController
     }
 
     /** @param list<string> $scripts */
-    private function page(string $template, array $scripts, ?string $bodyClass = null): Response
+    private function page(string $template, array $scripts, ?string $bodyClass = null, array $extra = []): Response
     {
-        $response = Response::html($this->view->render($template, [
+        $response = Response::html($this->view->render($template, $extra + [
             'appName' => (string) $this->config->get('app.name', 'HorecaPOS'),
             'basePath' => rtrim('/' . trim((string) $this->config->get('app.base_path', ''), '/'), '/'),
             'scripts' => $scripts,
