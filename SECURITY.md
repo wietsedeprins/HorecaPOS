@@ -160,6 +160,19 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - **Lancering**: de controlelijst zet niets aan; zelf aanmelden en vindbaarheid blijven
   schakelaars in `.env`.
 
+## Leden (Sprint 12)
+
+- Zo weinig mogelijk gegevens; geen adres of rijksregisternummer. Op de kassa alleen "Voornaam
+  N." en het lidnummer; op het ticket alleen het lidnummer. Geen rapport met verbruik per lid.
+- **Lidkaart**: 128 bits willekeurige code; in de database als SHA-256 (opzoeken) en versleuteld
+  met de app-sleutel (opnieuw afdrukken). Een nieuwe kaart maakt de oude ongeldig. Lidkaarten
+  maken gaat via POST (geen bijwerking bij een GET).
+- **Saldo** is geld van het lid: nooit onder nul (voorwaardelijke update in de database, ook bij
+  twee kassa's tegelijk), elke wijziging in een logboek, correcties alleen in Beheer met reden,
+  anonimiseren geweigerd zolang er saldo is.
+- **Bewaartermijn**: 2 jaar na het einde van het lidmaatschap automatisch geanonimiseerd.
+- Camera: `Permissions-Policy: camera=(self)` (alleen de eigen site, voor het scannen).
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

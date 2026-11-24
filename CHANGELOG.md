@@ -5,6 +5,33 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 12: ledenbeheer
+- Voorstel Q1–Q7 goedgekeurd. Open vragen volgens het voorstel ingevuld: seizoen tot 31/08 (in te
+  stellen), anonieme knop "Lid" blijft tenzij "lid kiezen verplicht", bewaartermijn 2 jaar, geen
+  verbruik per lid, papieren en digitale drankkaart naast elkaar.
+- Migratie `2026_11_26_000001`: `POS_members`, `POS_member_token_movements`, `POS_member_fees`,
+  lid op bestelling, ticket en saldobetaling, lidgeld per product, instellingen per vereniging,
+  recht `members.register`.
+- **Leden** (Q1/Q2): Beheer → Vereniging → Leden met zoeken, filters, toevoegen, wijzigen,
+  uitschrijven, anonimiseren; CSV-import met voorbeeld en foutcontrole; CSV-export; automatisch
+  anonimiseren 2 jaar na het lidmaatschap (periodieke taak).
+- **Kassa** (Q3): lid zoeken op naam of nummer, korte weergave ("Jan P. · nr 42"); ledenprijs
+  alleen voor een geldig lid; "lid kiezen verplicht"; nieuw lid aan de kassa (recht
+  `members.register`); op het ticket alleen het lidnummer.
+- **Lidkaart** (Q4): bankkaartformaat met QR-code (willekeurige code, versleuteld bewaard, hash
+  om op te zoeken); scannen met de camera (Chrome op Android) of een USB-scanner; nieuwe kaart
+  maakt de oude ongeldig.
+- **Lidgeld** (Q5): product "lidgeld" verlengt tot het einde van het seizoen; terugbetalen draait
+  het terug.
+- **Digitale drankkaart** (Q6): drankkaart verkocht aan een lid → vakjes op het saldo; betalen met
+  het saldo (zelfde betaalwijze "vakjes" in alle rapporten); nooit onder nul (voorwaardelijke
+  update); terugbetalingen corrigeren het saldo; correcties met reden; logboek per lid.
+- **Rapport** (Q7): aantallen, leden per maand, lidgeld per seizoen, omzet aan ledenprijs,
+  openstaand saldo (schuld). Geen verbruik per lid.
+- `Permissions-Policy`: camera toegelaten voor de eigen site (scannen).
+- Opgelost tijdens het testen: de kassa gaf "van het saldo" niet door aan de server (de betaling
+  werd als papieren drankkaart geboekt en het saldo bleef staan).
+
 ### Sprint 11: marktintroductie
 - Voorstel P1–P6 goedgekeurd. Open vragen volgens het voorstel ingevuld: startpagina met
   *Aanmelden*, naam HorecaPOS, beide btw-regelingen (keuze in `.env`), geen Peppol.

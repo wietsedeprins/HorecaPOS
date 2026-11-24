@@ -78,6 +78,77 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 12 (ledenbeheer)
+
+**PHPUnit**: 252 tests, 18 187 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (zonder
+afkeuringsmeldingen). Nieuw: `MemberApiTest`:
+- **Beheer**:
+  - lidnummers en dubbels, zoeken op naam of nummer, filters;
+  - uitschrijven en anonimiseren;
+  - alleen met `club.manage`.
+- **CSV-import**:
+  - voorbeeld met fouten, waarna niets wordt ingelezen;
+  - BOM, komma of puntkomma, datum 31/08/2027;
+  - bijwerken op lidnummer;
+  - export.
+- **Kassa**:
+  - korte weergave "Jan P.";
+  - zoeken met de kaartcode (hash), een valse code, en een nieuwe kaart die de oude ongeldig maakt;
+  - ledenprijs alleen voor een geldig lid;
+  - "lid kiezen verplicht";
+  - lid aanmaken alleen met `members.register`;
+  - lidnummer op het ticket.
+- **Lidgeld**:
+  - zonder lid geweigerd;
+  - 11/11/2026 → 31/08/2027, nog eens → 31/08/2028;
+  - terugbetalen draait terug;
+  - vroeg hernieuwen;
+  - schrikkeljaar (29/02).
+- **Digitale drankkaart**:
+  - opladen, betalen en terugbetalen, in beide richtingen;
+  - te weinig saldo → geen ticket en niets afgeschreven;
+  - correctie met reden, geen negatief saldo;
+  - anonimiseren met saldo geweigerd;
+  - logboek.
+- **Bewaartermijn en rapport**:
+  - anonimiseren na 2 jaar, via de periodieke taak;
+  - rapport met alleen totalen.
+
+Verder aangepast:
+- `TenantIsolationTest` overloopt ook de ledenroutes; de leden van A lekken niet.
+- `OrganizationDataTest` dekt de nieuwe tabellen bij export en verwijderen.
+- `UpgradePathTest` gaat door tot migratie 29; `members.register` hebben alleen eigenaar en
+  manager.
+
+**End-to-end in Chromium** (lokaal, `php -S`; Beheer op pc, kassa op een iPad liggend), geslaagd:
+- **Beheer**:
+  - digitale drankkaart aanzetten;
+  - nieuw lid;
+  - CSV-import met voorbeeld (2 leden);
+  - twee lidkaarten met QR, ook als PDF.
+- **Kassa**:
+  - lid kiezen;
+  - drankkaart van € 20 → saldo 20;
+  - 2 pils aan ledenprijs met het saldo betaald → saldo 16;
+  - nieuw lid aan de kassa en lidgeld → lid tot 31/08/2027;
+  - lidnummer op het betaalscherm.
+- **Rapport** (saldo, lidgeld, ledenprijs) en **saldo-logboek**.
+
+**Gevonden en opgelost tijdens het testen:**
+- de kassa stuurde "van het saldo" niet mee: de betaling werd als papieren drankkaart geboekt en
+  het saldo bleef staan (de API-test zag dat niet; de browsertest wel);
+- het betaalscherm toonde "Drankkaart" in plaats van "Saldo lid";
+- de lidkaart vermeldde de vereniging niet;
+- een nieuwe bestelling met "lid" terwijl de ledenprijzen uit stonden, gaf een fout in plaats
+  van (zoals vroeger) gewoon de gewone prijs.
+
+**Niet getest:**
+- **scannen met de camera** (BarcodeDetector): in deze omgeving is er geen camera. Op iPhone en
+  iPad kan de browser het niet; daar blijft zoeken op naam of nummer, of een USB-scanner;
+- een echte **USB-scanner** (die gedraagt zich als een toetsenbord; nagebootst door de code in te
+  typen in de API-test);
+- **afdrukken van lidkaarten** op papier: alleen de PDF van Chromium.
+
 ## Resultaten Sprint 11 (marktintroductie)
 
 **PHPUnit**: 246 tests, 18 033 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (Docker

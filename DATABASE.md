@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 11)
+## Huidig schema (Sprint 1 t/m 12)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -135,6 +135,7 @@ met voorvoegsel `POS_`:
 | `POS_events`, `POS_event_prices`, `POS_event_costs`, `POS_cash_categories`; kolommen voor vakjes, drankkaart, ledenprijs, prijsbron, evenement en categorie; `POS_ticket_payments.method = tokens` + `tokens`; `POS_users.valid_until` + `club.manage` | 2026_11_23_000004 | Sprint 9: drankkaart (voorverkoop is geen omzet), evenementen met prijslijst en kosten (max. 1 actief per vestiging via gegenereerde kolom + unieke sleutel), ledenprijzen, vrijwilligers met einddatum, kasboek met categorieën |
 | `POS_subscriptions`, `POS_billing_payments`, `POS_email_tokens`, `POS_mail_outbox`, `POS_platform_users`, `POS_platform_audit`, `POS_support_grants`, `POS_task_runs`; aanbieder `mollie` | 2026_11_24_000001 | Sprint 10: abonnement per organisatie (proef, gratis, betaald tot, opgezegd, verwijderen na, geblokkeerd, laatste export), betalingen via Mollie, eenmalige e-maillinks (alleen hash; aanmeldgegevens versleuteld), e-mailwachtrij, platformbeheerders (eigen accounts, versleuteld TOTP-geheim) en hun audit-log, tijdelijke toegang voor ondersteuning, periodieke taken met slot |
 | `POS_invoices`, `POS_invoice_counters`, facturatiegegevens op `POS_subscriptions` | 2026_11_25_000001 | Sprint 11: facturen en creditnota's met nummering zonder gaten per jaar (unieke sleutel jaar + volgnummer, teller met rijslot), één per Mollie-betaling (uniek), één creditnota per factuur (uniek), CHECK op teken en totaal; momentopname verkoper/klant in JSON; **geen foreign key naar de organisatie** (bij verwijderen wordt `organization_id` NULL, de factuur blijft 7 jaar) |
+| `POS_members`, `POS_member_token_movements`, `POS_member_fees`; `member_id` op `POS_orders`, `POS_tickets`, `POS_ticket_payments`; `POS_products.is_membership`; ledeninstellingen op `POS_organizations`; recht `members.register` | 2026_11_26_000001 | Sprint 12: leden (lidnummer uniek per vereniging, lid tot, status, kaartcode als hash + versleuteld, saldo in vakjes met CHECK ≥ 0), logboek van het saldo (append-only), lidgeld met de vorige en nieuwe "lid tot" (om terug te draaien) |
 | rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):

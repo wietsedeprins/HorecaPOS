@@ -1,6 +1,10 @@
 # Sprint 12: ledenbeheer: voorstel
 
-Status: **voorstel, wacht op goedkeuring**.
+Status: **goedgekeurd (2026-11-24) en uitgevoerd**: Q1–Q7 (ook Q4, Q5 en Q6). Vragen 2–6 niet
+beantwoord; uitgevoerd volgens het voorstel: seizoen tot 31/08 (in te stellen; lidgeld in de
+laatste 60 dagen telt voor het volgende seizoen), anonieme knop blijft tenzij "lid kiezen
+verplicht", bewaartermijn 2 jaar, geen verbruik per lid, papieren en digitale drankkaart naast
+elkaar. Update-gids: `docs/UPDATE-SPRINT-12.md`.
 
 Doel: leden bij naam kennen in plaats van met één knop "Lid". Daarmee:
 - geldt de ledenprijs alleen voor wie echt lid is;

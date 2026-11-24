@@ -33,16 +33,16 @@ product (SaaS) voor meerdere organisaties.
 | 9 *(afgerond, live)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
 | 10 *(afgerond; update-kit klaar, nog niet live; hosting voorlopig one.com, zelf aanmelden staat uit)* | SaaS: zelf aanmelden, abonnement via Mollie, Mollie-betaalterminal, isolatie, export/verwijderen, platformbeheer, juridische concepten | Commercieel product (na onderneming en juridische controle) |
 | 11 *(afgerond; update-kit klaar, nog niet live)* | Marktintroductie: startpagina, hulp, facturen, draaiboek verhuis, onderhoudsmodus, controlelijst lancering, welkomstmail | Klaar om te verkopen zodra de onderneming bestaat |
-| 12 *(voorstel in `docs/datamodel/sprint-12-voorstel.md`, wacht op antwoorden)* | Ledenbeheer | Leden bij naam, lidgeld, eventueel digitale drankkaart |
+| 12 *(afgerond; update-kit klaar, nog niet live)* | Ledenbeheer: ledenlijst, lidkaart met QR, lidgeld, digitale drankkaart, rapport | Leden bij naam |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
 de GKS-voorbereiding in de code blijft bestaan voor later (zie `COMPLIANCE.md`). Wie btw-plichtig
 is, moet zelf nagaan of een GKS verplicht is; HorecaPOS is daar nu niet voor bedoeld.
 
-### Na Sprint 11
+### Na Sprint 12
 
-- Sprint 10 en 11 online zetten (`docs/UPDATE-SPRINT-10.md`, `docs/UPDATE-SPRINT-11.md`) en
+- Sprint 10, 11 en 12 online zetten (`docs/UPDATE-SPRINT-10.md`, `…-11.md`, `…-12.md`) en
   Mollie met de eigen testsleutel proberen.
 - Vóór de marktintroductie: onderneming oprichten, juridische teksten laten nakijken en invullen
   (`docs/juridisch/README.md`), verkopersgegevens voor de facturen, hostingkeuze en verhuis
