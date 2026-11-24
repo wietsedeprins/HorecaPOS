@@ -9,6 +9,7 @@
 
 <main class="container">
     <p class="alert" role="alert" hidden data-bind="message"></p>
+    <div class="alert printer-alert" role="status" hidden data-bind="billing-alert"></div>
 
     <section class="panel narrow" data-when="guest" hidden>
         <h1>Aanmelden</h1>
@@ -74,6 +75,7 @@
             <button type="button" class="tab" data-tab="activity">Activiteit</button>
             <button type="button" class="tab" data-tab="stock">Voorraad</button>
             <button type="button" class="tab" data-tab="club">Vereniging</button>
+            <button type="button" class="tab" data-tab="billing">Abonnement</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
@@ -105,6 +107,11 @@
                 <div><button type="submit" class="btn" data-bind="sc-save">Bewaren</button></div>
             </form>
             <p class="muted small" data-bind="sc-readonly" hidden>Alleen de eigenaar kan deze instellingen wijzigen.</p>
+        </section>
+
+        <section class="panel" data-panel="billing" hidden>
+            <h2>Abonnement</h2>
+            <div data-bind="bi-body"></div>
         </section>
 
         <section class="panel" data-panel="club" hidden>

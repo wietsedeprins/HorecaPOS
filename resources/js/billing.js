@@ -1,0 +1,110 @@
+/* HorecaPOS - back-office: abonnement (Sprint 10). Proef, betalen via Mollie, opzeggen. */
+(function () {
+    'use strict';
+
+    var api = window.HorecaApi;
+    var el = api.el;
+    var $ = function (s) { return document.querySelector(s); };
+    var state = { msg: null };
+    var LABEL = {
+        free: 'Gratis', trial: 'Proefperiode', active: 'Actief', past_due: 'Betaling uitgebleven',
+        read_only: 'Alleen lezen', cancelled: 'Opgezegd', blocked: 'Geblokkeerd'
+    };
+
+    function date(at) {
+        if (!at) { return '—'; }
+        var t = Date.parse(String(at).replace(' ', 'T') + 'Z');
+        return isNaN(t) ? '—' : new Date(t).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function fail(err) { api.message(state.msg, api.errorText(err)); }
+
+    function explain(v) {
+        switch (v.status) {
+        case 'free': return 'Je vereniging gebruikt HorecaPOS gratis.';
+        case 'trial': return 'Je proefperiode loopt tot ' + date(v.trial_ends_at) + '. Start het abonnement om daarna gewoon verder te werken.';
+        case 'active': return v.cancelled_at ? 'Opgezegd: je kunt HorecaPOS gebruiken tot ' + date(v.paid_until || v.trial_ends_at) + '.' : 'Betaald tot ' + date(v.paid_until) + '. Mollie int elke maand ' + api.euro(v.price_cents) + ' via domiciliëring.';
+        case 'past_due': return 'De betaling is nog niet binnen. Je kunt HorecaPOS gewoon gebruiken tot ' + date(v.grace_until) + '. Betaal opnieuw om problemen te vermijden.';
+        case 'read_only': return 'Het abonnement is niet in orde: je kunt alles bekijken en exporteren, maar niets wijzigen en de kassa niet gebruiken. Start het abonnement om verder te werken.';
+        case 'cancelled': return 'Opgezegd. Je kunt je gegevens nog bekijken en exporteren tot ' + date(v.delete_after) + '; daarna worden ze verwijderd.';
+        case 'blocked': return 'Je vereniging is geblokkeerd. Neem contact op.';
+        default: return '';
+        }
+    }
+
+    function render(v) {
+        var b = $('[data-bind="bi-body"]');
+        b.textContent = '';
+        var kpi = el('div', null, 'kpi-grid');
+        [['Status', LABEL[v.status] || v.status], ['Prijs', api.euro(v.price_cents) + ' per maand'], ['Proef tot', date(v.trial_ends_at)], ['Betaald tot', date(v.paid_until)]].forEach(function (k) {
+            var t = el('div', null, 'kpi');
+            t.appendChild(el('div', k[0], 'kpi-label'));
+            t.appendChild(el('div', k[1], 'kpi-value'));
+            kpi.appendChild(t);
+        });
+        b.appendChild(kpi);
+        b.appendChild(el('p', explain(v)));
+        if (!v.configured && v.status !== 'free') { b.appendChild(el('p', 'Betalen via Mollie is op deze server nog niet ingesteld.', 'muted small')); }
+        if (v.test_mode && v.status !== 'free') { b.appendChild(el('p', '⚠ Testmodus: er gaat geen echt geld over.', 'muted small')); }
+        var bar = el('div', null, 'toolbar');
+        if (v.configured && v.status !== 'free' && v.status !== 'blocked' && !v.subscribed) {
+            var go = el('button', v.status === 'read_only' || v.status === 'cancelled' ? 'Abonnement opnieuw starten' : 'Abonnement starten (' + api.euro(v.price_cents) + '/maand)', 'btn');
+            go.type = 'button';
+            go.addEventListener('click', function () {
+                api.post('/api/v1/billing/start').then(function (r) { window.location.href = r.checkout_url; }, fail);
+            });
+            bar.appendChild(go);
+        }
+        if (v.subscribed) {
+            var stop = el('button', 'Opzeggen', 'btn btn-danger');
+            stop.type = 'button';
+            stop.addEventListener('click', function () {
+                var c = window.prompt('Opzeggen? Je kunt verder werken tot het einde van de betaalde maand; daarna kun je je gegevens nog 90 dagen bekijken en exporteren.\n\nTyp OPZEGGEN om te bevestigen.', '');
+                if (c === null) { return; }
+                api.post('/api/v1/billing/cancel', { confirm: c.trim() }).then(function (n) { api.message(state.msg, 'Abonnement opgezegd.', true); render(n); }, fail);
+            });
+            bar.appendChild(stop);
+        }
+        b.appendChild(bar);
+        b.appendChild(el('p', 'Betalen gaat via Mollie: de eerste keer met Bancontact of kaart, daarna automatisch per domiciliëring. Je gegevens worden nooit gewist zonder dat je opzegt.', 'muted small'));
+        if (v.payments.length) {
+            b.appendChild(el('h4', 'Betalingen'));
+            var t = el('table', null, 'table');
+            var tb = el('tbody');
+            v.payments.forEach(function (p) {
+                var tr = el('tr');
+                [date(p.paid_at || p.created_at), p.type === 'first' ? 'eerste betaling' : 'maandbetaling', api.euro(p.amount_cents), { paid: 'betaald', failed: 'mislukt', canceled: 'geannuleerd', expired: 'verlopen' }[p.status] || 'bezig'].forEach(function (c) { tr.appendChild(el('td', c)); });
+                tb.appendChild(tr);
+            });
+            t.appendChild(tb);
+            var w = el('div', null, 'table-wrap');
+            w.appendChild(t);
+            b.appendChild(w);
+        }
+    }
+
+    function banner(v) {
+        var a = $('[data-bind="billing-alert"]');
+        var show = ['trial', 'past_due', 'read_only', 'cancelled', 'blocked'].indexOf(v.status) !== -1;
+        a.hidden = !show;
+        a.textContent = show ? 'Abonnement: ' + (LABEL[v.status] || v.status) + '. ' + explain(v) : '';
+    }
+
+    window.HorecaBilling = {
+        open: function (me, msg) {
+            state.msg = msg;
+            if (new URLSearchParams(window.location.search).get('abonnement') === 'terug') {
+                window.history.replaceState(null, '', window.location.pathname);
+                api.message(msg, 'Terug van Mollie. Is de betaling gelukt, dan staat het abonnement hieronder op "Actief".', true);
+            }
+            api.get('/api/v1/billing').then(function (v) { render(v); banner(v); }, fail);
+        },
+        banner: function (isOwner) {
+            if (!isOwner) { return; }
+            api.get('/api/v1/billing').then(banner, function () {});
+            if (new URLSearchParams(window.location.search).get('abonnement') === 'terug') {
+                setTimeout(function () { var t = document.querySelector('[data-tab="billing"]'); if (t) { t.click(); } }, 0);
+            }
+        }
+    };
+})();
