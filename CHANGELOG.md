@@ -5,6 +5,45 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 9: functies voor verenigingen
+- Voorstel M1–M10 goedgekeurd. Antwoorden van de uitbater: vakjes van € 1,00; evenementen zoals
+  fuif, festival, drink, teambuilding en kwis; ledenprijzen standaard uit; abonnementen later via
+  Mollie op `app.omewiet.be` (Sprint 10).
+- Migratie `2026_11_23_000004`:
+  - vakjeswaarde per vestiging;
+  - drankkaart en "alleen tijdens evenementen" per product;
+  - vakjes en ledenprijs per variant;
+  - prijsbron, vakjes en voorverkoop als momentopname op de bestelregel;
+  - betaalwijze `tokens` met het aantal vakjes;
+  - `POS_events`, `POS_event_prices`, `POS_event_costs`, `POS_tickets.event_id`;
+  - `POS_cash_categories`, plus categorie en evenement op kasbewegingen;
+  - `POS_users.valid_until`;
+  - recht `club.manage`.
+- **Drankkaart (B1)**:
+  - betaalt precies de regels met vakjes, controle op de server;
+  - de verkoop van een drankkaart is voorverkoop (geen omzet);
+  - Z-rapport, rapporten en dagboek tellen niets dubbel;
+  - vakjes teruggeven bij een terugbetaling;
+  - de journaalinhoud van oudere tickets blijft ongewijzigd.
+- **Evenementen (B2)**:
+  - prijslijst, en producten die alleen tijdens evenementen te koop zijn;
+  - hoogstens één actief evenement per vestiging;
+  - tickets en uitgaven uit de lade krijgen het evenement mee;
+  - facturen als kost;
+  - rapport met resultaat, ook als CSV.
+- **Ledenprijzen (B3)**:
+  - de knop "Lid" per bestelling, geldig voor nieuwe regels;
+  - de evenementprijs gaat voor.
+- **Vrijwilligers (B4)**:
+  - snel toevoegen op de kassa (alleen met `users.manage`);
+  - geldig tot het wisseluur na de gekozen dag; daarna geen aanmelding en geen lopende sessie meer;
+  - "Geldig tot" in Personeel;
+  - aanwezigheden per dag.
+- **Kasboek (B5)**: categorieën voor geld in en uit, en een kasboek per maand met de kasverschillen
+  (ook als CSV).
+- Beheer: nieuw tabblad **Vereniging** (Evenementen, Kasboek, Aanwezigheden, Drankkaart en
+  ledenprijzen).
+
 ### Live-sprint: in gebruik nemen bij verenigingen
 - Voorstel L1–L7 goedgekeurd. Doelgroep: verenigingen die niet btw-plichtig zijn; geen officiële
   kassa en geen GKS-integratie. De btw- en GKS-onderdelen blijven bestaan.

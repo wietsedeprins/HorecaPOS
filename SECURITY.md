@@ -115,6 +115,18 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   uitvoert, met drie beveiligingen en één transactie. Het verandert niets aan de audit-log en voegt
   er `trial.reset` aan toe.
 
+## Vereniging (Sprint 9)
+
+- Evenementen, kascategorieën, vakjeswaarde en ledenprijzen wijzigen: `club.manage` (eigenaar,
+  manager) per vestiging. Rapport, kasboek en aanwezigheden bekijken: ook `reports.view`. Alles
+  met audit.
+- **Drankkaart**: de server berekent zelf welke regels met vakjes betaald kunnen worden en weigert
+  elk ander bedrag; een drankkaart kan niet met vakjes betaald worden.
+- **Vrijwilligers**: snel toevoegen op de kassa vereist `users.manage` van de aangemelde
+  medewerker; de PIN volgt dezelfde regels als altijd. De rol is altijd *Bediening*. Na de
+  einddatum telt de gebruiker overal als niet actief: PIN, wachtwoord en lopende sessies worden
+  geweigerd. Niemand kan een einddatum op het eigen account zetten.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

@@ -194,6 +194,23 @@ een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een
   ongewijzigd. Bij niet btw-plichtig staat `vat_exempt` in de Z-totalen, en dus ook in het
   journaal van dat Z-rapport.
 
+### Vereniging (Sprint 9)
+
+- Module `Club`:
+  - `ClubRepository`: actief evenement, vakjeswaarde, ledenprijzen;
+  - `ClubService`: instellingen, kascategorieën, vrijwilligers;
+  - `EventService`;
+  - `CashbookService`.
+- **Prijs bij het versturen** (momentopname op de regel, met `price_source`): evenementprijs >
+  ledenprijs > prijs van de vestiging > basisprijs. Vakjes en "voorverkoop" worden ook
+  vastgelegd.
+- **Afrekenen**: `tokens` dekt precies de regels met vakjes (na korting). Omzet = ticketregels
+  zonder voorverkoop. Een drankkaartbetaling is geen ontvangst.
+- De journaalinhoud krijgt `tokens` alleen bij een drankkaartbetaling, zodat oudere tickets
+  ongewijzigd blijven.
+- Evenement activeren of prijzen wijzigen verhoogt de catalogusversie; de kassa's laden opnieuw
+  via de ETag.
+
 ## 8. Achtergrondtaken
 
 Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:

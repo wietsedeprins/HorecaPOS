@@ -30,7 +30,7 @@ product (SaaS) voor meerdere organisaties.
 | 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
 | 8 *(afgerond; update-kit klaar)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
 | Live *(afgerond; update-kit klaar)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
-| 9 *(voorstel in `docs/datamodel/sprint-9-voorstel.md`)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
+| 9 *(afgerond; update-kit klaar)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
 | 10 *(voorstel in `docs/datamodel/sprint-9-voorstel.md`)* | SaaS: hosting, zelf aanmelden, abonnement, isolatie, platformbeheer | Commercieel product |
 
 De volgorde van 4–6 kan wijzigen na juridisch advies over de GKS-plicht (zie `COMPLIANCE.md`):

@@ -78,6 +78,81 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 9 (functies voor verenigingen)
+
+**213 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Integratie** (`ClubApiTest`):
+- drankkaart:
+  - de drankkaart zelf kan niet met vakjes betaald worden;
+  - het bedrag moet precies de regels met vakjes zijn (anders 422, met het aantal vakjes);
+  - geen fooi op een drankkaart;
+  - vakjes + cash op één ticket;
+  - vakjes teruggeven, en dat geweigerd voor een cashticket;
+  - Z-rapport: omzet zonder voorverkoop, de voorverkoop apart, vakjes in de betaalwijzen;
+  - rapport en dagboek: geen dubbele omzet, vakjes geen ontvangst, CSV-kolommen;
+  - journaal intact;
+  - drankkaart uit in de vestiging → 422;
+- evenementen:
+  - een product "alleen tijdens evenementen" is daarbuiten niet te koop (422);
+  - ongeldige data → 422;
+  - prijslijst en activeren (nieuwe catalogusversie), en de kassacatalogus toont het evenement en
+    de prijzen;
+  - prijsbron `event` op de regel;
+  - categorie die niet bij de beweging past → 422;
+  - uitgave uit de lade telt als kost, plus een factuur;
+  - rapport (omzet, kosten, resultaat), CSV;
+  - na het stoppen niet meer te koop;
+  - een evenement met tickets kan niet weg (409);
+  - de manager mag, een kelner niet;
+- ledenprijzen:
+  - uit → gewone prijs en 409 op de knop;
+  - aan → ledenprijs alleen waar die bestaat;
+  - uitzetten geldt alleen voor nieuwe regels;
+  - de evenementprijs gaat voor;
+- vrijwilligers:
+  - alleen met `users.manage`;
+  - een te eenvoudige PIN wordt geweigerd;
+  - geldig tot 05:00 na vandaag;
+  - zichtbaar op de tegels, kan bestellen;
+  - aanwezigheden;
+  - na het wisseluur: sessie weg, geen tegel, aanmelden 401, status "expired";
+  - verlengen in beheer;
+  - een datum in het verleden of een einddatum op het eigen account → 422;
+- kasboek:
+  - standaardcategorieën en een eigen categorie (dubbele naam → 422);
+  - per lade: beginbedrag, verkoop, in, uit, verwacht, geteld en verschil;
+  - per categorie;
+  - CSV;
+  - ongeldige maand → 422;
+- upgradepad: van de live-sprint naar Sprint 9, met alleen `club.manage` erbij, de
+  standaardcategorieën, en bestaande producten zonder vakjes of ledenprijs.
+
+**End-to-end** (Chromium, beheer op laptop en gsm, kassa als iPhone 13):
+1. Drankkaart (vakje € 1,00) en ledenprijzen aangezet in Vereniging. Het catalogusformulier
+   toont de vakjes (2) en de ledenprijs (1,50).
+2. Evenement "Quiz-avond":
+   - spaghetti op de lijst en pils aan € 2,50;
+   - actief gezet; de kassa toont 🎉 Quiz-avond.
+3. Uitgave uit de lade (€ 12,50, Aankopen), met de melding "telt als kost van Quiz-avond".
+4. 2 pils + spaghetti:
+   - de knop "Lid" is zichtbaar;
+   - "Drankkaart · 4 vakjes" betaalt € 5,00, en de rest (€ 12,00) wordt cash betaald.
+5. Een drankkaart van € 20 cash verkocht; die kan niet met vakjes betaald worden.
+6. Vrijwilliger Jens toegevoegd via het menu en aangemeld.
+7. Evenementrapport:
+   - omzet € 17,00;
+   - kosten € 42,50 (lade + factuur);
+   - resultaat −€ 25,50;
+   - voorverkoop € 20,00.
+8. Kasboek en aanwezigheden; Personeel toont Jens "actief tot …".
+9. Vereniging op de gsm zonder horizontaal scrollen; geen JavaScript-fouten.
+
+**Niet getest:**
+- de update op je echte database (getest op een database die de tests opbouwen);
+- de printbon met vakjes op een echte printer (alleen de ESC/POS-tekst);
+- evenementen met meerdere vestigingen tegelijk (er is één vestiging).
+
 ## Resultaten live-sprint (verenigingen, startcontrole, nulstelling)
 
 **208 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11. De tests van
