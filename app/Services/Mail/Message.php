@@ -10,10 +10,11 @@ final class Message
     /** @return array{headers: array<string, string>, body: string} */
     public static function build(string $fromAddress, string $fromName, string $to, string $subject, string $body, string $now): array
     {
-        foreach ([$fromAddress, $to] as $addr) {
-            if (filter_var($addr, FILTER_VALIDATE_EMAIL) === false || preg_match('/[\r\n]/', $addr)) {
-                throw new MailException('Ongeldig e-mailadres.');
-            }
+        if (filter_var($fromAddress, FILTER_VALIDATE_EMAIL) === false || preg_match('/[\r\n]/', $fromAddress)) {
+            throw new MailException($fromAddress === '' ? 'MAIL_FROM_ADDRESS ontbreekt in .env (bv. noreply@jouwdomein.be).' : 'MAIL_FROM_ADDRESS in .env is geen geldig e-mailadres.');
+        }
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false || preg_match('/[\r\n]/', $to)) {
+            throw new MailException('Ongeldig e-mailadres van de ontvanger.');
         }
         $domain = substr((string) strrchr($fromAddress, '@'), 1);
 

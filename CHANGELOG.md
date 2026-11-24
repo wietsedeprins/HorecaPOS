@@ -10,6 +10,10 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
   `PLATFORM_SETUP_TOKEN` in `.env` (min. 32 tekens). Werkt alleen zolang er geen
   platformbeheerder is; fout token beperkt en gelogd; tweestapsverificatie bij de eerste
   aanmelding. Alternatief voor `scripts/platform-user.php` (dat blijft bestaan).
+- Testmail: toont het echte resultaat en de reden (ontbrekend of ongeldig `MAIL_FROM_ADDRESS`,
+  `MAIL_DRIVER=log`, fout van de mailserver) in plaats van altijd "verstuurd"; `mail()` probeert
+  opnieuw zonder `-f` als de hosting die parameter weigert; de controlelijst toont driver en
+  afzender.
 
 ### Sprint 12: ledenbeheer
 - Voorstel Q1–Q7 goedgekeurd. Open vragen volgens het voorstel ingevuld: seizoen tot 31/08 (in te

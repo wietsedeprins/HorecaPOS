@@ -24,6 +24,36 @@ Volg **Deel C, manier 1** in `docs/UPDATE-SPRINT-10.md`:
 3. **Verwijder de regel weer uit `.env`.**
 4. Meld je aan op `/platform` en stel de tweestapsverificatie in.
 
+## Testmail lukt niet
+
+Platformbeheer → *Klaar voor de lancering?* → **Testmail sturen** toont nu het echte resultaat en
+de reden. Onder de lijst staat ook welke instellingen gebruikt worden (driver en afzender, nooit
+een wachtwoord).
+
+| Melding | Oplossing |
+|---|---|
+| *MAIL_FROM_ADDRESS ontbreekt in .env* | Zet in `.env`: `MAIL_FROM_ADDRESS=noreply@omewiet.be`, een adres op je eigen domein. |
+| *MAIL_FROM_ADDRESS … geen geldig e-mailadres* | Kijk de schrijfwijze na: geen spaties, geen aanhalingstekens. |
+| *MAIL_DRIVER=log* | Zet `MAIL_DRIVER=mail` in `.env`. |
+| *De server weigert e-mail via mail()* | Gebruik SMTP (zie hieronder). |
+| Verstuurd, maar niets in je inbox | Kijk in de spam. Maak het afzenderadres aan als echte mailbox bij one.com. |
+
+### SMTP gebruiken (als mail() niet werkt)
+
+1. Maak bij one.com een mailbox aan, bv. `noreply@omewiet.be`, met een eigen wachtwoord.
+2. Zet in `.env` op de server. Vul het wachtwoord **alleen daar** in, nooit in de chat:
+   ```
+   MAIL_DRIVER=smtp
+   MAIL_FROM_ADDRESS=noreply@omewiet.be
+   MAIL_SMTP_HOST=send.one.com
+   MAIL_SMTP_PORT=465
+   MAIL_SMTP_USERNAME=noreply@omewiet.be
+   MAIL_SMTP_PASSWORD=…
+   ```
+   Kijk de servernaam en de poort na in je one.com-controlepaneel (instellingen voor uitgaande
+   mail). Gebruik 465 (SSL) of 587 (STARTTLS).
+3. Klik opnieuw op **Testmail sturen**.
+
 ## Als er iets misgaat
 
 | Probleem | Oplossing |

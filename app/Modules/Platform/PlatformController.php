@@ -136,13 +136,14 @@ final class PlatformController
     public function launchAction(Request $request, string $action): JsonResponse
     {
         $user = $request->attribute('platform_user');
+        $result = null;
         if ($action === 'test-mail') {
-            $this->launch->testMail(['id' => (int) $user['id'], 'email' => (string) $user['email']]);
+            $result = $this->launch->testMail(['id' => (int) $user['id'], 'email' => (string) $user['email']]);
         } else {
             $this->launch->confirmBackup((int) $user['id']);
         }
 
-        return JsonResponse::data($this->launch->run());
+        return JsonResponse::data($this->launch->run() + ($result !== null ? ['test_mail' => $result] : []));
     }
 
     public function audit(Request $request): JsonResponse
