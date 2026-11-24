@@ -1,6 +1,6 @@
 # Sprint 10: HorecaPOS als dienst voor verenigingen (SaaS): voorstel
 
-Status: **goedgekeurd (2026-11-24)**: N1–N12, met deze antwoorden en aanpassingen van de uitbater.
+Status: **goedgekeurd (2026-11-24) en uitgevoerd**: N1–N13, met de antwoorden en aanpassingen van de uitbater. Update-gids: `docs/UPDATE-SPRINT-10.md`.
 
 - **Hosting blijft voorlopig one.com.** De keuze uit § 2 volgt pas bij de marktintroductie. Gevolgen:
   - **zelf aanmelden staat standaard uit** (`SIGNUP_ENABLED=false`);
