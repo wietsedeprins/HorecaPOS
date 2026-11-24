@@ -323,7 +323,7 @@ final class SubscriptionService
         );
     }
 
-    private function notifyOwner(int $org, string $subject, string $body): void
+    public function notifyOwner(int $org, string $subject, string $body): void
     {
         foreach ($this->db->query(
             "SELECT DISTINCT u.email FROM POS_users u JOIN POS_user_location_roles ulr ON ulr.organization_id = u.organization_id AND ulr.user_id = u.id
