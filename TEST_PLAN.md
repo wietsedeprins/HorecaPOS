@@ -78,6 +78,25 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 12b (eerste platformbeheerder zonder PHP)
+
+**PHPUnit** (`PlatformSetupTest`, 4 tests), geslaagd:
+- dicht zonder token of met een te kort token;
+- éénmalig: een tweede poging geeft 404, ook met het token nog in `.env`;
+- het wachtwoord staat alleen als hash in de database;
+- platformlog;
+- aanmelden vraagt eerst de tweestapsverificatie;
+- na 5 foute tokens 429 per IP-adres, en elke poging gelogd;
+- dicht als er al een platformbeheerder is.
+
+**Browsertest** (gsm), geslaagd:
+- een fout token geeft een melding;
+- daarna aanmaken;
+- `/platform` toont de QR-code voor de tweestapsverificatie;
+- `/platform/setup` antwoordt daarna 404.
+
+**Niet getest**: op de echte server (one.com) via https.
+
 ## Resultaten Sprint 12 (ledenbeheer)
 
 **PHPUnit**: 252 tests, 18 187 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (zonder

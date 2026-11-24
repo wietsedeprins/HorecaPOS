@@ -5,6 +5,12 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 12b: eerste platformbeheerder zonder PHP
+- `/platform/setup`: de eerste platformbeheerder aanmaken in de browser, met een eenmalig token
+  `PLATFORM_SETUP_TOKEN` in `.env` (min. 32 tekens). Werkt alleen zolang er geen
+  platformbeheerder is; fout token beperkt en gelogd; tweestapsverificatie bij de eerste
+  aanmelding. Alternatief voor `scripts/platform-user.php` (dat blijft bestaan).
+
 ### Sprint 12: ledenbeheer
 - Voorstel Q1–Q7 goedgekeurd. Open vragen volgens het voorstel ingevuld: seizoen tot 31/08 (in te
   stellen), anonieme knop "Lid" blijft tenzij "lid kiezen verplicht", bewaartermijn 2 jaar, geen

@@ -14,6 +14,9 @@ use App\Modules\Platform\SupportController as S;
 /* Sprint 10: platformbeheer (eigen accounts) en tijdelijke toegang voor ondersteuning. */
 return static function (Router $router): void {
     $write = [WriteSession::class, CsrfMiddleware::class];
+    // Sprint 12b: eerste platformbeheerder via de browser (eenmalig, met PLATFORM_SETUP_TOKEN).
+    $router->get('/platform/setup', [\App\Modules\Platform\PlatformSetupController::class, 'page']);
+    $router->post('/api/v1/platform/setup', [\App\Modules\Platform\PlatformSetupController::class, 'run'], [ReadSession::class, CsrfMiddleware::class]);
     $router->post('/api/v1/platform/login', [P::class, 'login'], $write);
     $router->post('/api/v1/platform/mfa/enroll', [P::class, 'enroll'], $write);
     $router->post('/api/v1/platform/mfa/verify', [P::class, 'verify'], $write);

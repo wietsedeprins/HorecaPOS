@@ -113,22 +113,40 @@ tot je onderneming bestaat en een jurist de teksten nakeek (zie `docs/juridisch/
 
 ## Deel C (optioneel): platformbeheer
 
-Pas nodig als er andere verenigingen bijkomen. Er is bewust geen pagina die een beheerder
-aanmaakt en geen standaardwachtwoord.
+Pas nodig als er andere verenigingen bijkomen. Er is bewust geen standaardwachtwoord.
 
+### Manier 1: in de browser (geen PHP nodig, vanaf de update van Sprint 12b)
+1. Bedenk een lang, willekeurig token van minstens 32 tekens. Gebruik bv. een wachtwoordbeheerder
+   om het te maken.
+2. Zet het in `.env` op de server (Cyberduck → rechtsklik → *Bewerken*):
+   ```
+   PLATFORM_SETUP_TOKEN=…jouw token…
+   ```
+3. Open `https://pos.omewiet.be/platform/setup` en geef in:
+   - het token;
+   - je naam;
+   - je e-mailadres;
+   - een **nieuw, lang** wachtwoord, niet hetzelfde als in Beheer.
+
+   Klik **Platformbeheerder aanmaken**.
+4. **Verwijder de regel `PLATFORM_SETUP_TOKEN=…` uit `.env`.** De pagina is daarna sowieso dicht:
+   ze werkt maar één keer.
+5. Open `https://pos.omewiet.be/platform`, meld je aan, scan de QR-code met je
+   authenticator-app en geef de code in.
+
+### Manier 2: met PHP op je computer
 1. Op je computer, in de uitgepakte release-map:
 
    ```bash
    php scripts/platform-user.php > platform-user.sql
    ```
 
-   Geef je e-mailadres, naam en een **nieuw, lang** wachtwoord in (niet hetzelfde als je
-   Beheer-wachtwoord). Het bestand bevat alleen een hash.
+   Geef je e-mailadres, naam en een **nieuw, lang** wachtwoord in. Het bestand bevat alleen een
+   hash.
 2. phpMyAdmin → **Importeren** → `platform-user.sql`. **Verwijder** het bestand daarna.
-3. Open `https://pos.omewiet.be/platform` → aanmelden → scan de QR-code met je
-   authenticator-app → code ingeven.
-4. Je ziet de verenigingen (zonder kassagegevens). Na 30 minuten zonder activiteit word je
-   afgemeld.
+3. Ga verder met stap 5 van manier 1.
+
+Na 30 minuten zonder activiteit word je afgemeld in platformbeheer.
 
 ---
 

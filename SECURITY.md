@@ -160,6 +160,19 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - **Lancering**: de controlelijst zet niets aan; zelf aanmelden en vindbaarheid blijven
   schakelaars in `.env`.
 
+## Eerste platformbeheerder via de browser (Sprint 12b)
+
+`/platform/setup` volgt dezelfde regels als `/setup` (Sprint 1):
+- alleen beschikbaar met `PLATFORM_SETUP_TOKEN` (min. 32 tekens) in `.env`, door de uitbater zelf
+  gezet, en alleen zolang er geen platformbeheerder bestaat. Daarna antwoordt de pagina 404, ook
+  met het token nog in `.env`;
+- het token wordt vergeleken met `hash_equals`;
+- foute tokens: 5 per 15 minuten per IP-adres, daarna 1 uur blokkade; elke poging staat in het
+  platformlog;
+- een databaseslot voorkomt dat twee gelijktijdige pogingen allebei slagen;
+- geen standaardwachtwoord; wachtwoord minstens 12 tekens; de tweestapsverificatie wordt bij de
+  eerste aanmelding verplicht ingesteld; de pagina werkt alleen via https (of lokaal).
+
 ## Leden (Sprint 12)
 
 - Zo weinig mogelijk gegevens; geen adres of rijksregisternummer. Op de kassa alleen "Voornaam
