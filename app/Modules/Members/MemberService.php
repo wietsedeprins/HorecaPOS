@@ -43,10 +43,12 @@ final class MemberService
     /** @return array{members_required: bool, season_end: string, digital_tokens: bool, member_prices_enabled: bool} */
     public function settings(int $org): array
     {
-        $r = $this->db->query('SELECT members_required, member_season_end, member_digital_tokens, member_prices_enabled FROM POS_organizations WHERE id = ?', [$org])->fetch();
+        $r = $this->db->query('SELECT members_required, member_season_end, member_digital_tokens, member_prices_enabled, feature_members, feature_tokens FROM POS_organizations WHERE id = ?', [$org])->fetch();
+        $enabled = (bool) $r['feature_members'];
 
-        return ['members_required' => (bool) $r['members_required'], 'season_end' => (string) $r['member_season_end'],
-            'digital_tokens' => (bool) $r['member_digital_tokens'], 'member_prices_enabled' => (bool) $r['member_prices_enabled']];
+        // Sprint 13: ledenbeheer uit → geen leden; drankkaart uit → geen saldo.
+        return ['enabled' => $enabled, 'members_required' => $enabled && (bool) $r['members_required'], 'season_end' => (string) $r['member_season_end'],
+            'digital_tokens' => $enabled && (bool) $r['feature_tokens'] && (bool) $r['member_digital_tokens'], 'member_prices_enabled' => (bool) $r['member_prices_enabled']];
     }
 
     /** @param array<string, mixed> $data @return array<string, mixed> */
@@ -62,6 +64,7 @@ final class MemberService
             }
         }
         $before = $this->settings($org);
+        unset($before['enabled']);
         $this->db->query('UPDATE POS_organizations SET members_required = ?, member_season_end = ?, member_digital_tokens = ?, catalog_version = catalog_version + 1 WHERE id = ?',
             [(int) $data['members_required'], $season, (int) $data['digital_tokens'], $org]);
         $after = $this->settings($org);

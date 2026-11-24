@@ -33,8 +33,17 @@ final class StockService
      *
      * @param list<array{line_id: int, variant_id: int, quantity: int}> $lines
      */
+    /** Sprint 13: functie voorraad aan? Uit → geen bewegingen, geen automatisch uitverkocht. */
+    public function enabled(int $org): bool
+    {
+        return (bool) $this->db->query('SELECT feature_stock FROM POS_organizations WHERE id = ?', [$org])->fetchColumn();
+    }
+
     public function consume(int $org, int $loc, array $lines, ?int $userId, ?int $deviceId): void
     {
+        if (!$this->enabled($org)) {
+            return;
+        }
         if ($lines === []) {
             return;
         }
@@ -57,6 +66,9 @@ final class StockService
      */
     public function restore(int $org, int $loc, array $lineIds, ?int $userId, ?int $deviceId): void
     {
+        if (!$this->enabled($org)) {
+            return;
+        }
         if ($lineIds === []) {
             return;
         }

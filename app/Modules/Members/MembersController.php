@@ -33,6 +33,9 @@ final class MembersController
     public function saveSettings(Request $request): JsonResponse
     {
         $ctx = $this->ctx($request, true);
+        if (!$this->members->settings($ctx->organizationId)['enabled']) {
+            throw HttpException::conflict('feature_off', 'Ledenbeheer staat uit (Beheer → Instellingen → Functies).');
+        }
 
         return JsonResponse::data($this->members->saveSettings($ctx->organizationId, (int) $ctx->userId, $request->all()));
     }
@@ -182,8 +185,12 @@ final class MembersController
             throw HttpException::forbidden('Je hebt geen recht om te bestellen.');
         }
         $org = (int) $device['organization_id'];
+        $s = $this->members->settings($org);
+        if (!$s['enabled']) {
+            throw HttpException::conflict('feature_off', 'Ledenbeheer staat uit.');
+        }
 
-        return [$org, $this->members->settings($org)['digital_tokens']];
+        return [$org, $s['digital_tokens']];
     }
 
     private function ctx(Request $request, bool $write): AuthContext
@@ -193,6 +200,10 @@ final class MembersController
         $ok = $write ? $ctx->can(Permission::CLUB_MANAGE) : ($ctx->can(Permission::CLUB_MANAGE) || $ctx->can(Permission::REPORTS_VIEW));
         if (!$ok) {
             throw HttpException::forbidden('Je hebt geen recht om de leden te beheren.');
+        }
+        // Sprint 13: ledenbeheer uit → alleen de instellingen opvragen mag nog.
+        if (!$this->members->settings($ctx->organizationId)['enabled'] && $request->path() !== '/api/v1/members/settings') {
+            throw HttpException::conflict('feature_off', 'Ledenbeheer staat uit (Beheer → Instellingen → Functies).');
         }
 
         return $ctx;

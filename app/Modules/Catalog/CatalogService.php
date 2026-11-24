@@ -26,6 +26,7 @@ final class CatalogService
 
     public function __construct(
         private Database $db,
+        private \App\Modules\Organization\Features $features,
         private CatalogRepository $catalog,
         private OrganizationRepository $organizations,
         private Authorizer $authz,
@@ -47,6 +48,7 @@ final class CatalogService
             'tax_labels' => Vat::LABELS,
             'vat_exempt' => $this->settings->isExempt($ctx->organizationId),
             'member_prices' => (bool) $this->db->query('SELECT member_prices_enabled FROM POS_organizations WHERE id = ?', [$ctx->organizationId])->fetchColumn(),
+            'features' => $this->features->get($ctx->organizationId),
         ];
     }
 

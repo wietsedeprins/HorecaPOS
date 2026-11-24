@@ -489,6 +489,9 @@ final class OrderService
     {
         $settings = $this->members->settings($org);
         if ($memberId !== null) {
+            if (!$settings['enabled']) {
+                throw HttpException::conflict('feature_off', 'Ledenbeheer staat uit.');
+            }
             $m = $this->members->find($org, $memberId);
             if ($m === null || $m['status'] === 'anonymized') {
                 throw ValidationException::field('member_id', 'Onbekend lid.');

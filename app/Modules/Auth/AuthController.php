@@ -20,6 +20,7 @@ final class AuthController
         private OrganizationRepository $organizations,
         private UserService $users,
         private MfaService $mfa,
+        private \App\Modules\Organization\Features $features,
     ) {
     }
 
@@ -148,6 +149,7 @@ final class AuthController
             'user' => ['id' => $ctx->userId, 'display_name' => $ctx->displayName, 'email' => $ctx->email],
             'mfa' => ['enabled' => true, 'recovery_codes_left' => $this->mfa->recoveryCodesLeft($ctx->organizationId, $ctx->userId)],
             'organization' => ['id' => $ctx->organizationId, 'name' => $org['name'] ?? ''],
+            'features' => $this->features->get($ctx->organizationId),
             'locations' => $locations,
         ];
     }

@@ -24,6 +24,7 @@ final class DeviceCatalog
         private ClockInterface $clock,
         private ClubRepository $club,
         private Database $db,
+        private \App\Modules\Organization\Features $features,
     ) {
     }
 
@@ -69,7 +70,12 @@ final class DeviceCatalog
         }
 
         $products = [];
+        $features = $this->features->get($organizationId);
         foreach ($full['products'] as $p) {
+            // Sprint 13: uitgeschakelde functies: geen drankkaarten of lidgeld aan de kassa.
+            if ((!$features['tokens'] && !empty($p['is_token_card'])) || (!$features['members'] && !empty($p['is_membership']))) {
+                continue;
+            }
             if ($p['status'] !== 'active' || !in_array($p['category_id'], $visibleCategoryIds, true)) {
                 continue;
             }
@@ -135,15 +141,17 @@ final class DeviceCatalog
             'member_prices' => $this->club->memberPricesEnabled($organizationId),
             // Sprint 12: ledenbeheer op de kassa.
             'members' => $this->memberSettings($organizationId),
+            'features' => $features,
         ];
     }
 
     /** @return array{required: bool, digital: bool} */
     private function memberSettings(int $org): array
     {
-        $r = $this->db->query('SELECT members_required, member_digital_tokens FROM POS_organizations WHERE id = ?', [$org])->fetch();
+        $r = $this->db->query('SELECT members_required, member_digital_tokens, feature_members, feature_tokens FROM POS_organizations WHERE id = ?', [$org])->fetch();
+        $on = (bool) ($r['feature_members'] ?? false);
 
-        return ['required' => (bool) ($r['members_required'] ?? false), 'digital' => (bool) ($r['member_digital_tokens'] ?? false)];
+        return ['enabled' => $on, 'required' => $on && (bool) ($r['members_required'] ?? false), 'digital' => $on && (bool) ($r['feature_tokens'] ?? false) && (bool) ($r['member_digital_tokens'] ?? false)];
     }
 
     private function today(): \DateTimeImmutable

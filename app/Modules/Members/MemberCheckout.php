@@ -60,6 +60,9 @@ final class MemberCheckout
         }
         $fees = $this->membershipLines($org, $lines);
         if ($fees !== []) {
+            if (!$this->members->settings($org)['enabled']) {
+                throw ValidationException::field('lines', 'Ledenbeheer staat uit: lidgeld kan niet afgerekend worden.');
+            }
             if ($member === null) {
                 throw ValidationException::field('lines', 'Kies het lid voor het lidgeld (knop Lid), of maak eerst een nieuw lid aan.');
             }
@@ -155,7 +158,7 @@ final class MemberCheckout
     private function ticketMember(int $org, array $lines): ?array
     {
         $orderIds = array_values(array_unique(array_map('intval', array_column($lines, 'order_id'))));
-        if ($orderIds === []) {
+        if ($orderIds === [] || !$this->members->settings($org)['enabled']) {
             return null;
         }
         $ids = $this->db->query('SELECT DISTINCT member_id FROM POS_orders WHERE organization_id = ? AND member_id IS NOT NULL AND id IN (' . implode(',', array_fill(0, count($orderIds), '?')) . ')',
