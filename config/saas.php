@@ -11,6 +11,8 @@ use App\Core\Env;
  */
 return [
     'signup_enabled' => Env::bool('SIGNUP_ENABLED', false),
+    // Sprint 11: startpagina en help vindbaar voor zoekmachines (pas bij de marktintroductie).
+    'site_public' => Env::bool('SITE_PUBLIC', false),
     'trial_days' => (int) Env::get('SAAS_TRIAL_DAYS', '15'),
     'price_cents' => (int) Env::get('SAAS_PRICE_CENTS', '2000'),
     'grace_days' => 14,

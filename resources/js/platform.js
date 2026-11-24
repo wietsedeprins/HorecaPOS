@@ -87,7 +87,73 @@
         }, fail);
     }
 
+    /** Sprint 11: facturen per kwartaal, CSV voor de boekhouding, creditnota. */
+    var period = null;
+    function loadInvoices() {
+        var qs = period ? '?year=' + period.year + '&quarter=' + period.quarter : '';
+        api.get('/api/v1/platform/invoices' + qs).then(function (d) {
+            period = { year: d.year, quarter: d.quarter };
+            var box = $('[data-bind="invoices"]');
+            box.textContent = '';
+            var bar = el('div', null, 'toolbar');
+            bar.appendChild(button('‹', 'btn-secondary', function () { period.quarter -= 1; if (period.quarter < 1) { period.quarter = 4; period.year -= 1; } loadInvoices(); }));
+            bar.appendChild(el('strong', d.year + ' · kwartaal ' + d.quarter));
+            bar.appendChild(button('›', 'btn-secondary', function () { period.quarter += 1; if (period.quarter > 4) { period.quarter = 1; period.year += 1; } loadInvoices(); }));
+            var csv = el('a', 'CSV voor de boekhouding', 'btn btn-small btn-secondary');
+            csv.href = api.base + '/api/v1/platform/invoices?year=' + d.year + '&quarter=' + d.quarter + '&format=csv';
+            bar.appendChild(csv);
+            box.appendChild(bar);
+            if (!d.enabled) { box.appendChild(el('p', 'Facturen staan uit: vul de gegevens van de verkoper in .env in (INVOICE_SELLER_…).', 'muted small')); }
+            var total = 0;
+            box.appendChild(table(['Nummer', 'Soort', 'Datum', 'Klant', 'Totaal', ''], d.invoices.map(function (i) {
+                total += i.total_cents;
+                var a = el('span', null, 'actions');
+                var v = el('a', 'Bekijken', 'btn btn-small btn-secondary');
+                v.href = api.base + '/factuur?id=' + i.id + '&bron=platform';
+                v.target = '_blank';
+                v.rel = 'noopener';
+                a.appendChild(v);
+                if (i.kind === 'invoice' && !i.credited_by) {
+                    a.appendChild(button('Crediteren', 'btn-danger', function () {
+                        var r = window.prompt('Creditnota voor factuur ' + i.number + ' (' + api.euro(i.total_cents) + '). Reden:', '');
+                        if (r && r.trim().length >= 3) { api.post('/api/v1/platform/invoices/' + i.id + '/credit', { reason: r.trim() }).then(function () { ok('Creditnota gemaakt.'); loadInvoices(); }, fail); }
+                    }));
+                }
+                return [i.number, i.kind === 'invoice' ? 'factuur' : 'creditnota' + (i.credits ? ' (' + i.credits + ')' : ''), date(i.issued_at), i.customer.name, api.euro(i.total_cents), a];
+            })));
+            box.appendChild(el('p', 'Totaal dit kwartaal: ' + api.euro(total), 'small'));
+        }, function () {});
+    }
+
+    /** Sprint 11 (P5): controlelijst; zet zelf niets aan. */
+    function renderLaunch(d) {
+        var box = $('[data-bind="launch"]');
+        box.textContent = '';
+        var ul = el('ul', null, 'launch-list');
+        d.checks.forEach(function (c) {
+            var li = el('li', null, c.ok ? 'ok' : 'todo');
+            li.appendChild(el('strong', (c.ok ? '✔ ' : '✘ ') + c.label));
+            if (c.help) { li.appendChild(el('div', c.help, 'muted small')); }
+            ul.appendChild(li);
+        });
+        box.appendChild(ul);
+        var bar = el('div', null, 'toolbar');
+        bar.appendChild(button('Testmail sturen', 'btn-secondary', function () { api.post('/api/v1/platform/launch/test-mail').then(function (r) { ok('Testmail verstuurd naar je eigen adres.'); renderLaunch(r); }, fail); }));
+        bar.appendChild(button('Back-up gecontroleerd', 'btn-secondary', function () {
+            if (window.confirm('Heb je zelf gecontroleerd dat er een recente back-up van de database is, en weet je hoe je ze terugzet?')) {
+                api.post('/api/v1/platform/launch/backup').then(function (r) { renderLaunch(r); }, fail);
+            }
+        }));
+        box.appendChild(bar);
+        box.appendChild(el('p', 'Nu: zelf aanmelden ' + (d.signup_enabled ? 'AAN' : 'uit') + ', vindbaar voor zoekmachines ' + (d.site_public ? 'AAN' : 'uit') + '.', 'small'));
+        box.appendChild(el('p', d.ready
+            ? 'Alles in orde. Zet in .env SIGNUP_ENABLED=true (zelf aanmelden) en SITE_PUBLIC=true (vindbaar). Dat doe je zelf; HorecaPOS zet niets automatisch aan.'
+            : 'Nog niet klaar: werk eerst de punten met ✘ af.', d.ready ? 'small' : 'muted small'));
+    }
+
     function loadAll() {
+        api.get('/api/v1/platform/launch').then(renderLaunch, function () {});
+        loadInvoices();
         api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);
         api.get('/api/v1/platform/audit').then(function (d) {
             var box = $('[data-bind="audit"]');

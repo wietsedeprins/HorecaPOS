@@ -5,6 +5,29 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 11: marktintroductie
+- Voorstel P1–P6 goedgekeurd. Open vragen volgens het voorstel ingevuld: startpagina met
+  *Aanmelden*, naam HorecaPOS, beide btw-regelingen (keuze in `.env`), geen Peppol.
+- Migratie `2026_11_25_000001`: facturatiegegevens op `POS_subscriptions`, `POS_invoice_counters`,
+  `POS_invoices` (geen foreign key naar de organisatie: facturen blijven 7 jaar).
+- **Facturen** (P3): één per geslaagde Mollie-betaling, nummering zonder gaten per jaar
+  (`2027-0001`, rijslot), momentopname van verkoper en klant, onveranderlijk, creditnota via
+  platformbeheer, e-mail naar de eigenaar, pagina om af te drukken of als PDF te bewaren,
+  CSV per kwartaal. Zonder verkopersgegevens in `.env` (`INVOICE_SELLER_…`) geen facturen.
+- **Startpagina** (P1) op `/`: functies, prijs uit de configuratie, schermafdrukken, *Gratis
+  proberen* alleen als aanmelden open staat; `noindex` tot `SITE_PUBLIC=true`; `robots.txt`.
+- **Hulp** (P2): 10 artikels op `/help` (Markdown in `resources/help/`), zoeken in de browser,
+  knop *? Hulp* in Beheer die het artikel van het actieve tabblad opent.
+- **Verhuis** (P4): draaiboek `docs/VERHUIS-HOSTING.md`, onderhoudsmodus
+  (`MAINTENANCE_MODE=true` → 503 behalve `/api/health`), `scripts/mollie-webhooks.php` om de
+  webhooks van lopende abonnementen naar het nieuwe adres te zetten.
+- **Klaar voor de lancering?** (P5) in platformbeheer: verkopersgegevens, juridische teksten,
+  Mollie live, testmail, https, periodieke taken, back-up; zet zelf niets aan.
+- **Welkomstmail** na het aanmelden en *Volgende betaling* in Beheer → Abonnement (P6).
+- Opgelost tijdens het testen: de afdrukregel van de kassabon verborg ook de factuur (lege PDF);
+  zoeken in de hulp vond geen woorden met een koppelteken; ondernemingsnummers stonden in twee
+  vormen op de factuur.
+
 ### Sprint 10: HorecaPOS als dienst (SaaS)
 - Voorstel N1–N13 goedgekeurd. Antwoorden van de uitbater: hosting blijft voorlopig one.com;
   Mollie-ontwikkelaarsaccount; betaalterminal ook via Mollie (of manueel kaart); proef 15 dagen;

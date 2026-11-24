@@ -78,6 +78,64 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 11 (marktintroductie)
+
+**PHPUnit**: 246 tests, 18 033 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (Docker
+`php:8.5-cli`, zonder afkeuringsmeldingen). Nieuw:
+- `InvoiceApiTest`:
+  - geen facturen zonder verkopersgegevens;
+  - één factuur per betaling (webhook twee keer = één factuur);
+  - nummering 2026-0001, 0002, en 2027-0001 in het nieuwe jaar;
+  - momentopname van de klant;
+  - btw-plichtig: 1653 + 347 = 2000;
+  - alleen eigen facturen en alleen voor de eigenaar;
+  - creditnota (één per factuur, niet van een creditnota), CSV per kwartaal;
+  - facturen blijven na het verwijderen van de organisatie.
+- `SiteTest`:
+  - startpagina standaard `noindex`, prijs uit de configuratie, *Gratis proberen* alleen als
+    aanmelden open staat;
+  - `robots.txt`;
+  - hulpartikels, en elk artikel waarnaar *? Hulp* in Beheer verwijst, bestaat;
+  - onderhoudsmodus.
+- `PlatformApiTest`: controlelijst voor de lancering (zet niets aan, back-up vervalt na 7 dagen).
+- `BillingApiTest`: webhooks van lopende abonnementen naar een nieuw adres.
+- `AccountApiTest`: welkomstmail.
+- `TenantIsolationTest` dekt nu ook de factuurroutes.
+- `UpgradePathTest` gaat door tot migratie 28.
+
+**End-to-end in Chromium** (lokaal, `php -S`, nep-Mollie-server, facturen aan), geslaagd:
+- startpagina op pc en gsm (drie afbeeldingen, geen overloop);
+- hulp: 10 artikels, zoeken, artikel op de gsm;
+- aanmelden met welkomstmail;
+- *? Hulp* volgt het tabblad;
+- facturatiegegevens bewaren, abonnement betalen, factuur 2026-0001 in de lijst en per e-mail,
+  *Volgende betaling*;
+- de factuur bekijken, de afdrukweergave zonder balk, en PDF bewaren (56 kB);
+- platformbeheer:
+  - de controlelijst (onderneming ✔, juridisch ✘, Mollie live ✘);
+  - testmail ✔;
+  - de factuur in het kwartaal;
+  - creditnota (kwartaaltotaal € 0,00);
+  - CSV.
+
+**Gevonden en opgelost tijdens het testen:**
+- de afdrukregel van de kassabon verborg ook de factuur (lege PDF);
+- zoeken in de hulp vond "print-bridge" niet (koppeltekens weggefilterd), en de samenvatting
+  nam alleen de eerste regel;
+- het ondernemingsnummer stond in twee vormen op de factuur (nu overal 0123.456.789);
+- de merknaam bovenaan de publieke pagina's stond als blauwe link;
+- de onderhoudsmodus uit het draaiboek bestond nog niet (nu gebouwd en getest).
+
+**Niet getest:**
+- of de factuur **juridisch volledig** is voor jouw situatie: de verplichte vermeldingen, de
+  btw-regeling en de tekst van de vrijstelling, en eventueel RPR/rechtbank bij een
+  vennootschap. Laat dit nakijken door je boekhouder;
+- **Peppol** (niet gebouwd);
+- de **verhuis zelf** (alleen het draaiboek);
+- **Mollie PATCH** op een echt abonnement (alleen tegen de nagebootste Mollie, volgens de SDK
+  4.6.0);
+- **afdrukken** in Safari en Firefox (alleen de PDF van Chromium).
+
 ## Resultaten Sprint 10 (HorecaPOS als dienst)
 
 **PHPUnit**: 236 tests, 17 914 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (Docker `php:8.5-cli`).

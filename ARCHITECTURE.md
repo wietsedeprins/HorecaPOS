@@ -232,6 +232,14 @@ taak de laatste run en een slot van 5 minuten bij. `scripts/cron.php` doet hetze
 - Statische assets via Apache (geen PHP); clients herproberen bij 503/508 met backoff.
 - Zware rapporten gepagineerd; exports gestreamd of in stukken (128 MB geheugen, 30 s per request).
 
+### Publieke pagina's (Sprint 11)
+
+`/` (startpagina), `/help` en `/juridisch/…` worden op de server opgebouwd (geen scripts nodig,
+behalve het zoeken in de hulp). Teksten staan als Markdown in `resources/help/` en
+`resources/legal/` en worden door `LegalText::toHtml` veilig weergegeven (eerst escapen, dan een
+kleine subset). Afbeeldingen staan in `resources/img/` en gaan via `publish-assets.php` naar
+`public/assets/img/`.
+
 ## 9. Configuratie
 
 - Alle omgevingsafhankelijke waarden via environmentvariabelen of `.env` (buiten `public/`).

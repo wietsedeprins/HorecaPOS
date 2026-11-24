@@ -19,22 +19,35 @@ product (SaaS) voor meerdere organisaties.
 
 | Sprint | Inhoud | Resultaat |
 |---|---|---|
-| **0** | Architectuur, projectstructuur, technische basis, documentatie | Deze levering. Geen functionaliteit. |
+| 0 *(afgerond)* | Architectuur, projectstructuur, technische basis, documentatie | Technische basis |
 | 1 *(afgerond, live op pos.omewiet.be sinds 2026-11-21)* | Datamodel-review + eerste functionele migraties: organisaties, locaties, gebruikers, rollen, rechten. Authenticatie (wachtwoord voor beheer, PIN voor personeel), audit-log. Frameworkkeuze herbevestigen (ADR). | Inloggen, rollen, beheer gebruikers |
-| 2 *(afgerond; update-kit klaar, nog niet live)* | Catalogus: categorieën, producten, varianten/modifiers, prijzen, btw-tarieven (6/12/21/0 %), allergenen | Productbeheer |
-| 3 *(afgerond incl. MFA; update-kit klaar, nog niet live)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
-| 4 *(afgerond incl. 4b; update-kit klaar, nog niet live)* | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
-| 5 *(afgerond; update-kit klaar, nog niet live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
-| UI *(tussensprint, afgerond; update-kit klaar)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
+| 2 *(afgerond, live)* | Catalogus: categorieën, producten, varianten/modifiers, prijzen, btw-tarieven (6/12/21/0 %), allergenen | Productbeheer |
+| 3 *(afgerond incl. MFA, live)* | Zaalplan en tafels; bestellingen openen, regels toevoegen, doorsturen naar keuken/bar (KDS via polling) | Bestellen zonder afrekenen |
+| 4 *(afgerond incl. 4b, live)* | Afrekenen: splitsen, kortingen, betaalwijzen (cash, kaart manueel), kasladesessies, Z-/X-rapporten | Afrekenen zonder externe integraties |
+| 5 *(afgerond, live)* | Printen: lokale print-bridge, keukenbonnen, klantentickets (ESC/POS) | Bonnen en tickets |
+| UI *(tussensprint, afgerond, live)* | Bediening op gsm en tablet: kleuren, knoppen, uitschuifpaneel, afrekenen in 2 stappen, menu, thema, app-icoon (U1–U16) | Aangenamere kassa |
 | 6 *(niet nodig voor de doelgroep verenigingen; voorstel bewaard in `docs/datamodel/sprint-6-voorstel.md`)* | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
-| 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
-| 8 *(afgerond; update-kit klaar)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
-| Live *(afgerond; update-kit klaar)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
-| 9 *(afgerond; update-kit klaar)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
-| 10 *(afgerond; update-kit klaar; hosting voorlopig one.com, zelf aanmelden staat uit)* | SaaS: zelf aanmelden, abonnement via Mollie, Mollie-betaalterminal, isolatie, export/verwijderen, platformbeheer, juridische concepten | Commercieel product (na onderneming en juridische controle) |
+| 7 *(afgerond, live; SumUp Solo)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
+| 8 *(afgerond, live)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
+| Live *(afgerond, live)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
+| 9 *(afgerond, live)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
+| 10 *(afgerond; update-kit klaar, nog niet live; hosting voorlopig one.com, zelf aanmelden staat uit)* | SaaS: zelf aanmelden, abonnement via Mollie, Mollie-betaalterminal, isolatie, export/verwijderen, platformbeheer, juridische concepten | Commercieel product (na onderneming en juridische controle) |
+| 11 *(afgerond; update-kit klaar, nog niet live)* | Marktintroductie: startpagina, hulp, facturen, draaiboek verhuis, onderhoudsmodus, controlelijst lancering, welkomstmail | Klaar om te verkopen zodra de onderneming bestaat |
+| 12 *(voorstel in `docs/datamodel/sprint-12-voorstel.md`, wacht op antwoorden)* | Ledenbeheer | Leden bij naam, lidgeld, eventueel digitale drankkaart |
 
-De volgorde van 4–6 kan wijzigen na juridisch advies over de GKS-plicht (zie `COMPLIANCE.md`):
-**het systeem mag niet in productie als kassa gebruikt worden vóór die vraag beantwoord is.**
+Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
+btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
+de GKS-voorbereiding in de code blijft bestaan voor later (zie `COMPLIANCE.md`). Wie btw-plichtig
+is, moet zelf nagaan of een GKS verplicht is; HorecaPOS is daar nu niet voor bedoeld.
+
+### Na Sprint 11
+
+- Sprint 10 en 11 online zetten (`docs/UPDATE-SPRINT-10.md`, `docs/UPDATE-SPRINT-11.md`) en
+  Mollie met de eigen testsleutel proberen.
+- Vóór de marktintroductie: onderneming oprichten, juridische teksten laten nakijken en invullen
+  (`docs/juridisch/README.md`), verkopersgegevens voor de facturen, hostingkeuze en verhuis
+  (`docs/VERHUIS-HOSTING.md`), live-sleutel van Mollie. Platformbeheer → *Klaar voor de
+  lancering?* toont wat nog ontbreekt; daarna zelf `SIGNUP_ENABLED=true` en `SITE_PUBLIC=true`.
 
 ## Definition of Done (per user story)
 

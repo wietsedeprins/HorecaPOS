@@ -33,5 +33,9 @@ return [
     // Middleware die op elk verzoek draait.
     'middleware' => [
         SecurityHeadersMiddleware::class,
+        \App\Middleware\MaintenanceMiddleware::class,
     ],
+
+    // Sprint 11: onderhoudsmodus (bv. tijdens een verhuis): alles 503 behalve /api/health.
+    'maintenance' => Env::bool('MAINTENANCE_MODE', false),
 ];

@@ -44,6 +44,7 @@
         });
         b.appendChild(kpi);
         b.appendChild(el('p', explain(v)));
+        if (v.next_payment) { b.appendChild(el('p', 'Volgende betaling: ' + api.euro(v.next_payment.amount_cents) + ' op ' + date(v.next_payment.date) + '.', 'small')); }
         if (!v.configured && v.status !== 'free') { b.appendChild(el('p', 'Betalen via Mollie is op deze server nog niet ingesteld.', 'muted small')); }
         if (v.test_mode && v.status !== 'free') { b.appendChild(el('p', '⚠ Testmodus: er gaat geen echt geld over.', 'muted small')); }
         var bar = el('div', null, 'toolbar');
@@ -83,6 +84,63 @@
             w.appendChild(t);
             b.appendChild(w);
         }
+        if (v.status !== 'free') { renderInvoices(b, v); }
+    }
+
+    /** Sprint 11: facturatiegegevens en facturen. */
+    function renderInvoices(b, v) {
+        var box = el('div');
+        b.appendChild(el('h4', 'Facturen'));
+        b.appendChild(box);
+        api.get('/api/v1/billing/invoices').then(function (d) {
+            box.textContent = '';
+            if (!d.enabled) {
+                box.appendChild(el('p', 'Facturen worden nog niet uitgereikt; je betalingen staan hierboven als betalingsbewijs.', 'muted small'));
+            } else if (!d.invoices.length) {
+                box.appendChild(el('p', 'Nog geen facturen. Na elke betaling komt hier een factuur (ook per e-mail).', 'muted small'));
+            } else {
+                var t = el('table', null, 'table');
+                var tb = el('tbody');
+                d.invoices.forEach(function (i) {
+                    var tr = el('tr');
+                    [i.number, i.kind === 'invoice' ? 'factuur' : 'creditnota', date(i.issued_at), api.euro(i.total_cents)].forEach(function (c) { tr.appendChild(el('td', c)); });
+                    var td = el('td');
+                    var a = el('a', 'Bekijken / PDF');
+                    a.href = api.base + '/factuur?id=' + i.id;
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    td.appendChild(a);
+                    tr.appendChild(td);
+                    tb.appendChild(tr);
+                });
+                t.appendChild(tb);
+                var w = el('div', null, 'table-wrap');
+                w.appendChild(t);
+                box.appendChild(w);
+            }
+            // Facturatiegegevens (komen op volgende facturen; bestaande facturen veranderen niet).
+            var c = d.customer;
+            var f = el('form', null, 'form');
+            f.appendChild(el('p', 'Facturatiegegevens van je vereniging (voor volgende facturen):', 'small'));
+            [['billing_name', 'Officiële naam (bv. … vzw)', c.name, 150], ['billing_address', 'Straat en nummer', c.address, 200], ['billing_postcode', 'Postcode', c.postcode, 12],
+                ['billing_city', 'Gemeente', c.city, 100], ['billing_company_number', 'Ondernemingsnummer (optioneel)', c.company_number, 20], ['billing_vat_number', 'Btw-nummer (alleen als btw-plichtig)', c.vat_number, 20]].forEach(function (x) {
+                var l = el('label', x[1]);
+                var i = document.createElement('input');
+                i.name = x[0];
+                i.maxLength = x[3];
+                i.value = x[2] || '';
+                l.appendChild(i);
+                f.appendChild(l);
+            });
+            var s = el('button', 'Facturatiegegevens bewaren', 'btn btn-small btn-secondary');
+            s.type = 'submit';
+            f.appendChild(s);
+            f.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                api.put('/api/v1/billing/details', api.formData(f)).then(function () { api.message(state.msg, 'Facturatiegegevens bewaard.', true); }, fail);
+            });
+            box.appendChild(f);
+        }, function () { box.textContent = ''; });
     }
 
     /** Tijdelijke toegang (24 uur, alleen lezen) voor de beheerder van HorecaPOS, bij een vraag om hulp. */

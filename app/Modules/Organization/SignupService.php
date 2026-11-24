@@ -110,6 +110,15 @@ final class SignupService
             $this->sampleCatalog($ids['organization_id']);
         }
         $this->audit->record($ids['organization_id'], 'organization.signed_up', $ids['location_id'], $ids['owner_id'], null, 'user', $ids['owner_id']);
+        // Sprint 11 (P6): welkomstmail met de eerste stappen.
+        $days = (int) $this->config->get('saas.trial_days', 15);
+        $this->mail->enqueue($ids['organization_id'], $email, 'Welkom bij HorecaPOS',
+            'Hallo ' . $p['display_name'] . ",\n\n\"" . $p['organization_name'] . "\" staat klaar. Je proefperiode van $days dagen is gestart.\n\n"
+            . "Zo begin je:\n"
+            . '1. Meld je aan in Beheer en stel de tweestapsverificatie in: ' . $this->tokens->link('/beheer') . "\n"
+            . "2. Volg het tabblad Start: catalogus, tafels, personeel met een PIN.\n"
+            . "3. Koppel je gsm of tablet aan de toog (Beheer → Toestellen) en doe een proefbestelling.\n\n"
+            . 'Hulp nodig? ' . $this->tokens->link('/help/eerste-stappen') . "\n\nVeel succes!\n");
 
         return ['organization' => (string) $p['organization_name'], 'email' => $email];
     }

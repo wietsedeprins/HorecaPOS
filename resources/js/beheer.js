@@ -174,7 +174,14 @@
         }, fail);
     }
 
+    // Sprint 11: "? Hulp" opent het artikel bij het actieve tabblad.
+    var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
+        devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
+        club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid' };
+
     function selectTab(name) {
+        var help = $('[data-bind="help-link"]');
+        if (help) { help.href = api.base + '/help' + (HELP[name] ? '/' + HELP[name] : ''); }
         $$('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === name); });
         $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
         api.message(msg, '');

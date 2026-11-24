@@ -46,6 +46,12 @@ final class PagesController
         return $this->page('pages/juridisch', [], null, ['html' => LegalText::toHtml((string) file_get_contents($file))]);
     }
 
+    /** Sprint 11: factuur of creditnota bekijken en afdrukken. */
+    public function factuur(Request $request): Response
+    {
+        return $this->page('pages/factuur', ['api.js', 'factuur.js']);
+    }
+
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);

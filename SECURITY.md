@@ -146,6 +146,20 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - **Export** bevat geen geheimen; **nulstellen** vraagt export, naam en wachtwoord; **verwijderen**
   kan alleen na opzegging en bewaartermijn.
 
+## Marktintroductie (Sprint 11)
+
+- **Facturen** zijn onveranderlijk (er is geen code die ze wijzigt, behalve *verstuurd op*);
+  correctie alleen met een creditnota via platformbeheer, gelogd. Een eigenaar ziet alleen de
+  facturen van de eigen organisatie (isolatietest dekt de nieuwe routes). De CSV-export
+  neutraliseert formules (`=`, `+`, `-`, `@`).
+- **Startpagina en hulp** laden geen scripts van derden, zetten geen cookies en zijn `noindex`
+  tot `SITE_PUBLIC=true`; Beheer, Kassa, Platform en de API blijven altijd `noindex`
+  (`robots.txt` laat alleen de publieke pagina's toe).
+- **Onderhoudsmodus** (`MAINTENANCE_MODE=true`): elke aanvraag 503, behalve `/api/health`; de
+  veiligheidsheaders blijven.
+- **Lancering**: de controlelijst zet niets aan; zelf aanmelden en vindbaarheid blijven
+  schakelaars in `.env`.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

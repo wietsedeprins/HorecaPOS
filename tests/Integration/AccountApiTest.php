@@ -137,6 +137,9 @@ final class AccountApiTest extends ApiTestCase
         self::assertSame(7, (int) $this->db->query('SELECT COUNT(*) FROM POS_products WHERE organization_id = ?', [$org])->fetchColumn(), 'Voorbeeldcatalogus');
         self::assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM POS_products WHERE organization_id = ? AND is_token_card = 1', [$org])->fetchColumn());
         self::assertContains('organization.signed_up', $this->auditActions($org));
+        $welcome = end($this->mailer->sent);
+        self::assertSame(['an@example.test', 'Welkom bij HorecaPOS'], [$welcome['to'], $welcome['subject']]);
+        self::assertStringContainsString('https://app.example.test/help/eerste-stappen', $welcome['body']);
 
         // Eenmalig; de eigenaar kan zich aanmelden (daarna tweestapsverificatie instellen).
         $c->json('POST', '/api/v1/signup/confirm', ['token' => $token]);

@@ -30,7 +30,7 @@ final class TenantIsolationTest extends ApiTestCase
         'z' => 'POS_z_reports', 'jobs' => 'POS_print_jobs', 'printers' => 'POS_printers', 'terminals' => 'POS_payment_terminals',
         'terminal-payments' => 'POS_terminal_payments', 'cash-categories' => 'POS_cash_categories', 'events' => 'POS_events',
         'costs' => 'POS_event_costs', 'tables' => 'POS_tables', 'catalog/areas' => 'POS_production_areas', 'floor/areas' => 'POS_floor_areas',
-        'orders' => 'POS_orders',
+        'orders' => 'POS_orders', 'invoices' => 'POS_invoices',
     ];
 
     /** @var array<string, int|string> */
@@ -40,6 +40,8 @@ final class TenantIsolationTest extends ApiTestCase
 
     private function setUpAlfa(): void
     {
+        // Facturen aan (Sprint 11), zodat A een factuur heeft.
+        $this->appConfig = ['invoicing.seller_name' => 'Omewiet', 'invoicing.seller_address' => 'Kerkstraat 1', 'invoicing.seller_city' => 'Gent', 'invoicing.seller_company_number' => '0123456789'];
         $o = $this->bootstrapOrganization('VC Alfa', 'alfa@example.test');
         $owner = $this->login('alfa@example.test', self::PASSWORD, '198.51.100.41');
         $org = $o['org'];
@@ -78,6 +80,7 @@ final class TenantIsolationTest extends ApiTestCase
         $d->json('POST', "/api/v1/pos/orders/$open/sends", ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'], 'lines' => [['variant_id' => $variant, 'quantity' => 1]]]);
         self::assertSame(201, $d->status(), $d->last->content());
 
+        $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Billing\InvoiceService::class)->forPayment($org, 'tr_alfa1234', 2000, null, null);
         $this->a = ['org' => $org, 'location' => $o['location'], 'uuid' => $open, 'variant' => $variant, 'table' => $table];
         foreach (array_unique(self::ID_TABLES) as $t) {
             $id = $this->db->query("SELECT MAX(id) FROM $t WHERE organization_id = ?", [$org])->fetchColumn();

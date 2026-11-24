@@ -7,12 +7,21 @@ namespace App\Modules\Platform;
 use App\Core\Http\Input;
 use App\Core\Http\JsonResponse;
 use App\Core\Http\Request;
+use App\Core\Http\Response;
 use App\Core\Session\SessionManager;
 
 /** Platformbeheer (Sprint 10). */
 final class PlatformController
 {
-    public function __construct(private PlatformAuth $auth, private PlatformService $platform, private SessionManager $session)
+    public function __construct(
+        private PlatformAuth $auth,
+        private PlatformService $platform,
+        private SessionManager $session,
+        private \App\Modules\Billing\InvoiceService $invoices,
+        private PlatformAudit $audit,
+        private \App\Core\Clock\ClockInterface $clock,
+        private LaunchCheck $launch,
+    )
     {
     }
 
@@ -76,6 +85,64 @@ final class PlatformController
     public function support(Request $request, string $id): JsonResponse
     {
         return JsonResponse::data($this->platform->support((int) $request->attribute('platform_user')['id'], (int) $id));
+    }
+
+    /** Sprint 11: facturen per kwartaal (JSON of CSV), bekijken, crediteren. */
+    public function invoices(Request $request): Response
+    {
+        [$year, $quarter] = $this->quarter($request);
+        if ($request->query('format') === 'csv') {
+            return (new Response($this->invoices->csv($year, $quarter), 200, ['Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => sprintf('attachment; filename="horecapos-facturen-%d-Q%d.csv"', $year, $quarter)]));
+        }
+
+        return JsonResponse::data(['year' => $year, 'quarter' => $quarter, 'enabled' => $this->invoices->enabled(), 'invoices' => $this->invoices->forQuarter($year, $quarter)]);
+    }
+
+    public function invoice(Request $request, string $id): JsonResponse
+    {
+        $inv = $this->invoices->find((int) $id) ?? throw \App\Core\Http\HttpException::notFound();
+
+        return JsonResponse::data(['invoice' => $this->invoices->present($inv)]);
+    }
+
+    public function credit(Request $request, string $id): JsonResponse
+    {
+        $credit = $this->invoices->credit((int) $id, (string) ($request->all()['reason'] ?? ''));
+        $this->audit->record((int) $request->attribute('platform_user')['id'], null, 'platform.credit_note', ['invoice_id' => (int) $id, 'credit_note_id' => $credit]);
+
+        return JsonResponse::data(['invoice' => $this->invoices->present((array) $this->invoices->find($credit))], 201);
+    }
+
+    /** @return array{int, int} */
+    private function quarter(Request $request): array
+    {
+        $now = $this->clock->now();
+        $year = (int) ($request->query('year') ?? $now->format('Y'));
+        $quarter = (int) ($request->query('quarter') ?? intdiv((int) $now->format('n') - 1, 3) + 1);
+        if ($year < 2020 || $year > 2100 || $quarter < 1 || $quarter > 4) {
+            throw \App\Core\Http\ValidationException::field('quarter', 'Ongeldig jaar of kwartaal.');
+        }
+
+        return [$year, $quarter];
+    }
+
+    /** Sprint 11 (P5): klaar voor de lancering? */
+    public function launch(Request $request): JsonResponse
+    {
+        return JsonResponse::data($this->launch->run());
+    }
+
+    public function launchAction(Request $request, string $action): JsonResponse
+    {
+        $user = $request->attribute('platform_user');
+        if ($action === 'test-mail') {
+            $this->launch->testMail(['id' => (int) $user['id'], 'email' => (string) $user['email']]);
+        } else {
+            $this->launch->confirmBackup((int) $user['id']);
+        }
+
+        return JsonResponse::data($this->launch->run());
     }
 
     public function audit(Request $request): JsonResponse

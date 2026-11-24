@@ -20,7 +20,33 @@ final class BillingController
         private SubscriptionService $subscriptions,
         private RateLimiter $limiter,
         private Config $config,
+        private InvoiceService $invoices,
     ) {
+    }
+
+    /** Facturen en facturatiegegevens (Sprint 11). */
+    public function invoices(Request $request): JsonResponse
+    {
+        $ctx = $this->owner($request);
+
+        return JsonResponse::data(['enabled' => $this->invoices->enabled(), 'invoices' => $this->invoices->forOrganization($ctx->organizationId),
+            'customer' => $this->invoices->customer($ctx->organizationId)]);
+    }
+
+    public function invoice(Request $request, string $id): JsonResponse
+    {
+        $ctx = $this->owner($request);
+        $inv = $this->invoices->find((int) $id, $ctx->organizationId) ?? throw HttpException::notFound();
+
+        return JsonResponse::data(['invoice' => $this->invoices->present($inv)]);
+    }
+
+    public function details(Request $request): JsonResponse
+    {
+        $ctx = $this->owner($request);
+        $customer = $this->invoices->updateCustomer($ctx->organizationId, $request->all());
+
+        return JsonResponse::data(['customer' => $customer]);
     }
 
     public function show(Request $request): JsonResponse
