@@ -316,9 +316,37 @@
         api.put('/api/v1/auth/password', api.formData(ev.target)).then(function () { ev.target.reset(); ok('Wachtwoord gewijzigd.'); }, fail);
     });
 
-    api.get('/api/v1/auth/me').then(start, function (err) {
-        if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
-        if (err.status !== 401) { fail(err); }
-        show('guest');
+    // ---- wachtwoord vergeten (Sprint 10)
+    $('[data-action="forgot"]').addEventListener('click', function () { $('[data-form="forgot"]').hidden = false; $('[data-form="forgot"] input').focus(); });
+    $('[data-form="forgot"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/auth/password/forgot', api.formData(ev.target)).then(function (r) { ev.target.reset(); ev.target.hidden = true; ok(r.message); }, fail);
     });
+    var resetToken = new URLSearchParams(window.location.search).get('herstel');
+    $('[data-form="reset"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var d = api.formData(ev.target);
+        if (d.password !== d.password2) { fail({ message: 'De twee wachtwoorden zijn niet gelijk.' }); return; }
+        api.post('/api/v1/auth/password/reset', { token: resetToken, password: d.password }).then(function (r) {
+            ev.target.reset();
+            window.history.replaceState(null, '', window.location.pathname);
+            resetToken = null;
+            show('guest');
+            ok(r.message);
+        }, fail);
+    });
+
+    if (resetToken) {
+        api.get('/api/v1/auth/password/reset?token=' + encodeURIComponent(resetToken)).then(function (r) {
+            if (r.valid) { show('reset'); return; }
+            show('guest');
+            fail({ message: 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan met "Wachtwoord vergeten?".' });
+        }, function (err) { show('guest'); fail(err); });
+    } else {
+        api.get('/api/v1/auth/me').then(start, function (err) {
+            if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
+            if (err.status !== 401) { fail(err); }
+            show('guest');
+        });
+    }
 })();

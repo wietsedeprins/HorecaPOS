@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization;
 
+use App\Core\Clock\ClockInterface;
+use App\Core\Clock\SystemClock;
 use App\Core\Database\Database;
 use App\Modules\Access\AccessRepository;
 use App\Modules\Access\Permission;
@@ -19,13 +21,14 @@ final class OrganizationProvisioner
         private Database $db,
         private AccessRepository $access,
         private AuditLogger $audit,
+        private ClockInterface $clock,
     ) {
     }
 
     /** @return array{organization_id: int, location_id: int, owner_id: int} */
-    public function provision(string $organizationName, string $locationName, string $ownerDisplayName, string $ownerEmail, string $passwordHash, string $via): array
+    public function provision(string $organizationName, string $locationName, string $ownerDisplayName, string $ownerEmail, string $passwordHash, string $via, ?int $trialDays = null): array
     {
-        return $this->db->transaction(function () use ($organizationName, $locationName, $ownerDisplayName, $ownerEmail, $passwordHash, $via): array {
+        return $this->db->transaction(function () use ($organizationName, $locationName, $ownerDisplayName, $ownerEmail, $passwordHash, $via, $trialDays): array {
             $this->db->query('INSERT INTO POS_organizations (name) VALUES (?)', [$organizationName]);
             $orgId = (int) $this->db->pdo()->lastInsertId();
             $this->db->query('INSERT INTO POS_locations (organization_id, name) VALUES (?, ?)', [$orgId, $locationName]);
@@ -44,6 +47,9 @@ final class OrganizationProvisioner
                 [$orgId, $ownerDisplayName, mb_strtolower($ownerEmail), $passwordHash],
             );
             $ownerId = (int) $this->db->pdo()->lastInsertId();
+            // Sprint 10: abonnement. Zelf aangemeld = proefperiode; eerste installatie (setup) = gratis.
+            $this->db->query('INSERT INTO POS_subscriptions (organization_id, trial_ends_at, complimentary) VALUES (?, ?, ?)',
+                [$orgId, SystemClock::toDb($this->clock->now()->modify('+' . ($trialDays ?? 0) . ' days')), $trialDays === null ? 1 : 0]);
             $this->access->replaceAssignments($orgId, $ownerId, [$locationId => $roleIds['owner']], null);
             $this->audit->record($orgId, 'organization.bootstrapped', $locationId, null, null, 'user', $ownerId, ['via' => $via]);
 

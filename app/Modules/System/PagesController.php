@@ -23,6 +23,12 @@ final class PagesController
         return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'club.js', 'beheer.js']);
     }
 
+    /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
+    public function aanmelden(Request $request): Response
+    {
+        return $this->page('pages/aanmelden', ['api.js', 'aanmelden.js']);
+    }
+
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);

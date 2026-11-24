@@ -32,6 +32,7 @@ abstract class ApiTestCase extends DatabaseTestCase
     protected FixedClock $clock;
     protected \Tests\Support\FakeSumUp $sumup;
     protected \Tests\Support\FakeMollie $mollie;
+    protected \App\Services\Mail\LogMailer $mailer;
     /** @var array<string, mixed> extra configuratie voor de app (bv. app.url) */
     protected array $appConfig = [];
 
@@ -48,6 +49,7 @@ abstract class ApiTestCase extends DatabaseTestCase
         $this->sumup = new \Tests\Support\FakeSumUp();
         $this->mollie = new \Tests\Support\FakeMollie();
         $this->sumup->mollie = $this->mollie;
+        $this->mailer = new \App\Services\Mail\LogMailer();
     }
 
     public static function tearDownAfterClass(): void
@@ -74,6 +76,7 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $app = $this->createApp(['app.key' => self::APP_KEY] + $this->appConfig);
         $app->container()->instance(\App\Services\Http\HttpTransport::class, $this->sumup);
+        $app->container()->instance(\App\Services\Mail\Mailer::class, $this->mailer);
         $app->container()->instance(Database::class, $this->db);
         $app->container()->instance(ClockInterface::class, $this->clock);
         $app->container()->instance(SessionStore::class, $session);

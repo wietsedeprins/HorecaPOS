@@ -10,6 +10,7 @@ use App\Middleware\StartSessionMiddleware as ReadSession;
 use App\Middleware\StartWritableSessionMiddleware as WriteSession;
 use App\Modules\Auth\AuthController;
 use App\Modules\Auth\DeviceController;
+use App\Modules\Auth\RecoveryController;
 
 return static function (Router $router): void {
     $router->group('/api/v1', [], static function (Router $r): void {
@@ -24,6 +25,10 @@ return static function (Router $router): void {
         $r->post('/auth/mfa/recovery-codes', [AuthController::class, 'mfaRecoveryCodes'], [ReadSession::class, CsrfMiddleware::class, User::class]);
         $r->put('/auth/password', [AuthController::class, 'changePassword'], [WriteSession::class, CsrfMiddleware::class, User::class]);
         $r->put('/auth/pin', [AuthController::class, 'changePin'], [WriteSession::class, CsrfMiddleware::class, User::class]);
+        // Wachtwoord vergeten (Sprint 10)
+        $r->post('/auth/password/forgot', [RecoveryController::class, 'forgot'], [ReadSession::class, CsrfMiddleware::class]);
+        $r->get('/auth/password/reset', [RecoveryController::class, 'check'], [ReadSession::class]);
+        $r->post('/auth/password/reset', [RecoveryController::class, 'reset'], [ReadSession::class, CsrfMiddleware::class]);
 
         // Toestel
         $r->post('/device/pair', [DeviceController::class, 'pair'], [ReadSession::class, CsrfMiddleware::class]);

@@ -17,6 +17,20 @@
             <label>Wachtwoord <input type="password" name="password" autocomplete="current-password" required></label>
             <button type="submit" class="btn">Aanmelden</button>
         </form>
+        <p><button type="button" class="btn btn-secondary btn-small" data-action="forgot">Wachtwoord vergeten?</button></p>
+        <form data-form="forgot" class="form" hidden>
+            <label>Je e-mailadres <input type="email" name="email" autocomplete="username" required></label>
+            <button type="submit" class="btn">Stuur een link</button>
+        </form>
+    </section>
+
+    <section class="panel narrow" data-when="reset" hidden>
+        <h1>Nieuw wachtwoord</h1>
+        <form data-form="reset" class="form">
+            <label>Nieuw wachtwoord (minstens 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
+            <label>Nog eens <input type="password" name="password2" minlength="12" autocomplete="new-password" required></label>
+            <button type="submit" class="btn">Wachtwoord instellen</button>
+        </form>
     </section>
 
     <section class="panel narrow" data-when="mfa-verify" hidden>

@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Env;
+
+/*
+ * Sprint 10: HorecaPOS als dienst. Zolang HorecaPOS op one.com staat, blijft zelf aanmelden uit en
+ * draait Mollie in testmodus (test_-sleutel). De Mollie-sleutel voor abonnementen is die van de
+ * uitbater van het platform; ze staat alleen in .env, nooit in Git of in de chat.
+ */
+return [
+    'signup_enabled' => Env::bool('SIGNUP_ENABLED', false),
+    'trial_days' => (int) Env::get('SAAS_TRIAL_DAYS', '15'),
+    'price_cents' => (int) Env::get('SAAS_PRICE_CENTS', '2000'),
+    'grace_days' => 14,
+    'retention_days' => 90,
+    'mollie_api_key' => Env::get('MOLLIE_PLATFORM_API_KEY', ''),
+];
