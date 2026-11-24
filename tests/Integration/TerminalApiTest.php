@@ -121,7 +121,8 @@ final class TerminalApiTest extends ApiTestCase
         // Sleutel ongewijzigd laten bij opnieuw opslaan.
         $this->owner->json('PUT', '/api/v1/terminals/provider', ['type' => 'sumup', 'merchant_code' => 'MC123']);
         self::assertSame(200, $this->owner->status());
-        self::assertSame(['readers' => 1], $this->owner->json('POST', '/api/v1/terminals/test')['data']);
+        $test = $this->owner->json('POST', '/api/v1/terminals/test')['data'];
+        self::assertSame([1, ['rdr_00000000000000000000000001']], [$test['readers'], array_column($test['available'], 'external_id')]);
         self::assertSame(['online' => true, 'state' => 'IDLE', 'battery' => 88, 'status' => 'processing'], $this->owner->json('GET', "/api/v1/terminals/$terminalId/status")['data']);
 
         $this->sumup->apiKey = 'iets-anders';
