@@ -246,7 +246,9 @@
         // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
         api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});
         show('auth');
-        loadRoles().then(function () { selectTab(canStart ? 'start' : (can('users.view') ? 'users' : 'account')); });
+        // Terug van de betaalpagina van Mollie: meteen het tabblad Abonnement.
+        var backFromMollie = can('organization.manage') && new URLSearchParams(window.location.search).get('abonnement') === 'terug';
+        loadRoles().then(function () { selectTab(backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account'))); });
     }
 
     $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); }); });

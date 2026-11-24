@@ -18,8 +18,8 @@
                 <label>E-mailadres <input name="email" type="email" maxlength="190" required autocomplete="email"></label>
                 <label>Wachtwoord (minstens 12 tekens) <input name="password" type="password" minlength="12" maxlength="200" required autocomplete="new-password"></label>
                 <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
-                <label class="inline"><input type="checkbox" name="sample_catalog" checked> Start met een voorbeeldcatalogus (dranken, snacks, drankkaart)</label>
-                <label class="inline"><input type="checkbox" name="accept_terms"> Ik ga akkoord met de <a href="juridisch/voorwaarden" target="_blank" rel="noopener">voorwaarden</a> en de <a href="juridisch/privacy" target="_blank" rel="noopener">privacyverklaring</a></label>
+                <label class="check"><input type="checkbox" name="sample_catalog" checked> <span>Start met een voorbeeldcatalogus (dranken, snacks, drankkaart)</span></label>
+                <label class="check"><input type="checkbox" name="accept_terms"> <span>Ik ga akkoord met de <a href="juridisch/voorwaarden" target="_blank" rel="noopener">voorwaarden</a> en de <a href="juridisch/privacy" target="_blank" rel="noopener">privacyverklaring</a></span></label>
                 <button type="submit" class="btn">Aanmelden</button>
             </form>
             <p class="muted small">Je krijgt een e-mail met een bevestigingslink. Een ondernemingsnummer is niet nodig.</p>

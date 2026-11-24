@@ -68,7 +68,7 @@
                 }));
             }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
-            return [o.id, o.name, LABEL[o.subscription] || o.subscription, date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+            return [o.id, o.name, LABEL[o.subscription] || o.subscription, o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));
     }
 

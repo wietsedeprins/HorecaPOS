@@ -156,9 +156,6 @@
         banner: function (isOwner) {
             if (!isOwner) { return; }
             api.get('/api/v1/billing').then(banner, function () {});
-            if (new URLSearchParams(window.location.search).get('abonnement') === 'terug') {
-                setTimeout(function () { var t = document.querySelector('[data-tab="billing"]'); if (t) { t.click(); } }, 0);
-            }
         }
     };
 })();

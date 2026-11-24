@@ -78,6 +78,55 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 10 (HorecaPOS als dienst)
+
+**PHPUnit**: 236 tests, 17 914 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (Docker `php:8.5-cli`).
+Nieuw in deze sprint:
+- `MollieTerminalApiTest`: koppelen, betalen, annuleren, terugbetalen, webhook (nep-Mollie).
+- `AccountApiTest`: wachtwoord vergeten (geen lek of een account bestaat, eenmalig, 1 uur,
+  limieten), e-mailwachtrij met nieuwe poging, zelf aanmelden (dicht, valstrik, bevestiging,
+  voorbeeldcatalogus, proef 15 dagen).
+- `BillingApiTest`: proef → eerste betaling → maandabonnement, webhook twee keer = één keer,
+  vervaldag/respijt/alleen lezen (HTTP 402), opzeggen met 90 dagen, gratis betaalt nooit.
+- `PlatformApiTest`: verplichte tweestapsverificatie, gescheiden van Beheer, 30 min, acties,
+  meekijken alleen met toestemming, verwijderen pas na opzegging en bewaartermijn.
+- `OrganizationDataTest`: alle tabellen met `organization_id` gedekt, export zonder geheimen en
+  zonder andere vereniging, nulstelling (export < 24 u, naam, wachtwoord; niet btw-plichtig).
+- `TenantIsolationTest`: B probeert **elke route** met de id's van A (± 230 aanvragen): geen
+  naam van A in een antwoord, geen 2xx op een GET met een id van A, geen enkele rij van A
+  gewijzigd. Vond één onvolkomenheid (afdelingen van een vreemd toestel: 200 met lege lijst,
+  nu 404; er lekte niets).
+- `TaskRunnerTest`: taken alleen als ze aan de beurt zijn, slot, herinneringen één keer,
+  opruimen; `LegalTextTest`: veilige weergave van de juridische teksten.
+
+**End-to-end in Chromium** (lokaal, `php -S`, nep-Mollie-server, `MAIL_DRIVER=log`), geslaagd:
+juridische pagina's op de gsm; zelf aanmelden op de gsm met bevestigingslink (eenmalig);
+tweestapsverificatie voor de nieuwe eigenaar; abonnement starten → (nep-)Mollie-checkout →
+terug → *Actief*, maandabonnement van € 20,00; toegang voor ondersteuning geven en intrekken;
+export downloaden en controleren; platformbeheer met QR-code, overzicht (Café De Hoek gratis),
+meekijken; wachtwoord vergeten (oude sessie afgemeld); alleen lezen met banner en 402.
+
+**Gevonden en opgelost tijdens het testen:**
+- na de terugkeer van Mollie sprong Beheer naar het tabblad Start in plaats van Abonnement;
+- `MAIL_DRIVER=log` schreef niets weg (nu `storage/logs/mail.log` lokaal; in productie alleen
+  aan wie en het onderwerp);
+- verstuurde e-mails bewaarden hun tekst met eenmalige link (nu gewist na verzending);
+- de audit-log maskeert het veld `key`; de herinneringen gebruiken nu `ref`;
+- PHP 8.5 keurt `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` af (nu de juiste constante per versie);
+- de vinkjes op `/aanmelden` stonden op de gsm los van hun tekst.
+
+**Niet getest:**
+- de **echte Mollie-API**: docs.mollie.com en api.mollie.com zijn hier niet bereikbaar. De
+  aanroepen volgen de officiële SDK `@mollie/api-client` 4.6.0 (paden, velden, idempotentie);
+  een proef met je eigen testsleutel blijft nodig (abonnement en terminal);
+- een **echte Mollie-terminal**;
+- **webhooks van Mollie** naar de server (alleen nagebootst; ze vereisen een publiek bereikbare
+  https-URL). Zonder webhook werkt de status toch bij via het opvragen bij het openen van het
+  scherm;
+- **e-mail verzenden** via `mail()` op one.com en via SMTP (alleen de logdriver en een nep-mailer);
+- de **periodieke taken** na het antwoord (`fastcgi_finish_request`) op one.com;
+- de juridische teksten zijn **niet juridisch nagekeken**.
+
 ## Resultaten Sprint 9 (functies voor verenigingen)
 
 **213 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
