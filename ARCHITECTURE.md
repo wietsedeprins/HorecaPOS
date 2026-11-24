@@ -220,6 +220,11 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
 3. Gebruikersactie (bv. dagafsluiting/Z-rapport door de manager).
 4. Optioneel later: externe cron-dienst die een beveiligd endpoint aanroept (na akkoord).
 
+Sprint 10: `App\Services\Tasks\TaskRunner` (e-mailwachtrij elke 2 min, herinneringen elk uur,
+opruimen elke dag). `public/index.php` start hem na het antwoord bij ongeveer 1 op 10 aanvragen
+(`fastcgi_finish_request`/`litespeed_finish_request` als die bestaan). `POS_task_runs` houdt per
+taak de laatste run en een slot van 5 minuten bij. `scripts/cron.php` doet hetzelfde vanuit cron.
+
 ### Capaciteitsregels (4 gelijktijdige PHP-processen)
 
 - API-requests < 100 ms serverzijde; geen requests die wachten of lang rekenen.
@@ -233,12 +238,17 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
 - `config/*.php` leest die waarden; er staan nooit geheimen in Git.
 - `APP_ENV=production` forceert `APP_DEBUG=false`, ook bij een configuratiefout.
 
-## 10. Multi-tenancy (voorbereid, niet gebouwd)
+## 10. Multi-tenancy (Sprint 10: gebouwd)
 
 - Gedeelde database, gedeeld schema, `organization_id` op elke functionele tabel.
 - Elke repository-query filtert verplicht op de tenant uit de geauthenticeerde context
   (centraal afgedwongen, getest met tests die cross-tenant-toegang proberen).
 - Unieke sleutels altijd inclusief `organization_id`.
+- Sprint 10: `tests/Integration/TenantIsolationTest.php` overloopt **elke route** als organisatie B
+  met de id's, uuid's en vestiging van A: geen naam van A in een antwoord, geen 2xx op een GET met
+  een id van A, en een vingerafdruk van alle rijen van A blijft gelijk. Nieuwe routes worden
+  automatisch meegetest.
+- Platformbeheer staat los van de organisaties (eigen tabel, sessiesleutel en middleware).
 
 ## 11. Bekende beperkingen
 

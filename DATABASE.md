@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 9)
+## Huidig schema (Sprint 1 t/m 10)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -133,6 +133,7 @@ met voorvoegsel `POS_`:
 | `POS_stock_items`, `POS_stock_movements`, `POS_product_variants.stock_factor_milli`, indexen op `POS_order_events` en `POS_tickets` + `stock.manage` | 2026_11_23_000002 | Voorraad per vestiging en product (in duizendsten, mag negatief), minimum, automatisch uitverkocht, append-only bewegingen (verkoop, annulering, levering, telling, correctie) met stand daarna, wie en welk toestel; verbruik per variant |
 | `POS_organizations.vat_regime`, `POS_organizations.receipt_name`, `POS_tickets.vat_regime` | 2026_11_23_000003 | Btw-regime (`exempt` = vereniging, niet btw-plichtig; `liable`), naam op het ticket, regime als momentopname per ticket; producten van niet btw-plichtige organisaties op D |
 | `POS_events`, `POS_event_prices`, `POS_event_costs`, `POS_cash_categories`; kolommen voor vakjes, drankkaart, ledenprijs, prijsbron, evenement en categorie; `POS_ticket_payments.method = tokens` + `tokens`; `POS_users.valid_until` + `club.manage` | 2026_11_23_000004 | Sprint 9: drankkaart (voorverkoop is geen omzet), evenementen met prijslijst en kosten (max. 1 actief per vestiging via gegenereerde kolom + unieke sleutel), ledenprijzen, vrijwilligers met einddatum, kasboek met categorieën |
+| `POS_subscriptions`, `POS_billing_payments`, `POS_email_tokens`, `POS_mail_outbox`, `POS_platform_users`, `POS_platform_audit`, `POS_support_grants`, `POS_task_runs`; aanbieder `mollie` | 2026_11_24_000001 | Sprint 10: abonnement per organisatie (proef, gratis, betaald tot, opgezegd, verwijderen na, geblokkeerd, laatste export), betalingen via Mollie, eenmalige e-maillinks (alleen hash; aanmeldgegevens versleuteld), e-mailwachtrij, platformbeheerders (eigen accounts, versleuteld TOTP-geheim) en hun audit-log, tijdelijke toegang voor ondersteuning, periodieke taken met slot |
 | rechten | 2026_11_21_000014 | `payments.take`, `orders.discount`, `payments.refund`, `cash.drawer`, `reports.view`, `reports.close_day` op standaardrollen |
 
 Belangrijkste garanties (afgedwongen door de database, getest):
@@ -171,8 +172,23 @@ Ontwerpprincipes voor volgende sprints:
   geen tickets of Z-rapporten na die dag, en de migratie van de live-sprint aanwezig. Een
   weigering stopt phpMyAdmin vóór er iets gewist is.
 - Evenementen, prijslijsten, facturen van evenementen en kascategorieën blijven behouden (instellingen).
-- Het script werkt op de **hele database** (één organisatie). Voor SaaS moet dit per organisatie
-  gebeuren.
+- Het script werkt op de **hele database** (één organisatie).
+
+## Gegevens per organisatie (Sprint 10)
+
+`App\Modules\Organization\OrganizationData` kent alle tabellen met `organization_id`
+(`OrganizationData::TABLES`; een test faalt als een nieuwe tabel ontbreekt).
+- **Export** (Beheer → Abonnement → Alles exporteren): per tabel JSON Lines in een ZIP, zonder
+  wachtwoord-/PIN-hashes, sleutels, tweestapsverificatie, herstelcodes en e-mailteksten. Gestreamd
+  (niet-gebufferde query) zodat grote tabellen het geheugen niet vullen.
+- **Nulstelling** per organisatie: dezelfde tabellen als `TrialResetSql`, gefilterd op de
+  organisatie (tellers via de vestigingen). Alleen de eigenaar, met export < 24 uur, de naam en
+  het wachtwoord; geweigerd voor btw-plichtige organisaties (bewaarplicht).
+- **Verwijderen** (platformbeheer): na opzegging en `delete_after`, of een nooit betaalde proef
+  die proef + 14 + 90 dagen voorbij is; nooit een gratis organisatie. Binnen één transactie,
+  tijdelijk zonder controle van foreign keys (de samengestelde sleutels sluiten verwijzingen naar
+  andere organisaties uit). Het spoor blijft in `POS_platform_audit`.
+
 
 ## Back-ups
 

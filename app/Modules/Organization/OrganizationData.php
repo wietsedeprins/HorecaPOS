@@ -76,6 +76,8 @@ final class OrganizationData
         $zip = new ZipWriter($path);
         $counts = [];
         $pdo = $this->db->pdo();
+        // PHP 8.4+: Pdo\Mysql::ATTR_USE_BUFFERED_QUERY (de oude constante is afgekeurd in 8.5); PHP 8.3: PDO::MYSQL_ATTR_…
+        $buffered = defined('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY') ? constant('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY') : constant('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY');
         foreach (self::TABLES as $table) {
             if (in_array($table, self::SKIP_TABLES, true)) {
                 continue;
@@ -84,7 +86,7 @@ final class OrganizationData
             $tmp = fopen('php://temp/maxmemory:4194304', 'w+b');
             $n = 0;
             // Niet gebufferd: grote tabellen (journaal) passen niet in het geheugen van gedeelde hosting.
-            $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+            $pdo->setAttribute($buffered, false);
             try {
                 $stmt = $pdo->prepare("SELECT * FROM $table WHERE organization_id = ?");
                 $stmt->execute([$org]);
@@ -94,7 +96,7 @@ final class OrganizationData
                 }
                 $stmt->closeCursor();
             } finally {
-                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+                $pdo->setAttribute($buffered, true);
             }
             $zip->addStream('gegevens/' . $table . '.jsonl', $tmp);
             fclose($tmp);

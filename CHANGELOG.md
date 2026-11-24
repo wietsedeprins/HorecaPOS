@@ -5,6 +5,40 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 10: HorecaPOS als dienst (SaaS)
+- Voorstel N1–N13 goedgekeurd. Antwoorden van de uitbater: hosting blijft voorlopig one.com;
+  Mollie-ontwikkelaarsaccount; betaalterminal ook via Mollie (of manueel kaart); proef 15 dagen;
+  € 20/maand; eerst alles uitwerken, later als onderneming; Café De Hoek blijft gratis.
+- Migratie `2026_11_24_000001`: `POS_subscriptions` (bestaande organisaties gratis),
+  `POS_billing_payments`, `POS_email_tokens`, `POS_mail_outbox`, `POS_platform_users`,
+  `POS_platform_audit`, `POS_support_grants`, `POS_task_runs`; aanbieder `mollie` toegelaten.
+- **Mollie-betaalterminal** (naast SumUp en de oefenterminal): koppelen door een terminal te
+  kiezen, betaling met idempotentiesleutel, annuleren, terugbetalen, webhook zonder vertrouwen in
+  de inhoud.
+- **E-mail**: wachtrij met nieuwe pogingen; drivers `mail()`, SMTP en log.
+- **Wachtwoord vergeten**: eenmalige link (1 uur, alleen de hash bewaard), verraadt niet of een
+  account bestaat, oude sessies vervallen.
+- **Zelf aanmelden** (`/aanmelden`, staat uit met `SIGNUP_ENABLED=false`): bevestigingsmail,
+  valstrik voor bots, voorbeeldcatalogus, proef van 15 dagen.
+- **Abonnement via Mollie**: eerste betaling met domiciliëring, maandabonnement vanaf het einde
+  van de proef; 14 dagen respijt; daarna **alleen lezen** (HTTP 402 `subscription_inactive`);
+  opzeggen met bevestiging; 90 dagen bewaren; gratis organisaties betalen nooit.
+- **Platformbeheer** (`/platform`): eigen accounts met verplichte tweestapsverificatie, aparte
+  sessie (30 min), overzicht zonder kassagegevens, gratis/proef verlengen/blokkeren/verwijderen,
+  eigen audit-log. Meekijken alleen met **toestemming van 24 uur** van de eigenaar.
+- **Gegevens per organisatie**: volledige export (ZIP, zonder geheimen); nulstelling van de
+  kassagegevens door de eigenaar (export van < 24 uur, naam en wachtwoord; niet voor
+  btw-plichtigen); definitief verwijderen door platformbeheer na opzegging + bewaartermijn.
+- **Isolatietest over alle routes**: organisatie B probeert elke route met de id's van A; vond en
+  herstelde één onvolkomenheid (afdelingen van een onbekend toestel gaven 200 met een lege lijst,
+  nu 404; er lekte niets).
+- **Periodieke taken zonder cron**: e-mailwachtrij, herinneringen (proef bijna voorbij, alleen
+  lezen, verwijderen binnenkort), opruimen; na ongeveer 1 op 10 aanvragen, met slot;
+  `scripts/cron.php` als de hosting cron heeft.
+- **Juridische concepten** (`resources/legal/`, pagina's `/juridisch/…`): voorwaarden,
+  privacyverklaring, verwerkersovereenkomst, subverwerkers. Nog na te kijken door een jurist.
+- Verstuurde e-mails bewaren geen tekst meer (die kon een eenmalige link bevatten).
+
 ### Sprint 9: functies voor verenigingen
 - Voorstel M1–M10 goedgekeurd. Antwoorden van de uitbater: vakjes van € 1,00; evenementen zoals
   fuif, festival, drink, teambuilding en kwis; ledenprijzen standaard uit; abonnementen later via

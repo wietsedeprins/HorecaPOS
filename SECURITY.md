@@ -127,6 +127,25 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   einddatum telt de gebruiker overal als niet actief: PIN, wachtwoord en lopende sessies worden
   geweigerd. Niemand kan een einddatum op het eigen account zetten.
 
+## HorecaPOS als dienst (Sprint 10)
+
+- **Abonnement**: de status wordt berekend uit datums (geen cron nodig). Na proef/betaling +
+  14 dagen respijt weigeren de middlewares elke wijziging met HTTP 402; lezen, exporteren, het
+  archief, aanmelden en het abonnement in orde brengen blijven mogelijk. De Mollie-webhook
+  vertrouwt de inhoud niet: de server vraagt de betaling zelf op; dubbele meldingen tellen één keer.
+- **E-maillinks** (wachtwoord vergeten, aanmelding bevestigen): 256 bits, alleen de SHA-256-hash
+  bewaard, eenmalig, 1 uur resp. 24 uur geldig, beperkt per IP en per e-mailadres. Het antwoord
+  verraadt nooit of een account bestaat. Aanmeldgegevens in de link staan versleuteld; verstuurde
+  e-mails bewaren geen tekst.
+- **Zelf aanmelden** staat uit (`SIGNUP_ENABLED=false`) tot de marktintroductie.
+- **Platformbeheer**: aparte accounts (`scripts/platform-user.php` maakt SQL, geen standaard-
+  wachtwoord), verplichte tweestapsverificatie, eigen sessiesleutel, afmelden na 30 minuten. Geen
+  toegang tot kassagegevens; meekijken alleen met toestemming van de eigenaar (24 uur, intrekbaar),
+  gelogd bij de organisatie én in het platformlog.
+- **Isolatie** tussen organisaties: zie `ARCHITECTURE.md` §10 (test over alle routes).
+- **Export** bevat geen geheimen; **nulstellen** vraagt export, naam en wachtwoord; **verwijderen**
+  kan alleen na opzegging en bewaartermijn.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.
