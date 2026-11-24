@@ -81,6 +81,14 @@ final class AnalyticsController
         return JsonResponse::data($this->activity->served($org, $loc, $from, $to, $userId, $table));
     }
 
+    /** Sprint 9 (B4): aanwezigheden per dag en per persoon. */
+    public function presence(Request $request): JsonResponse
+    {
+        [$org, $loc, $from, $to] = $this->scope($request);
+
+        return JsonResponse::data(['days' => $this->activity->presence($org, $loc, $from, $to)]);
+    }
+
     public function timeline(Request $request, string $uuid): JsonResponse
     {
         [$org, $loc] = $this->location($request);

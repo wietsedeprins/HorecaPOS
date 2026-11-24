@@ -8,6 +8,8 @@ use App\Core\Database\Database;
 use App\Core\Http\HttpException;
 use App\Core\Http\Input;
 use App\Core\Http\ValidationException;
+use App\Modules\Club\ClubRepository;
+use App\Modules\Club\ClubService;
 use App\Modules\Access\Permission;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Fiscal\FiscalJournal;
@@ -26,6 +28,8 @@ final class CashService
         private CashRepository $cash,
         private FiscalJournal $journal,
         private AuditLogger $audit,
+        private ClubService $club,
+        private ClubRepository $clubRepo,
     ) {
     }
 
@@ -74,20 +78,24 @@ final class CashService
         $type = $in->oneOf('type', ['paid_in', 'paid_out', 'no_sale'], true);
         $amount = $in->int('amount_cents', $type !== 'no_sale', 0, self::MAX_CENTS) ?? 0;
         $reason = $in->string('reason', true, 120, 3);
+        $categoryId = $in->int('category_id', false, 1);
         $in->validate();
         if ($type !== 'no_sale' && $amount <= 0) {
             throw ValidationException::field('amount_cents', 'Bedrag moet groter dan 0 zijn.');
         }
         $org = $device['organization_id'];
+        // Sprint 9 (B5): categorie voor het kasboek; een uitgave tijdens een actief evenement telt als kost van dat evenement.
+        $categoryId = $this->club->categoryFor($org, $categoryId, (string) $type);
+        $eventId = $type === 'no_sale' ? null : ($this->clubRepo->activeEvent($org, $device['location_id'])['id'] ?? null);
         $signed = match ($type) { 'paid_in' => $amount, 'paid_out' => -$amount, default => 0 };
 
-        return $this->db->transaction(function () use ($org, $device, $staff, $type, $signed, $reason): array {
+        return $this->db->transaction(function () use ($org, $device, $staff, $type, $signed, $reason, $categoryId, $eventId): array {
             $position = $this->journal->reserve($org, $device['location_id']);
             $session = $this->requireOpen($device, true);
             if ($signed < 0 && $this->expected($org, $session['id']) + $signed < 0) {
                 throw HttpException::conflict('drawer_insufficient', 'Er zit niet genoeg geld in de lade voor deze opname.');
             }
-            $movementId = $this->cash->insertMovement($org, $session['id'], (string) $type, $signed, null, $reason, $staff['id']);
+            $movementId = $this->cash->insertMovement($org, $session['id'], (string) $type, $signed, null, $reason, $staff['id'], $categoryId, $eventId);
             $this->journal->append($position, 'drawer.movement', $movementId, [
                 'session_id' => $session['id'], 'type' => $type, 'amount_cents' => $signed, 'reason' => $reason, 'user_id' => $staff['id'],
             ]);

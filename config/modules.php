@@ -20,4 +20,5 @@ return [
     'Terminals',
     'Analytics',
     'Stock',
+    'Club',
 ];
