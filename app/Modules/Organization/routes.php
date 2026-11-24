@@ -22,6 +22,10 @@ return static function (Router $router): void {
     $router->get('/api/v1/organization/export', [DataController::class, 'export'], [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class]);
     $router->post('/api/v1/organization/reset', [DataController::class, 'reset'], [StartSessionMiddleware::class, CsrfMiddleware::class, RequireBackofficeUserMiddleware::class]);
 
+    // Sprint 13: functies aan/uit.
+    $router->get('/api/v1/organization/features', [SettingsController::class, 'features'], [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class]);
+    $router->put('/api/v1/organization/features', [SettingsController::class, 'saveFeatures'], [StartSessionMiddleware::class, CsrfMiddleware::class, RequireBackofficeUserMiddleware::class]);
+
     // Btw-regime en naam op het ticket (live-sprint).
     $router->get('/api/v1/organization/settings', [SettingsController::class, 'show'], [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class]);
     $router->put('/api/v1/organization/settings', [SettingsController::class, 'update'], [StartSessionMiddleware::class, CsrfMiddleware::class, RequireBackofficeUserMiddleware::class]);

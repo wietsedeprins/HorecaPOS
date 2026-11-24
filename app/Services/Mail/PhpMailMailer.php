@@ -19,8 +19,13 @@ final class PhpMailMailer implements Mailer
         $headers = $m['headers'];
         $subjectHeader = $headers['Subject'];
         unset($headers['To'], $headers['Subject']);
-        if (!mail($to, $subjectHeader, $m['body'], $headers, '-f' . $this->fromAddress)) {
-            throw new MailException('De server kon de e-mail niet versturen.');
+        // Eerst met het afzenderadres als envelop (-f, beter tegen spam); sommige hostings weigeren die
+        // extra parameter: dan nog eens zonder.
+        if (mail($to, $subjectHeader, $m['body'], $headers, '-f' . $this->fromAddress)) {
+            return;
+        }
+        if (!mail($to, $subjectHeader, $m['body'], $headers)) {
+            throw new MailException('De server weigert e-mail via mail(). Kijk of je hostingpakket e-mail toelaat, of gebruik SMTP (MAIL_DRIVER=smtp).');
         }
     }
 }

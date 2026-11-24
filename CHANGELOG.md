@@ -5,6 +5,66 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 13: Beheer opruimen
+- Voorstel R1–R4 goedgekeurd: "Gang" blijft altijd zichtbaar; drankkaart en ledenbeheer staan
+  standaard uit; verwijderen met geschiedenis = verbergen; nieuwe indeling van de tabbladen.
+- Migratie `2026_11_27_000001`: functies per vereniging (`feature_tokens`, `feature_members`,
+  `feature_events`, `feature_stock`; ledenprijzen blijft `member_prices_enabled`); bestaande
+  verenigingen krijgen drankkaart en ledenbeheer **uit**. `archived_at` op personeel,
+  toestellen, categorieën, keuzegroepen en productiezones.
+- **Functies aan/uit** (R1): Beheer → Instellingen → Organisatie en functies (alleen de
+  eigenaar). Uitgezet verdwijnt uit Beheer en van de kassa, en de server weigert het ook (409
+  `feature_off`): drankkaart-producten en -betalingen, ledenbeheer (lid kiezen, lidgeld, saldo),
+  evenementprijzen, voorraadbewegingen. Gegevens blijven bewaard. Audit `organization.features_changed`.
+- **Verwijderen** (R2, R3): personeel, toestellen, producten, categorieën, keuzegroepen en
+  productiezones. Nooit gebruikt: echt gewist. Met geschiedenis (tickets, bestellingen,
+  kassalades, audit-log, ooit aangemeld of gekoppeld): verborgen en uitgeschakeld (personeel:
+  sessies ongeldig; toestel: ingetrokken). "Toon verwijderd" en "Terughalen". Jezelf en de
+  laatste eigenaar kun je niet verwijderen.
+- **Tabbladen** (R4): zeven hoofdtabbladen met onderdelen: Start · Verkoop (Catalogus, Zaalplan,
+  Voorraad) · Cijfers (Dagafsluiting (X/Z), Rapporten, Activiteit) · Vereniging · Team
+  (Personeel, Rollen) · Toestellen (Kassa's en schermen, Printers, Betaalterminal) · Instellingen
+  (Organisatie en functies, Abonnement, Audit-log). Btw-regime en naam op het ticket verhuisden van
+  Start naar Instellingen. **Mijn account** via je naam bovenaan. Verwijzingen "Beheer → …" in
+  meldingen, mails en hulp aangepast.
+
+### Sprint 12b: eerste platformbeheerder zonder PHP
+- `/platform/setup`: de eerste platformbeheerder aanmaken in de browser, met een eenmalig token
+  `PLATFORM_SETUP_TOKEN` in `.env` (min. 32 tekens). Werkt alleen zolang er geen
+  platformbeheerder is; fout token beperkt en gelogd; tweestapsverificatie bij de eerste
+  aanmelding. Alternatief voor `scripts/platform-user.php` (dat blijft bestaan).
+- Testmail: toont het echte resultaat en de reden (ontbrekend of ongeldig `MAIL_FROM_ADDRESS`,
+  `MAIL_DRIVER=log`, fout van de mailserver) in plaats van altijd "verstuurd"; `mail()` probeert
+  opnieuw zonder `-f` als de hosting die parameter weigert; de controlelijst toont driver en
+  afzender.
+
+### Sprint 12: ledenbeheer
+- Voorstel Q1–Q7 goedgekeurd. Open vragen volgens het voorstel ingevuld: seizoen tot 31/08 (in te
+  stellen), anonieme knop "Lid" blijft tenzij "lid kiezen verplicht", bewaartermijn 2 jaar, geen
+  verbruik per lid, papieren en digitale drankkaart naast elkaar.
+- Migratie `2026_11_26_000001`: `POS_members`, `POS_member_token_movements`, `POS_member_fees`,
+  lid op bestelling, ticket en saldobetaling, lidgeld per product, instellingen per vereniging,
+  recht `members.register`.
+- **Leden** (Q1/Q2): Beheer → Vereniging → Leden met zoeken, filters, toevoegen, wijzigen,
+  uitschrijven, anonimiseren; CSV-import met voorbeeld en foutcontrole; CSV-export; automatisch
+  anonimiseren 2 jaar na het lidmaatschap (periodieke taak).
+- **Kassa** (Q3): lid zoeken op naam of nummer, korte weergave ("Jan P. · nr 42"); ledenprijs
+  alleen voor een geldig lid; "lid kiezen verplicht"; nieuw lid aan de kassa (recht
+  `members.register`); op het ticket alleen het lidnummer.
+- **Lidkaart** (Q4): bankkaartformaat met QR-code (willekeurige code, versleuteld bewaard, hash
+  om op te zoeken); scannen met de camera (Chrome op Android) of een USB-scanner; nieuwe kaart
+  maakt de oude ongeldig.
+- **Lidgeld** (Q5): product "lidgeld" verlengt tot het einde van het seizoen; terugbetalen draait
+  het terug.
+- **Digitale drankkaart** (Q6): drankkaart verkocht aan een lid → vakjes op het saldo; betalen met
+  het saldo (zelfde betaalwijze "vakjes" in alle rapporten); nooit onder nul (voorwaardelijke
+  update); terugbetalingen corrigeren het saldo; correcties met reden; logboek per lid.
+- **Rapport** (Q7): aantallen, leden per maand, lidgeld per seizoen, omzet aan ledenprijs,
+  openstaand saldo (schuld). Geen verbruik per lid.
+- `Permissions-Policy`: camera toegelaten voor de eigen site (scannen).
+- Opgelost tijdens het testen: de kassa gaf "van het saldo" niet door aan de server (de betaling
+  werd als papieren drankkaart geboekt en het saldo bleef staan).
+
 ### Sprint 11: marktintroductie
 - Voorstel P1–P6 goedgekeurd. Open vragen volgens het voorstel ingevuld: startpagina met
   *Aanmelden*, naam HorecaPOS, beide btw-regelingen (keuze in `.env`), geen Peppol.

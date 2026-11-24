@@ -40,6 +40,7 @@ final class OrderService
         private ClockInterface $clock,
         private \App\Modules\Stock\StockService $stock,
         private ClubRepository $club,
+        private \App\Modules\Members\MemberService $members,
     ) {
     }
 
@@ -178,6 +179,7 @@ final class OrderService
         $covers = $in->int('covers', false, 1, 99);
         $note = $in->string('note', false, 200);
         $isMember = ($meta['is_member'] ?? false) === true;
+        $memberId = isset($meta['member_id']) && is_int($meta['member_id']) ? $meta['member_id'] : null;
         try {
             $in->validate();
         } catch (ValidationException $e) {
@@ -193,6 +195,8 @@ final class OrderService
             throw ValidationException::field('order.table_id', 'Onbekende of inactieve tafel.');
         }
         $org = $device['organization_id'];
+        // Zoals in Sprint 9: "lid" zonder ledenprijzen wordt stil genegeerd bij een nieuwe bestelling.
+        [$isMember, $memberId] = $memberId !== null || ($isMember && $this->club->memberPricesEnabled($org)) ? $this->resolveMember($org, $isMember, $memberId) : [false, null];
         $number = $this->orders->nextOrderNumber($device['location_id'], $businessDate);
         $id = $this->orders->insertOrder([
             'uuid' => Uuid::toBinary($orderUuid), 'organization_id' => $org, 'location_id' => $device['location_id'],
@@ -200,6 +204,7 @@ final class OrderService
             'service_mode' => $type === 'take_away' ? 'take_away' : 'eat_in', 'table_id' => $tableId,
             'covers' => $covers, 'note' => $note, 'user_id' => $staff['id'], 'device_id' => $device['id'],
             'is_member' => $isMember && $this->club->memberPricesEnabled($device['organization_id']),
+            'member_id' => $memberId,
         ]);
         $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => $type]);
 
@@ -455,25 +460,55 @@ final class OrderService
      *
      * @return array<string, mixed>
      */
-    public function setMember(array $device, array $staff, string $uuid, bool $isMember): array
+    public function setMember(array $device, array $staff, string $uuid, bool $isMember, ?int $memberId = null): array
     {
         $this->requirePermission($staff, Permission::ORDERS_CREATE);
         $org = $device['organization_id'];
-        if (!$this->club->memberPricesEnabled($org)) {
-            throw HttpException::conflict('member_prices_off', 'Ledenprijzen staan uit (Beheer → Start).');
-        }
         $order = $this->orderAtDevice($device, $uuid);
         if ($order['status'] !== 'open') {
             throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
         }
-        if ($order['is_member'] !== $isMember) {
-            $this->db->transaction(function () use ($org, $device, $staff, $order, $isMember): void {
-                $this->db->query('UPDATE POS_orders SET is_member = ? WHERE organization_id = ? AND id = ?', [(int) $isMember, $org, $order['id']]);
-                $this->orders->event($org, $device['location_id'], 'order.member', $order['id'], null, null, $staff['id'], $device['id'], ['is_member' => $isMember]);
+        [$isMember, $memberId] = $this->resolveMember($org, $isMember, $memberId);
+        if ($order['is_member'] !== $isMember || $order['member_id'] !== $memberId) {
+            $this->db->transaction(function () use ($org, $device, $staff, $order, $isMember, $memberId): void {
+                $this->db->query('UPDATE POS_orders SET is_member = ?, member_id = ? WHERE organization_id = ? AND id = ?', [(int) $isMember, $memberId, $org, $order['id']]);
+                $this->orders->event($org, $device['location_id'], 'order.member', $order['id'], null, null, $staff['id'], $device['id'], ['is_member' => $isMember, 'member_id' => $memberId]);
             });
         }
 
         return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Sprint 12: ledenprijs alleen voor een geldig lid; met "lid kiezen verplicht" geen anonieme ledenprijs.
+     * Een lid koppelen kan ook zonder ledenprijzen (voor het saldo of het lidgeld).
+     *
+     * @return array{bool, ?int} ledenprijs, lid
+     */
+    private function resolveMember(int $org, bool $isMember, ?int $memberId): array
+    {
+        $settings = $this->members->settings($org);
+        if ($memberId !== null) {
+            if (!$settings['enabled']) {
+                throw HttpException::conflict('feature_off', 'Ledenbeheer staat uit.');
+            }
+            $m = $this->members->find($org, $memberId);
+            if ($m === null || $m['status'] === 'anonymized') {
+                throw ValidationException::field('member_id', 'Onbekend lid.');
+            }
+
+            return [$settings['member_prices_enabled'] && $this->members->isValid($m), (int) $m['id']];
+        }
+        if ($isMember) {
+            if (!$settings['member_prices_enabled']) {
+                throw HttpException::conflict('member_prices_off', 'Ledenprijzen staan uit (Beheer → Vereniging).');
+            }
+            if ($settings['members_required']) {
+                throw HttpException::conflict('member_required', 'Kies het lid (zoeken of de lidkaart scannen).');
+            }
+        }
+
+        return [$isMember, null];
     }
 
     /**

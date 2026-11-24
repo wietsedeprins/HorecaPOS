@@ -33,7 +33,7 @@ final class CatalogRepository
     public function areas(int $organizationId): array
     {
         return $this->ints($this->db->query(
-            'SELECT id, name, sort_order, is_active FROM POS_production_areas WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, name, sort_order, is_active, archived_at FROM POS_production_areas WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'sort_order'], ['is_active']);
     }
@@ -69,7 +69,7 @@ final class CatalogRepository
     public function categories(int $organizationId): array
     {
         return $this->ints($this->db->query(
-            'SELECT id, parent_id, name, color, sort_order, is_active FROM POS_categories WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, parent_id, name, color, sort_order, is_active, archived_at FROM POS_categories WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'parent_id', 'sort_order'], ['is_active']);
     }
@@ -115,7 +115,7 @@ final class CatalogRepository
     public function findProduct(int $organizationId, int $id): ?array
     {
         $row = $this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership
                FROM POS_products WHERE organization_id = ? AND id = ?',
             [$organizationId, $id],
         )->fetch();
@@ -132,10 +132,10 @@ final class CatalogRepository
     public function createProduct(int $organizationId, array $p): int
     {
         $this->db->query(
-            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, is_token_card, only_in_events)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, is_token_card, only_in_events, is_membership)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$organizationId, $p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
-                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false)],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false)],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -146,10 +146,10 @@ final class CatalogRepository
     {
         $this->db->query(
             'UPDATE POS_products SET category_id = ?, production_area_id = ?, name = ?, button_label = ?, description = ?, tax_label_eat_in = ?, tax_label_take_away = ?, color = ?, sort_order = ?,
-                    is_token_card = ?, only_in_events = ?
+                    is_token_card = ?, only_in_events = ?, is_membership = ?
               WHERE organization_id = ? AND id = ?',
             [$p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
-                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), $organizationId, $id],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false), $organizationId, $id],
         );
     }
 
@@ -336,10 +336,10 @@ final class CatalogRepository
     public function full(int $organizationId): array
     {
         $products = $this->ints($this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership
                FROM POS_products WHERE organization_id = ? ORDER BY sort_order, name, id',
             [$organizationId],
-        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order'], ['is_token_card', 'only_in_events']);
+        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order'], ['is_token_card', 'only_in_events', 'is_membership']);
         $variants = $this->ints($this->db->query(
             'SELECT id, product_id, name, price_cents, take_away_price_cents, plu, sort_order, status, token_count, member_price_cents
                FROM POS_product_variants WHERE organization_id = ? ORDER BY sort_order, id',
@@ -355,7 +355,7 @@ final class CatalogRepository
         )->fetchAll(), ['product_id', 'group_id']);
         $productAllergens = $this->db->query('SELECT product_id, allergen, level FROM POS_product_allergens WHERE organization_id = ?', [$organizationId])->fetchAll();
         $groups = $this->ints($this->db->query(
-            'SELECT id, name, prompt, min_select, max_select, sort_order, is_active FROM POS_modifier_groups WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, name, prompt, min_select, max_select, sort_order, is_active, archived_at FROM POS_modifier_groups WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'min_select', 'max_select', 'sort_order'], ['is_active']);
         $modifiers = $this->ints($this->db->query(
@@ -430,5 +430,54 @@ final class CatalogRepository
         }
 
         return $rows;
+    }
+
+    /**
+     * Sprint 13 (R3): echt wissen met alles wat er rechtstreeks bij hoort. Staat het onderdeel al op
+     * een bestelling, keukenbon, voorraadbeweging of (voor een categorie) bevat het nog producten,
+     * dan weigert de database (23000) en wordt alles teruggedraaid.
+     */
+    public function hardDelete(int $org, string $kind, int $id): void
+    {
+        $this->db->transaction(function () use ($org, $kind, $id): void {
+            $q = fn (string $sql) => $this->db->query($sql, [$org, $id]);
+            switch ($kind) {
+                case 'product':
+                    $q('DELETE FROM POS_variant_location_settings WHERE organization_id = ? AND variant_id IN (SELECT id FROM POS_product_variants WHERE product_id = ?)');
+                    $q('DELETE FROM POS_event_prices WHERE organization_id = ? AND variant_id IN (SELECT id FROM POS_product_variants WHERE product_id = ?)');
+                    $q('DELETE FROM POS_product_allergens WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_product_modifier_groups WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_stock_items WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_product_variants WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_products WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'category':
+                    $q('DELETE FROM POS_categories WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'modifier-group':
+                    $q('DELETE FROM POS_modifier_allergens WHERE organization_id = ? AND modifier_id IN (SELECT id FROM POS_modifiers WHERE group_id = ?)');
+                    $q('DELETE FROM POS_modifiers WHERE organization_id = ? AND group_id = ?');
+                    $q('DELETE FROM POS_product_modifier_groups WHERE organization_id = ? AND group_id = ?');
+                    $q('DELETE FROM POS_modifier_groups WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'area':
+                    $q('DELETE FROM POS_device_production_areas WHERE organization_id = ? AND production_area_id = ?');
+                    $q('DELETE FROM POS_print_routes WHERE organization_id = ? AND production_area_id = ?');
+                    $q('DELETE FROM POS_production_areas WHERE organization_id = ? AND id = ?');
+                    break;
+            }
+        });
+    }
+
+    /** Verbergen (of terughalen). Producten gebruiken hun bestaande status "gearchiveerd". */
+    public function setArchived(int $org, string $kind, int $id, ?string $at): void
+    {
+        if ($kind === 'product') {
+            $this->setProductStatus($org, $id, $at !== null ? 'archived' : 'active');
+
+            return;
+        }
+        $table = ['category' => 'POS_categories', 'modifier-group' => 'POS_modifier_groups', 'area' => 'POS_production_areas'][$kind];
+        $this->db->query("UPDATE $table SET archived_at = ?, is_active = ? WHERE organization_id = ? AND id = ?", [$at, (int) ($at === null), $org, $id]);
     }
 }

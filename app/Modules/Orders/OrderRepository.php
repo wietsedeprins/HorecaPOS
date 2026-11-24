@@ -32,7 +32,7 @@ final class OrderRepository
     public function findOrderByUuid(int $org, string $uuidBin, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member, member_id
                FROM POS_orders WHERE organization_id = ? AND uuid = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $uuidBin],
         )->fetch();
@@ -44,7 +44,7 @@ final class OrderRepository
     public function findOrder(int $org, int $id, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member, member_id
                FROM POS_orders WHERE organization_id = ? AND id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $id],
         )->fetch();
@@ -65,10 +65,10 @@ final class OrderRepository
     public function insertOrder(array $o): int
     {
         $this->db->query(
-            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at, is_member)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at, is_member, member_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$o['uuid'], $o['organization_id'], $o['location_id'], $o['business_date'], $o['order_number'], $o['order_type'], $o['service_mode'],
-                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now(), (int) ($o['is_member'] ?? false)],
+                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now(), (int) ($o['is_member'] ?? false), $o['member_id'] ?? null],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -291,6 +291,7 @@ final class OrderRepository
             'covers' => $order['covers'],
             'status' => $order['status'],
             'is_member' => $order['is_member'],
+            'member' => $this->memberSummary($org, $order['member_id'] ?? null),
             'note' => $order['note'],
             'opened_at' => $order['opened_at'],
             'total_cents' => $total,
@@ -559,6 +560,24 @@ final class OrderRepository
         return $groups;
     }
 
+    /** Sprint 12: korte weergave van het lid van een bestelling (zoals aan de kassa). @return array<string, mixed>|null */
+    private function memberSummary(int $org, ?int $memberId): ?array
+    {
+        if ($memberId === null) {
+            return null;
+        }
+        $m = $this->db->query('SELECT m.id, m.number, m.first_name, m.last_name, m.valid_until, m.status, m.token_balance, o.member_digital_tokens
+            FROM POS_members m JOIN POS_organizations o ON o.id = m.organization_id WHERE m.organization_id = ? AND m.id = ?', [$org, $memberId])->fetch();
+        if ($m === false) {
+            return null;
+        }
+        $today = $this->clock->now()->setTimezone(new \DateTimeZone('Europe/Brussels'))->format('Y-m-d');
+
+        return ['id' => (int) $m['id'], 'number' => (int) $m['number'], 'name' => $m['first_name'] . ' ' . mb_strtoupper(mb_substr((string) $m['last_name'], 0, 1)) . '.',
+            'valid_until' => $m['valid_until'], 'valid' => $m['status'] === 'active' && $m['valid_until'] !== null && $m['valid_until'] >= $today]
+            + ((int) $m['member_digital_tokens'] === 1 ? ['token_balance' => (int) $m['token_balance']] : []);
+    }
+
     /** @param array<string, mixed> $row @return array<string, mixed> */
     private function castOrder(array $row): array
     {
@@ -568,6 +587,7 @@ final class OrderRepository
             }
         }
         $row['is_member'] = (bool) ($row['is_member'] ?? false);
+        $row['member_id'] = isset($row['member_id']) ? (int) $row['member_id'] : null;
 
         return $row;
     }

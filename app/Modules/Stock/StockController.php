@@ -91,6 +91,9 @@ final class StockController
     public function low(Request $request): JsonResponse
     {
         $device = $request->attribute('device');
+        if (!$this->stockOn((int) $device['organization_id'])) {
+            return JsonResponse::data(['low' => []]);
+        }
 
         return JsonResponse::data(['low' => $this->stock->low($device['organization_id'], $device['location_id'])]);
     }
@@ -141,7 +144,16 @@ final class StockController
         if ($write || !$ctx->can(Permission::REPORTS_VIEW, $loc)) {
             $this->authorizer->require($ctx, Permission::STOCK_MANAGE, $loc);
         }
+        if (!$this->stockOn($ctx->organizationId)) {
+            throw \App\Core\Http\HttpException::conflict('feature_off', 'Voorraad staat uit (Beheer → Instellingen → Functies).');
+        }
 
         return [$ctx->organizationId, $loc, $ctx->userId];
+    }
+
+    /** Sprint 13: functie voorraad aan? */
+    private function stockOn(int $org): bool
+    {
+        return $this->stock->enabled($org);
     }
 }

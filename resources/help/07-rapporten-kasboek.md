@@ -11,7 +11,7 @@ Een **X-rapport** is een tussenstand en sluit niets af.
 
 ## Rapporten in Beheer
 
-- **Kassa (X/Z)**: alle Z-rapporten, ook als CSV.
+- **Cijfers → Dagafsluiting (X/Z)**: alle Z-rapporten, ook als CSV.
 - **Rapporten**: omzet per dag, product, categorie, betaalwijze en medewerker; het dagboek voor
   de boekhouding; de detailexport.
 - **Vereniging**: het **kasboek** per maand (per lade en per categorie, met kasverschil), het
@@ -19,5 +19,5 @@ Een **X-rapport** is een tussenstand en sluit niets af.
 
 ## Archief
 
-Download elke maand het **archief** van de vorige maand (Beheer → Rapporten → Boekhouding &
+Download elke maand het **archief** van de vorige maand (Beheer → Cijfers → Rapporten → Boekhouding &
 archief) en bewaar het op twee plaatsen.

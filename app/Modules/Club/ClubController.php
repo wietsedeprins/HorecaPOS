@@ -24,6 +24,7 @@ final class ClubController
         private EventService $events,
         private CashbookService $cashbook,
         private AnalyticsService $analytics,
+        private ClubRepository $clubRepo,
     ) {
     }
 
@@ -185,6 +186,10 @@ final class ClubController
             : ($readPermission !== null ? $ctx->can($readPermission, $loc) : ($ctx->can(Permission::CLUB_MANAGE, $loc) || $ctx->can(Permission::REPORTS_VIEW, $loc)));
         if (!$allowed) {
             throw HttpException::forbidden('Je hebt geen recht om dit te doen.');
+        }
+        // Sprint 13: evenementen uit → de evenementen-API weigert.
+        if (str_starts_with($request->path(), '/api/v1/events') && !$this->clubRepo->featureOn($ctx->organizationId, 'feature_events')) {
+            throw HttpException::conflict('feature_off', 'Evenementen staan uit (Beheer → Instellingen → Functies).');
         }
 
         return [$ctx->organizationId, $loc, $ctx->userId];

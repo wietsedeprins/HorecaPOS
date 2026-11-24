@@ -35,6 +35,8 @@ final class Permission
     public const TERMINALS_MANAGE = 'terminals.manage';
     public const STOCK_MANAGE = 'stock.manage';
     public const CLUB_MANAGE = 'club.manage';
+    /** Sprint 12: een nieuw lid aanmaken aan de kassa (bv. bij het lidgeld). */
+    public const MEMBERS_REGISTER = 'members.register';
 
     /** @return array<string, string> code => omschrijving */
     public static function catalog(): array
@@ -64,7 +66,8 @@ final class Permission
             self::PRINTERS_MANAGE => 'Printers, print-bridge en printroutes beheren',
             self::TERMINALS_MANAGE => 'Betaalterminal en aanbieder (SumUp) beheren, betalingen zonder ticket afhandelen',
             self::STOCK_MANAGE => 'Voorraad: leveringen, tellingen, minimum en verbruik per variant',
-            self::CLUB_MANAGE => 'Evenementen, drankkaarten, kascategorieën en vrijwilligers beheren',
+            self::CLUB_MANAGE => 'Evenementen, drankkaarten, kascategorieën, vrijwilligers en leden beheren',
+            self::MEMBERS_REGISTER => 'Nieuwe leden aanmaken aan de kassa',
         ];
     }
 
@@ -89,6 +92,7 @@ final class Permission
                 self::ORDERS_CREATE, self::ORDERS_VOID, self::KDS_BUMP, self::FLOOR_MANAGE,
                 self::PAYMENTS_TAKE, self::ORDERS_DISCOUNT, self::PAYMENTS_REFUND, self::CASH_DRAWER,
                 self::REPORTS_VIEW, self::REPORTS_CLOSE_DAY, self::PRINTERS_MANAGE, self::TERMINALS_MANAGE, self::STOCK_MANAGE, self::CLUB_MANAGE,
+                self::MEMBERS_REGISTER,
             ]],
             'waiter' => ['name' => 'Bediening', 'permissions' => [self::POS_ACCESS, self::ORDERS_CREATE, self::PAYMENTS_TAKE]],
             'bar' => ['name' => 'Bar', 'permissions' => [self::POS_ACCESS, self::KDS_ACCESS, self::CATALOG_AVAILABILITY, self::ORDERS_CREATE, self::KDS_BUMP, self::PAYMENTS_TAKE, self::CASH_DRAWER]],

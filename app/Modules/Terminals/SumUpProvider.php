@@ -153,7 +153,7 @@ final class SumUpProvider implements TerminalProvider
     private function call(array $config, string $method, string $path, ?array $body = null): array
     {
         if (($config['api_key'] ?? '') === '' || ($config['merchant_code'] ?? '') === '') {
-            throw new ProviderException('provider_not_configured', 'SumUp is nog niet ingesteld (API-sleutel en merchant code in Beheer → Betaalterminal).');
+            throw new ProviderException('provider_not_configured', 'SumUp is nog niet ingesteld (API-sleutel en merchant code in Beheer → Toestellen → Betaalterminal).');
         }
         $headers = ['Authorization' => 'Bearer ' . $config['api_key'], 'Accept' => 'application/json'];
         if ($body !== null) {
@@ -171,7 +171,7 @@ final class SumUpProvider implements TerminalProvider
         }
         $detail = self::errorText($data);
         throw match (true) {
-            $r['status'] === 401, $r['status'] === 403 => new ProviderException('provider_unauthorized', 'SumUp weigert de API-sleutel of de merchant code. Controleer ze in Beheer → Betaalterminal.', $r['status']),
+            $r['status'] === 401, $r['status'] === 403 => new ProviderException('provider_unauthorized', 'SumUp weigert de API-sleutel of de merchant code. Controleer ze in Beheer → Toestellen → Betaalterminal.', $r['status']),
             $r['status'] === 404 => new ProviderException('provider_not_found', 'SumUp kent deze terminal of betaling niet' . ($detail !== '' ? ': ' . $detail : '.'), 404),
             $r['status'] === 409, $r['status'] === 422 => new ProviderException('terminal_unavailable', 'De terminal kan nu niet betalen' . ($detail !== '' ? ': ' . $detail : ' (staat hij aan en online?).'), $r['status']),
             $r['status'] === 429 => new ProviderException('provider_busy', 'SumUp vraagt even te wachten. Probeer zo opnieuw.', 429),

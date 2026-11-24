@@ -20,7 +20,7 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'club.js', 'billing.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'club.js', 'members.js', 'billing.js', 'beheer.js']);
     }
 
     /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
@@ -50,6 +50,12 @@ final class PagesController
     public function factuur(Request $request): Response
     {
         return $this->page('pages/factuur', ['api.js', 'factuur.js']);
+    }
+
+    /** Sprint 12: lidkaarten afdrukken (QR-code per lid). */
+    public function lidkaarten(Request $request): Response
+    {
+        return $this->page('pages/lidkaarten', ['api.js', 'lidkaarten.js']);
     }
 
     public function koppelen(Request $request): Response

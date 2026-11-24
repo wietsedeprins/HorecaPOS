@@ -66,7 +66,8 @@
     function render() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-cl-view]'), function (b) { b.classList.toggle('active', b.getAttribute('data-cl-view') === state.view); });
         body().textContent = '';
-        ({ events: renderEvents, cashbook: renderCashbook, presence: renderPresence, settings: renderSettings })[state.view]();
+        ({ events: renderEvents, cashbook: renderCashbook, presence: renderPresence, settings: renderSettings,
+            members: function () { if (window.HorecaMembers) { window.HorecaMembers.render(body(), state.canManage, state.msg); } } })[state.view]();
     }
 
     // ---------------------------------------------------------------- evenementen (B2)
@@ -303,13 +304,13 @@
             var lt = el('label', null, 'inline');
             lt.appendChild(useTokens);
             lt.appendChild(document.createTextNode(' Drankkaart met vakjes gebruiken in deze vestiging'));
-            form.appendChild(lt);
             var value = document.createElement('input');
             value.inputMode = 'decimal';
             value.value = euroText(s.token_value_cents !== null ? s.token_value_cents : 100);
             var lv = el('label', 'Waarde van één vakje (€)');
             lv.appendChild(value);
-            form.appendChild(lv);
+            // Sprint 13: drankkaart uit → velden niet tonen; de ingestelde waarde blijft bewaard.
+            if (!s.features || s.features.tokens) { form.appendChild(lt); form.appendChild(lv); }
             var member = document.createElement('input');
             member.type = 'checkbox';
             member.checked = s.member_prices_enabled;
@@ -374,6 +375,15 @@
                     b.addEventListener('click', function () { state.view = b.getAttribute('data-cl-view'); render(); });
                 });
             }
+            // Sprint 13: subtabbladen van uitgeschakelde functies verbergen.
+            var f = me.features || {};
+            var hide = { events: f.events === false, members: f.members === false };
+            Array.prototype.forEach.call(document.querySelectorAll('[data-cl-view]'), function (b) {
+                var v = b.getAttribute('data-cl-view');
+                b.hidden = !!hide[v];
+                if (v === 'settings') { b.textContent = f.tokens === false ? 'Ledenprijzen' : 'Drankkaart en ledenprijzen'; }
+            });
+            if (hide[state.view]) { state.view = 'cashbook'; }
             render();
         }
     };

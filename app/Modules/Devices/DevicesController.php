@@ -17,7 +17,7 @@ final class DevicesController
 
     public function index(Request $request): JsonResponse
     {
-        return JsonResponse::data(['devices' => $this->devices->list($request->attribute('auth')), 'types' => DeviceRepository::TYPES]);
+        return JsonResponse::data(['devices' => $this->devices->list($request->attribute('auth'), $request->query('archived') === '1'), 'types' => DeviceRepository::TYPES]);
     }
 
     public function store(Request $request): JsonResponse
@@ -34,6 +34,19 @@ final class DevicesController
     public function pairingCode(Request $request, string $id): JsonResponse
     {
         return JsonResponse::data($this->devices->newPairingCode($request->attribute('auth'), (int) $id));
+    }
+
+    /** Sprint 13: verwijderen (echt wissen of verbergen) en terughalen. */
+    public function remove(Request $request, string $id): JsonResponse
+    {
+        return JsonResponse::data(['result' => $this->devices->remove($request->attribute('auth'), (int) $id)]);
+    }
+
+    public function restore(Request $request, string $id): JsonResponse
+    {
+        $this->devices->restore($request->attribute('auth'), (int) $id);
+
+        return JsonResponse::data(['result' => 'restored']);
     }
 
     public function revoke(Request $request, string $id): JsonResponse

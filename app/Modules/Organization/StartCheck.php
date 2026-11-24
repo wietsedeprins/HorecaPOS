@@ -49,11 +49,11 @@ final class StartCheck
         // 2. Btw-regime.
         $s = $this->settings->get($org);
         if ($s['vat_regime'] === OrganizationSettings::EXEMPT) {
-            $add('vat', 'ok', 'Btw-regime', 'Niet btw-plichtig. Tickets: "' . $s['ticket_name'] . '".', 'start');
+            $add('vat', 'ok', 'Btw-regime', 'Niet btw-plichtig. Tickets: "' . $s['ticket_name'] . '".', 'settings');
         } else {
             $nonZero = $q("SELECT COUNT(*) FROM POS_products WHERE organization_id = ? AND status = 'active' AND (tax_label_eat_in <> 'D' OR tax_label_take_away <> 'D')", [$org]);
             $add('vat', $nonZero > 0 ? 'ok' : 'warn', 'Btw-regime',
-                $nonZero > 0 ? 'Btw-plichtig.' : 'Btw-plichtig, maar alle producten staan op 0 %. Kijk dit na met je boekhouder.', 'start');
+                $nonZero > 0 ? 'Btw-plichtig.' : 'Btw-plichtig, maar alle producten staan op 0 %. Kijk dit na met je boekhouder.', 'settings');
         }
 
         // 3. Catalogus.

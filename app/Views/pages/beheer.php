@@ -3,7 +3,7 @@
     <span class="brand"><?= $e($appName) ?> · Beheer</span>
     <span class="topbar-actions" hidden data-when="auth">
         <a class="btn btn-light" href="help" target="_blank" rel="noopener" data-bind="help-link" title="Hulp bij dit tabblad">? Hulp</a>
-        <span data-bind="user-name"></span>
+        <button type="button" class="btn btn-light" data-bind="user-name" data-action="my-account" title="Mijn account: wachtwoord, PIN, tweestapsverificatie"></button>
         <button type="button" class="btn btn-light" data-action="logout">Afmelden</button>
     </span>
 </header>
@@ -67,21 +67,45 @@
 
     <div data-when="auth" hidden>
         <nav class="tabs" aria-label="Beheer">
+            <button type="button" class="tab" data-main="start">Start</button>
+            <button type="button" class="tab" data-main="verkoop">Verkoop</button>
+            <button type="button" class="tab" data-main="cijfers">Cijfers</button>
+            <button type="button" class="tab" data-main="vereniging">Vereniging</button>
+            <button type="button" class="tab" data-main="team">Team</button>
+            <button type="button" class="tab" data-main="toestellen">Toestellen</button>
+            <button type="button" class="tab" data-main="instellingen">Instellingen</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Onderdelen" data-group="start" hidden>
             <button type="button" class="tab" data-tab="start">Start</button>
-            <button type="button" class="tab" data-tab="users">Personeel</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Verkoop" data-group="verkoop" hidden>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
-            <button type="button" class="tab" data-tab="reports">Kassa (X/Z)</button>
+            <button type="button" class="tab" data-tab="stock">Voorraad</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Cijfers" data-group="cijfers" hidden>
+            <button type="button" class="tab" data-tab="reports">Dagafsluiting (X/Z)</button>
             <button type="button" class="tab" data-tab="analytics">Rapporten</button>
             <button type="button" class="tab" data-tab="activity">Activiteit</button>
-            <button type="button" class="tab" data-tab="stock">Voorraad</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Vereniging" data-group="vereniging" hidden>
             <button type="button" class="tab" data-tab="club">Vereniging</button>
-            <button type="button" class="tab" data-tab="billing">Abonnement</button>
-            <button type="button" class="tab" data-tab="devices">Toestellen</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Team" data-group="team" hidden>
+            <button type="button" class="tab" data-tab="users">Personeel</button>
+            <button type="button" class="tab" data-tab="roles">Rollen</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Toestellen" data-group="toestellen" hidden>
+            <button type="button" class="tab" data-tab="devices">Kassa's en schermen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
-            <button type="button" class="tab" data-tab="roles">Rollen</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Instellingen" data-group="instellingen" hidden>
+            <button type="button" class="tab" data-tab="settings">Organisatie en functies</button>
+            <button type="button" class="tab" data-tab="billing">Abonnement</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
+        </nav>
+        <nav class="tabs subtabs" aria-label="Mijn account" data-group="account" hidden>
             <button type="button" class="tab" data-tab="account">Mijn account</button>
         </nav>
 
@@ -93,7 +117,11 @@
                 <button type="button" class="btn btn-small btn-secondary" data-action="sc-refresh">Opnieuw controleren</button>
             </div>
             <ul class="check-list" data-bind="sc-items"></ul>
-            <h3 class="small-title">Vereniging en ticket</h3>
+        </section>
+
+        <section class="panel" data-panel="settings" hidden>
+            <h2>Organisatie en functies</h2>
+            <h3 class="small-title">Organisatie: btw en ticket</h3>
             <form class="form sc-settings" data-form="sc-settings">
                 <label>Btw
                     <select name="vat_regime" data-bind="sc-regime">
@@ -108,6 +136,17 @@
                 <div><button type="submit" class="btn" data-bind="sc-save">Bewaren</button></div>
             </form>
             <p class="muted small" data-bind="sc-readonly" hidden>Alleen de eigenaar kan deze instellingen wijzigen.</p>
+            <h3 class="small-title">Functies</h3>
+            <p class="muted small">Zet uit wat je vereniging (nog) niet gebruikt. Uitgezet verdwijnt het uit Beheer en van de kassa; je gegevens blijven bewaard en komen terug als je het weer aanzet.</p>
+            <form class="form" data-form="features">
+                <label class="check"><input type="checkbox" name="tokens" data-bind="ft-tokens"> Drankkaart (kaart met vakjes)</label>
+                <label class="check"><input type="checkbox" name="members" data-bind="ft-members"> Ledenbeheer (ledenlijst, lidgeld, lidkaarten, digitale drankkaart)</label>
+                <label class="check"><input type="checkbox" name="member_prices" data-bind="ft-member_prices"> Ledenprijzen (knop Lid op de kassa)</label>
+                <label class="check"><input type="checkbox" name="events" data-bind="ft-events"> Evenementen (evenementprijzen en -rapport)</label>
+                <label class="check"><input type="checkbox" name="stock" data-bind="ft-stock"> Voorraad</label>
+                <div><button type="submit" class="btn" data-bind="ft-save">Functies bewaren</button></div>
+            </form>
+            <p class="muted small" data-bind="ft-readonly" hidden>Alleen de eigenaar kan functies aan- of uitzetten.</p>
         </section>
 
         <section class="panel" data-panel="billing" hidden>
@@ -124,6 +163,7 @@
                 <button type="button" class="tab btn-small active" data-cl-view="events">Evenementen</button>
                 <button type="button" class="tab btn-small" data-cl-view="cashbook">Kasboek</button>
                 <button type="button" class="tab btn-small" data-cl-view="presence">Aanwezigheden</button>
+                <button type="button" class="tab btn-small" data-cl-view="members">Leden</button>
                 <button type="button" class="tab btn-small" data-cl-view="settings">Drankkaart en ledenprijzen</button>
             </div>
             <div data-bind="cl-body"></div>
@@ -131,6 +171,7 @@
 
         <section class="panel" data-panel="users" hidden>
             <h2>Personeel</h2>
+            <label class="inline small"><input type="checkbox" data-bind="users-archived"> Toon verwijderd</label>
             <div class="table-wrap"><table class="table">
                 <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>PIN</th><th>Status</th><th></th></tr></thead>
                 <tbody data-bind="users"></tbody>
@@ -167,6 +208,7 @@
 
         <section class="panel" data-panel="devices" hidden>
             <h2>Toestellen</h2>
+            <label class="inline small"><input type="checkbox" data-bind="devices-archived"> Toon verwijderd</label>
             <p class="code-box" hidden data-bind="pairing"></p>
             <div class="table-wrap"><table class="table">
                 <thead><tr><th>Naam</th><th>Type</th><th>Status</th><th>Laatst gezien (UTC)</th><th></th></tr></thead>
@@ -198,7 +240,7 @@
         </section>
 
         <section class="panel" data-panel="reports" hidden>
-            <h2>Kassa &amp; rapporten</h2>
+            <h2>Dagafsluiting (X/Z)</h2>
             <p class="muted small" data-bind="report-vat-note" hidden>Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
             <div class="toolbar">
                 <label class="inline">Vestiging <select data-bind="report-location"></select></label>

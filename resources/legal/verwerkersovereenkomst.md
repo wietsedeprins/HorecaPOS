@@ -11,7 +11,10 @@ De verwerker verwerkt persoonsgegevens alleen om HorecaPOS te leveren: kassa, be
 ## 2. Welke gegevens en van wie
 
 - Personeel en vrijwilligers: naam, eventueel e-mailadres, rol, aanmeld- en kassahandelingen.
-- Leden (als de klant ledenprijzen gebruikt): alleen of een bestelling aan ledenprijs gebeurde, geen identiteit.
+- Leden (als de klant de ledenlijst gebruikt): naam, lidnummer, lid sinds en lid tot, optioneel
+  e-mail, telefoon, geboortejaar en een notitie; saldo van de digitale drankkaart; aan welke
+  tickets het lid gekoppeld is. Na 2 jaar zonder lidmaatschap worden leden automatisch
+  geanonimiseerd (tenzij er nog saldo is).
 - Klanten van de klant: in principe geen persoonsgegevens; vrije tekst (bv. een naam bij een bestelling) alleen als de klant die zelf ingeeft.
 
 ## 3. Verplichtingen van de verwerker

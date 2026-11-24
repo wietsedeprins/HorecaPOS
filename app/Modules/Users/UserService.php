@@ -38,11 +38,46 @@ final class UserService
     }
 
     /** @return list<array<string, mixed>> */
-    public function list(AuthContext $ctx): array
+    public function list(AuthContext $ctx, bool $includeArchived = false): array
     {
         $this->authz->require($ctx, Permission::USERS_VIEW);
 
-        return $this->users->listForOrganization($ctx->organizationId);
+        return $this->users->listForOrganization($ctx->organizationId, $includeArchived);
+    }
+
+    /**
+     * Sprint 13 (R2): verwijderen. Zonder historiek echt wissen; anders verbergen (uitgeschakeld,
+     * afgemeld, weg uit de lijsten). @return string 'deleted' of 'archived'
+     */
+    public function remove(AuthContext $ctx, int $userId): string
+    {
+        $this->assertNotSelf($ctx, $userId, 'Je kunt jezelf niet verwijderen.');
+        $this->manageableTarget($ctx, $userId);
+        $this->assertNotLastOwner($ctx, $userId);
+        if (!$this->users->hasHistory($ctx->organizationId, $userId)) {
+            try {
+                $this->users->hardDelete($ctx->organizationId, $userId);
+                $this->audit->record($ctx->organizationId, 'user.deleted', null, $ctx->userId, null, 'user', $userId);
+
+                return 'deleted';
+            } catch (\PDOException $e) {
+                if ($e->getCode() !== '23000') {
+                    throw $e;
+                }
+                // Toch ergens naar verwezen: verbergen.
+            }
+        }
+        $this->users->archive($ctx->organizationId, $userId);
+        $this->audit->record($ctx->organizationId, 'user.archived', null, $ctx->userId, null, 'user', $userId);
+
+        return 'archived';
+    }
+
+    public function restore(AuthContext $ctx, int $userId): void
+    {
+        $this->manageableTarget($ctx, $userId);
+        $this->users->unarchive($ctx->organizationId, $userId);
+        $this->audit->record($ctx->organizationId, 'user.restored', null, $ctx->userId, null, 'user', $userId);
     }
 
     /**

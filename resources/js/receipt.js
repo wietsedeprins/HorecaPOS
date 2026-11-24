@@ -40,6 +40,7 @@
         box.appendChild(el('div', '#' + t.number + ' · ' + dateTime(t.issued_at), 'r-center'));
         if (t.refund_of) { box.appendChild(el('div', 'Terugbetaling van ticket #' + t.refund_of.number, 'r-center')); }
         if (t.issued_by) { box.appendChild(el('div', 'Bediend door ' + t.issued_by, 'r-center')); }
+        if (t.member_number) { box.appendChild(el('div', 'Lid nr ' + t.member_number, 'r-center')); }
         box.appendChild(el('hr'));
         t.lines.forEach(function (l) {
             row(box, l.quantity + '× ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '') + (l.tax_label ? ' ' + l.tax_label : ''), api.euro(l.gross_cents));
@@ -52,7 +53,7 @@
         row(box, 'TOTAAL', api.euro(t.total_cents), 'r-strong r-big');
         if (t.rounding_cents) { row(box, 'Afronding cash', api.euro(t.rounding_cents)); row(box, 'Te betalen', api.euro(t.paid_cents), 'r-strong'); }
         t.payments.forEach(function (p) {
-            row(box, (METHODS[p.method] || p.method) + (p.tokens ? ' (' + p.tokens + ' vakjes)' : ''), api.euro(p.amount_cents));
+            row(box, (p.from_balance ? 'Saldo lid' : (METHODS[p.method] || p.method)) + (p.tokens ? ' (' + p.tokens + ' vakjes)' : ''), api.euro(p.amount_cents));
             if (p.tendered_cents !== null && p.method === 'cash') { row(box, '  gegeven', api.euro(p.tendered_cents), 'r-small'); row(box, '  terug', api.euro(p.change_cents), 'r-small'); }
             if (p.tip_cents) { row(box, '  fooi', api.euro(p.tip_cents), 'r-small'); }
         });

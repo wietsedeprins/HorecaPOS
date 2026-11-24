@@ -40,7 +40,7 @@
 
     <section class="panel" data-when="auth" hidden>
         <h2>Verenigingen</h2>
-        <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Abonnement).</p>
+        <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Instellingen → Abonnement).</p>
         <div data-bind="orgs"></div>
         <div data-bind="support"></div>
         <h3 class="small-title">Klaar voor de lancering?</h3>

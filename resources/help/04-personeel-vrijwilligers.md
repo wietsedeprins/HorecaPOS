@@ -20,7 +20,7 @@ een PIN. De vrijwilliger kan bedienen tot het wisseluur na de gekozen dag; daarn
 
 ## PIN vergeten
 
-De eigenaar of een manager: Beheer → Personeel → **PIN** → nieuwe PIN.
+De eigenaar of een manager: Beheer → Team → Personeel → **PIN** → nieuwe PIN.
 
 ## Wachtwoord vergeten
 

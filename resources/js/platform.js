@@ -137,8 +137,18 @@
             ul.appendChild(li);
         });
         box.appendChild(ul);
+        if (d.mail) {
+            box.appendChild(el('p', 'E-mail: MAIL_DRIVER=' + d.mail.driver + (d.mail.smtp_host ? ' (' + d.mail.smtp_host + ')' : '') + ', afzender ' + (d.mail.from || '(leeg)') + '.', 'muted small'));
+        }
         var bar = el('div', null, 'toolbar');
-        bar.appendChild(button('Testmail sturen', 'btn-secondary', function () { api.post('/api/v1/platform/launch/test-mail').then(function (r) { ok('Testmail verstuurd naar je eigen adres.'); renderLaunch(r); }, fail); }));
+        bar.appendChild(button('Testmail sturen', 'btn-secondary', function () {
+            api.post('/api/v1/platform/launch/test-mail').then(function (r) {
+                renderLaunch(r);
+                var t = r.test_mail;
+                if (t.sent) { ok('Testmail verstuurd naar ' + t.to + '. Kijk in je inbox (en de spam).'); }
+                else { api.message(msg, 'Testmail NIET verstuurd: ' + t.error); }
+            }, fail);
+        }));
         bar.appendChild(button('Back-up gecontroleerd', 'btn-secondary', function () {
             if (window.confirm('Heb je zelf gecontroleerd dat er een recente back-up van de database is, en weet je hoe je ze terugzet?')) {
                 api.post('/api/v1/platform/launch/backup').then(function (r) { renderLaunch(r); }, fail);

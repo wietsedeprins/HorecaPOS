@@ -160,6 +160,42 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - **Lancering**: de controlelijst zet niets aan; zelf aanmelden en vindbaarheid blijven
   schakelaars in `.env`.
 
+## Eerste platformbeheerder via de browser (Sprint 12b)
+
+`/platform/setup` volgt dezelfde regels als `/setup` (Sprint 1):
+- alleen beschikbaar met `PLATFORM_SETUP_TOKEN` (min. 32 tekens) in `.env`, door de uitbater zelf
+  gezet, en alleen zolang er geen platformbeheerder bestaat. Daarna antwoordt de pagina 404, ook
+  met het token nog in `.env`;
+- het token wordt vergeleken met `hash_equals`;
+- foute tokens: 5 per 15 minuten per IP-adres, daarna 1 uur blokkade; elke poging staat in het
+  platformlog;
+- een databaseslot voorkomt dat twee gelijktijdige pogingen allebei slagen;
+- geen standaardwachtwoord; wachtwoord minstens 12 tekens; de tweestapsverificatie wordt bij de
+  eerste aanmelding verplicht ingesteld; de pagina werkt alleen via https (of lokaal).
+
+## Leden (Sprint 12)
+
+- Zo weinig mogelijk gegevens; geen adres of rijksregisternummer. Op de kassa alleen "Voornaam
+  N." en het lidnummer; op het ticket alleen het lidnummer. Geen rapport met verbruik per lid.
+- **Lidkaart**: 128 bits willekeurige code; in de database als SHA-256 (opzoeken) en versleuteld
+  met de app-sleutel (opnieuw afdrukken). Een nieuwe kaart maakt de oude ongeldig. Lidkaarten
+  maken gaat via POST (geen bijwerking bij een GET).
+- **Saldo** is geld van het lid: nooit onder nul (voorwaardelijke update in de database, ook bij
+  twee kassa's tegelijk), elke wijziging in een logboek, correcties alleen in Beheer met reden,
+  anonimiseren geweigerd zolang er saldo is.
+- **Bewaartermijn**: 2 jaar na het einde van het lidmaatschap automatisch geanonimiseerd.
+- Camera: `Permissions-Policy: camera=(self)` (alleen de eigen site, voor het scannen).
+
+## Beheer opruimen (Sprint 13)
+
+- Functies aan/uit: alleen met `organization.manage` (eigenaar), in de audit-log. Een uitgezette
+  functie wordt **op de server** geweigerd (409), niet alleen verborgen in het scherm.
+- Verwijderen van personeel: niet jezelf, niet de laatste eigenaar; verbergen schakelt de
+  gebruiker uit en verhoogt `session_version` (alle sessies ongeldig). Een verborgen toestel wordt
+  eerst ingetrokken. Terughalen zet personeel terug als **uitgeschakeld**.
+- Echt wissen alleen zonder geschiedenis, in een transactie; botst het toch op een foreign key,
+  dan wordt verborgen. Audit-log, tickets en rapporten blijven altijd intact.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

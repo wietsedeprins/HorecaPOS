@@ -108,7 +108,7 @@
     function categoryOptions(includeEmpty, topOnly) {
         var opts = includeEmpty ? [['', '— geen —']] : [];
         S.data.categories.forEach(function (c) {
-            if (topOnly && c.parent_id !== null) { return; }
+            if ((topOnly && c.parent_id !== null) || c.archived_at) { return; }
             opts.push([c.id, (c.parent_id ? categoryName(c.parent_id) + ' › ' : '') + c.name + (c.is_active ? '' : ' (inactief)')]);
         });
         return opts;
@@ -118,6 +118,29 @@
 
     function reload() {
         return api.get('/api/v1/catalog/admin').then(function (d) { S.data = d; render(); }, fail);
+    }
+
+    /** Sprint 13: verwijderen (echt wissen of verbergen) of terugzetten. */
+    function removeButtons(kind, item, label, archived) {
+        var span = el('span');
+        if (archived) {
+            span.appendChild(button('Terugzetten', function () { api.post('/api/v1/catalog/' + kind + '/' + item.id + '/restore').then(function () { ok(label + ' teruggezet.'); return reload(); }, fail); }, 'btn-small'));
+            return span;
+        }
+        span.appendChild(button('Verwijderen', function () {
+            if (!window.confirm(label + ' verwijderen?\n\nNooit gebruikt: echt gewist. Al besteld of in gebruik: verborgen (terug te zetten met "Toon verwijderd"); tickets en rapporten blijven kloppen.')) { return; }
+            api.post('/api/v1/catalog/' + kind + '/' + item.id + '/delete').then(function (r) { ok(label + (r.result === 'deleted' ? ' gewist.' : ' verborgen (al gebruikt).')); return reload(); }, fail);
+        }, 'btn-small btn-danger'));
+        return span;
+    }
+
+    function archivedToggle(b) {
+        var c = input('show_archived', '', { type: 'checkbox' });
+        c.checked = S.showArchived;
+        c.addEventListener('change', function () { S.showArchived = c.checked; render(); });
+        var l = el('label', ' Toon verwijderd', 'inline small');
+        l.insertBefore(c, l.firstChild);
+        b.appendChild(l);
     }
 
     function render() {
@@ -143,7 +166,7 @@
         var archived = input('archived', '', { type: 'checkbox' });
         archived.checked = S.showArchived;
         archived.addEventListener('change', function () { S.showArchived = archived.checked; render(); });
-        var archivedLabel = el('label', ' Toon gearchiveerd', 'inline');
+        var archivedLabel = el('label', ' Toon verwijderd', 'inline');
         archivedLabel.insertBefore(archived, archivedLabel.firstChild);
         bar.appendChild(filter);
         bar.appendChild(archivedLabel);
@@ -160,12 +183,10 @@
             }).join(' · ');
             var actions = el('span');
             actions.appendChild(button('Bewerken', function () { editProduct(p); }, 'btn-small'));
-            actions.appendChild(p.status === 'active'
-                ? button('Archiveren', function () { api.post('/api/v1/catalog/products/' + p.id + '/archive').then(reload, fail); }, 'btn-small btn-secondary')
-                : button('Herstellen', function () { api.post('/api/v1/catalog/products/' + p.id + '/restore').then(reload, fail); }, 'btn-small'));
+            actions.appendChild(removeButtons('products', p, p.name, p.status !== 'active'));
             var name = el('span');
             name.appendChild(swatch(p.color || (byId(S.data.categories, p.category_id) || {}).color));
-            name.appendChild(document.createTextNode(' ' + p.name + (p.status === 'active' ? '' : ' (gearchiveerd)')));
+            name.appendChild(document.createTextNode(' ' + p.name + (p.status === 'active' ? '' : ' (verwijderd)')));
             t.body.appendChild(row(exempt ? [name, categoryName(p.category_id), variants, areaName(p.production_area_id), actions]
                 : [name, categoryName(p.category_id), variants, p.tax_label_eat_in + ' / ' + p.tax_label_take_away, areaName(p.production_area_id), actions]));
         });
@@ -186,7 +207,7 @@
             name: input('name', p.name, { maxlength: 100, required: 'required' }),
             button_label: input('button_label', p.button_label, { maxlength: 30, placeholder: 'leeg = productnaam' }),
             category_id: select('category_id', categoryOptions(false), p.category_id),
-            production_area_id: select('production_area_id', [['', '— geen bereiding —']].concat(S.data.areas.map(function (a) { return [a.id, a.name + (a.is_active ? '' : ' (inactief)')]; })), p.production_area_id),
+            production_area_id: select('production_area_id', [['', '— geen bereiding —']].concat(S.data.areas.filter(function (a) { return !a.archived_at || a.id === p.production_area_id; }).map(function (a) { return [a.id, a.name + (a.is_active ? '' : ' (inactief)')]; })), p.production_area_id),
             tax_label_eat_in: select('tax_label_eat_in', taxOptions(), p.tax_label_eat_in),
             tax_label_take_away: select('tax_label_take_away', taxOptions(), p.tax_label_take_away),
             color: input('color', p.color || '', { maxlength: 7, placeholder: '#RRGGBB (leeg = categorie)' }),
@@ -213,22 +234,31 @@
         l1.insertBefore(tokenCard, l1.firstChild);
         var l2 = el('label', ' Alleen te koop tijdens een evenement', 'inline');
         l2.insertBefore(onlyEvents, l2.firstChild);
-        club.appendChild(l1);
-        club.appendChild(l2);
+        // Sprint 12: lidgeld (verlengt het lidmaatschap van het gekozen lid tot het einde van het seizoen).
+        var membership = input('is_membership', '', { type: 'checkbox' });
+        membership.checked = !!p.is_membership;
+        var l3 = el('label', ' Dit is lidgeld (verlengt het lidmaatschap van het gekozen lid)', 'inline');
+        l3.insertBefore(membership, l3.firstChild);
+        // Sprint 13: alleen de vinkjes van functies die aan staan.
+        var F = S.data.features || { tokens: true, members: true, events: true };
+        if (F.tokens) { club.appendChild(l1); }
+        if (F.events) { club.appendChild(l2); }
+        if (F.members) { club.appendChild(l3); }
         form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
         // Varianten
         form.appendChild(el('h4', S.data.vat_exempt ? 'Varianten en prijzen' : 'Varianten en prijzen (incl. btw)'));
         var memberCol = !!S.data.member_prices;
-        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(['Vakjes (drankkaart)', 'PLU (optioneel)', '']));
+        var tokenCol = !(S.data.features && S.data.features.tokens === false);
+        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(tokenCol ? ['Vakjes (drankkaart)'] : []).concat(['PLU (optioneel)', '']));
         var variantRows = [];
         function addVariant(v) {
             var r = { id: v.id, name: input('v_name', v.name, { maxlength: 40 }), price: input('v_price', euro(v.price_cents), { inputmode: 'decimal', placeholder: '3,50' }),
                 ta: input('v_ta', euro(v.take_away_price_cents), { inputmode: 'decimal' }), plu: input('v_plu', v.plu, { maxlength: 20 }),
                 member: input('v_member', euro(v.member_price_cents), { inputmode: 'decimal' }),
                 tokens: input('v_tokens', v.token_count ? String(v.token_count) : '', { inputmode: 'numeric', placeholder: 'bv. 2' }) };
-            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat([r.tokens, r.plu, button('✕', function () {
+            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat(tokenCol ? [r.tokens] : []).concat([r.plu, button('✕', function () {
                 if (variantRows.length > 1) { variantRows.splice(variantRows.indexOf(r), 1); tr.remove(); }
             }, 'btn-small btn-secondary')]));
             r.tr = tr;
@@ -244,7 +274,7 @@
         if (S.data.modifier_groups.length) {
             form.appendChild(el('h4', 'Extra\'s'));
             var gwrap = el('div', null, 'checks');
-            S.data.modifier_groups.forEach(function (g) {
+            S.data.modifier_groups.filter(function (g) { return !g.archived_at || p.modifier_group_ids.indexOf(g.id) !== -1; }).forEach(function (g) {
                 var c = input('group', '', { type: 'checkbox' });
                 c.checked = p.modifier_group_ids.indexOf(g.id) !== -1;
                 c.value = g.id;
@@ -301,7 +331,7 @@
                 category_id: parseInt(f.category_id.value, 10),
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
-                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked,
+                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),
@@ -360,8 +390,13 @@
         save.type = 'submit';
         form.appendChild(save);
 
-        S.data.categories.forEach(function (c) {
-            t.body.appendChild(row([swatch(c.color), c.name, c.parent_id ? categoryName(c.parent_id) : '—', c.is_active ? 'ja' : 'nee', button('Bewerken', function () {
+        archivedToggle(b);
+        S.data.categories.filter(function (c) { return S.showArchived || !c.archived_at; }).forEach(function (c) {
+            var acts = el('span', null, 'actions');
+            t.body.appendChild(row([swatch(c.color), c.name, c.parent_id ? categoryName(c.parent_id) : '—', c.archived_at ? 'verwijderd' : (c.is_active ? 'ja' : 'nee'), acts]));
+            acts.appendChild(removeButtons('categories', c, 'Categorie "' + c.name + '"', !!c.archived_at));
+            if (c.archived_at) { return; }
+            acts.insertBefore(button('Bewerken', function () {
                 editing = c;
                 title.textContent = 'Categorie bewerken';
                 name.value = c.name;
@@ -369,7 +404,7 @@
                 color.value = c.color;
                 active.checked = c.is_active;
                 name.focus();
-            }, 'btn-small')]));
+            }, 'btn-small'), acts.firstChild);
         });
         form.addEventListener('submit', function (ev) {
             ev.preventDefault();
@@ -387,10 +422,16 @@
     function renderAreas(b) {
         b.appendChild(el('p', 'Afdelingen bepalen later naar welk keukenscherm of welke printer een product gaat.', 'muted'));
         var t = table(['Naam', 'Actief', '']);
-        S.data.areas.forEach(function (a) {
-            t.body.appendChild(row([a.name, a.is_active ? 'ja' : 'nee', button(a.is_active ? 'Deactiveren' : 'Activeren', function () {
-                api.put('/api/v1/catalog/areas/' + a.id, { name: a.name, sort_order: a.sort_order, is_active: !a.is_active }).then(reload, fail);
-            }, 'btn-small btn-secondary')]));
+        archivedToggle(b);
+        S.data.areas.filter(function (a) { return S.showArchived || !a.archived_at; }).forEach(function (a) {
+            var acts = el('span', null, 'actions');
+            if (!a.archived_at) {
+                acts.appendChild(button(a.is_active ? 'Deactiveren' : 'Activeren', function () {
+                    api.put('/api/v1/catalog/areas/' + a.id, { name: a.name, sort_order: a.sort_order, is_active: !a.is_active }).then(reload, fail);
+                }, 'btn-small btn-secondary'));
+            }
+            acts.appendChild(removeButtons('areas', a, 'Afdeling "' + a.name + '"', !!a.archived_at));
+            t.body.appendChild(row([a.name, a.archived_at ? 'verwijderd' : (a.is_active ? 'ja' : 'nee'), acts]));
         });
         b.appendChild(t.wrap);
         var form = el('form', null, 'form grid-form');
@@ -411,11 +452,15 @@
     function renderModifiers(b) {
         b.appendChild(el('p', 'Voorbeelden: "Cuisson" (verplicht 1 keuze), "Saus" (0–1), "Extra\'s" (0–5, met meerprijs). Koppel groepen aan producten bij het bewerken van een product.', 'muted'));
         var t = table(['Groep', 'Keuzes', 'Min–max', 'Actief', '']);
-        S.data.modifier_groups.forEach(function (g) {
+        archivedToggle(b);
+        S.data.modifier_groups.filter(function (g) { return S.showArchived || !g.archived_at; }).forEach(function (g) {
             var names = g.modifiers.filter(function (m) { return m.status === 'active'; }).map(function (m) {
                 return m.name + (m.price_delta_cents ? ' (+€ ' + euro(m.price_delta_cents) + ')' : '');
             }).join(', ');
-            t.body.appendChild(row([g.name, names, g.min_select + '–' + g.max_select, g.is_active ? 'ja' : 'nee', button('Bewerken', function () { editGroup(g); }, 'btn-small')]));
+            var acts = el('span', null, 'actions');
+            if (!g.archived_at) { acts.appendChild(button('Bewerken', function () { editGroup(g); }, 'btn-small')); }
+            acts.appendChild(removeButtons('modifier-groups', g, 'Groep "' + g.name + '"', !!g.archived_at));
+            t.body.appendChild(row([g.name, names, g.min_select + '–' + g.max_select, g.archived_at ? 'verwijderd' : (g.is_active ? 'ja' : 'nee'), acts]));
         });
         b.appendChild(t.wrap);
         b.appendChild(button('+ Nieuwe groep', function () { editGroup(null); }));

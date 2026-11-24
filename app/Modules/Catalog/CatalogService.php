@@ -26,6 +26,8 @@ final class CatalogService
 
     public function __construct(
         private Database $db,
+        private \App\Modules\Organization\Features $features,
+        private \App\Core\Clock\ClockInterface $clock,
         private CatalogRepository $catalog,
         private OrganizationRepository $organizations,
         private Authorizer $authz,
@@ -47,6 +49,7 @@ final class CatalogService
             'tax_labels' => Vat::LABELS,
             'vat_exempt' => $this->settings->isExempt($ctx->organizationId),
             'member_prices' => (bool) $this->db->query('SELECT member_prices_enabled FROM POS_organizations WHERE id = ?', [$ctx->organizationId])->fetchColumn(),
+            'features' => $this->features->get($ctx->organizationId),
         ];
     }
 
@@ -382,12 +385,17 @@ final class CatalogService
             // Sprint 9: drankkaart (voorverkoop) en alleen tijdens evenementen.
             'is_token_card' => $this->bool($in, $data, 'is_token_card', false),
             'only_in_events' => $this->bool($in, $data, 'only_in_events', false),
+            // Sprint 12 (Q5): lidgeld verlengt het lidmaatschap van het gekozen lid.
+            'is_membership' => $this->bool($in, $data, 'is_membership', false),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];
         $p['allergens'] = $this->allergens($in, $data, 'allergens');
         $in->validate();
 
+        if ($p['is_membership'] && $p['is_token_card']) {
+            throw ValidationException::field('is_membership', 'Een product is lidgeld of een drankkaart, niet allebei.');
+        }
         if ($this->catalog->findCategory($org, (int) $p['category_id']) === null) {
             throw ValidationException::field('category_id', 'Onbekende categorie.');
         }
@@ -500,6 +508,62 @@ final class CatalogService
      *
      * @param callable(): int $fn
      */
+    /**
+     * Sprint 13 (R3): verwijderen. Nooit gebruikt: echt wissen; anders verbergen (terug te halen).
+     *
+     * @return string 'deleted' of 'archived'
+     */
+    public function remove(AuthContext $ctx, string $kind, int $id): string
+    {
+        $this->authz->require($ctx, Permission::CATALOG_MANAGE);
+        $this->requireExists($ctx->organizationId, $kind, $id);
+        try {
+            $this->catalog->hardDelete($ctx->organizationId, $kind, $id);
+            $this->catalog->bumpVersion($ctx->organizationId);
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.deleted', null, $ctx->userId, null, $kind, $id);
+
+            return 'deleted';
+        } catch (\PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+        }
+        $this->mutate($ctx, function () use ($ctx, $kind, $id): int {
+            $this->catalog->setArchived($ctx->organizationId, $kind, $id, \App\Core\Clock\SystemClock::toDb($this->clock->now()));
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.archived', null, $ctx->userId, null, $kind, $id);
+
+            return $id;
+        });
+
+        return 'archived';
+    }
+
+    public function restore(AuthContext $ctx, string $kind, int $id): void
+    {
+        $this->authz->require($ctx, Permission::CATALOG_MANAGE);
+        $this->requireExists($ctx->organizationId, $kind, $id);
+        $this->mutate($ctx, function () use ($ctx, $kind, $id): int {
+            $this->catalog->setArchived($ctx->organizationId, $kind, $id, null);
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.restored', null, $ctx->userId, null, $kind, $id);
+
+            return $id;
+        });
+    }
+
+    private function requireExists(int $org, string $kind, int $id): void
+    {
+        $found = match ($kind) {
+            'product' => $this->catalog->findProduct($org, $id),
+            'category' => $this->catalog->findCategory($org, $id),
+            'modifier-group' => $this->catalog->findModifierGroup($org, $id),
+            'area' => $this->catalog->findArea($org, $id),
+            default => null,
+        };
+        if ($found === null) {
+            throw HttpException::notFound();
+        }
+    }
+
     private function mutate(AuthContext $ctx, callable $fn): int
     {
         return $this->db->transaction(function () use ($ctx, $fn): int {

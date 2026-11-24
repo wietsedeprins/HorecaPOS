@@ -21,6 +21,7 @@ return [
     'Analytics',
     'Stock',
     'Club',
+    'Members',
     'Billing',
     'Platform',
 ];

@@ -21,6 +21,9 @@ final class TrialResetSql
 
     /** Tabellen in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     private const DELETES = [
+        // Sprint 12: logboek van de digitale drankkaart en lidgeld (verwijzen naar tickets).
+        'POS_member_token_movements' => null,
+        'POS_member_fees' => null,
         'POS_print_jobs' => null,
         'POS_stock_movements' => null,
         'POS_ticket_payments' => null,
@@ -96,6 +99,7 @@ final class TrialResetSql
             $out[] = "DELETE FROM $table;";
         }
         $out[] = 'UPDATE POS_stock_items SET on_hand_milli = 0, last_counted_at = NULL;';
+        $out[] = 'UPDATE POS_members SET token_balance = 0;';
         $out[] = "INSERT INTO POS_audit_log (organization_id, location_id, occurred_at, action, details)\n"
             . "    SELECT id, NULL, UTC_TIMESTAMP(3), 'trial.reset', JSON_OBJECT('laatste_proefdag', @laatste_proefdag) FROM POS_organizations;";
         $out[] = 'COMMIT;';

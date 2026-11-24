@@ -27,15 +27,57 @@ final class DeviceAdminService
         private TokenGenerator $tokens,
         private Authorizer $authz,
         private AuditLogger $audit,
+        private \App\Core\Database\Database $db,
+        private \App\Core\Clock\ClockInterface $clock,
     ) {
     }
 
     /** @return list<array<string, mixed>> */
-    public function list(AuthContext $ctx): array
+    public function list(AuthContext $ctx, bool $includeArchived = false): array
     {
         $this->authz->require($ctx, Permission::DEVICES_MANAGE);
 
-        return $this->devices->listForLocations($ctx->organizationId, $ctx->locationsWith(Permission::DEVICES_MANAGE));
+        return $this->devices->listForLocations($ctx->organizationId, $ctx->locationsWith(Permission::DEVICES_MANAGE), $includeArchived);
+    }
+
+    /**
+     * Sprint 13 (R2): verwijderen. Nooit gekoppeld en nergens gebruikt: echt wissen. Anders intrekken
+     * (als dat nog niet gebeurde) en verbergen; bestellingen en tickets van dit toestel blijven kloppen.
+     *
+     * @return string 'deleted' of 'archived'
+     */
+    public function remove(AuthContext $ctx, int $deviceId): string
+    {
+        $device = $this->manageable($ctx, $deviceId);
+        $used = $device['paired_at'] !== null
+            || $this->db->query('SELECT 1 FROM POS_audit_log WHERE organization_id = ? AND actor_device_id = ? LIMIT 1', [$ctx->organizationId, $deviceId])->fetchColumn() !== false;
+        if (!$used) {
+            try {
+                $this->devices->hardDelete($ctx->organizationId, $deviceId);
+                $this->audit->record($ctx->organizationId, 'device.deleted', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId, ['name' => $device['name']]);
+
+                return 'deleted';
+            } catch (\PDOException $e) {
+                if ($e->getCode() !== '23000') {
+                    throw $e;
+                }
+            }
+        }
+        if ($device['status'] !== 'revoked') {
+            $this->devices->revoke($ctx->organizationId, $deviceId);
+        }
+        $this->devices->setArchived($ctx->organizationId, $deviceId, \App\Core\Clock\SystemClock::toDb($this->clock->now()));
+        $this->audit->record($ctx->organizationId, 'device.archived', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId);
+
+        return 'archived';
+    }
+
+    /** Terughalen in de lijst (blijft ingetrokken; opnieuw koppelen met een nieuwe code). */
+    public function restore(AuthContext $ctx, int $deviceId): void
+    {
+        $device = $this->manageable($ctx, $deviceId);
+        $this->devices->setArchived($ctx->organizationId, $deviceId, null);
+        $this->audit->record($ctx->organizationId, 'device.restored', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId);
     }
 
     /** @return array{device_id: int, pairing_code: string, expires_in: int} */

@@ -225,7 +225,7 @@ final class SubscriptionService
                 $this->db->query('UPDATE POS_subscriptions SET payment_failed_at = ? WHERE organization_id = ?', [SystemClock::toDb($this->now()), $org]);
                 $this->notifyOwner($org, 'HorecaPOS: betaling mislukt',
                     "De maandelijkse betaling van je HorecaPOS-abonnement is niet gelukt.\n\nJe kunt HorecaPOS nog " . $this->graceDays()
-                    . " dagen gewoon gebruiken. Kijk in Beheer → Abonnement om opnieuw te betalen:\n" . $this->links->link('/beheer') . "\n");
+                    . " dagen gewoon gebruiken. Kijk in Beheer → Instellingen → Abonnement om opnieuw te betalen:\n" . $this->links->link('/beheer') . "\n");
             }
             $this->audit->record($org, 'billing.payment_' . $status, null, null, null, 'organization', $org, ['payment' => $p['id']]);
         }
@@ -282,7 +282,7 @@ final class SubscriptionService
         $this->notifyOwner($org, 'HorecaPOS: abonnement opgezegd',
             "Je abonnement is opgezegd. Je kunt HorecaPOS gebruiken tot " . $end->format('d/m/Y') . ". Daarna kun je nog "
             . (int) $this->config->get('saas.retention_days', 90) . " dagen je gegevens bekijken en exporteren; daarna worden ze verwijderd.\n\n"
-            . "Bedacht? In Beheer → Abonnement kun je opnieuw starten.\n");
+            . "Bedacht? In Beheer → Instellingen → Abonnement kun je opnieuw starten.\n");
     }
 
     /** Platformbeheer: gratis aan/uit, proef verlengen, blokkeren. */

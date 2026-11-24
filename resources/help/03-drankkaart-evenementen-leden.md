@@ -22,5 +22,20 @@ producten die alleen tijdens het evenement te koop zijn. Zet het evenement op de
 ## Ledenprijzen
 
 Zet de ledenprijzen aan in Beheer → Vereniging en geef per product een ledenprijs. Aan de kassa
-zet de knop **Lid** een bestelling op ledenprijs. Tijdens een evenement gaat de evenementprijs
-voor.
+opent de knop **Lid** het zoekvak: kies het lid (op naam of nummer, of scan de lidkaart). De
+ledenprijs geldt alleen als het lidgeld betaald is. Tijdens een evenement gaat de evenementprijs
+voor. Wie geen ledenlijst bijhoudt, kiest "Lid zonder naam".
+
+## Leden
+
+Beheer → Vereniging → **Leden**: de ledenlijst, met **CSV importeren** (uit Excel) en
+**exporteren**, **lidkaarten afdrukken** (met QR-code) en een overzicht.
+
+- **Lidgeld**: maak een product en vink *Dit is lidgeld* aan. Verkoop het aan de kassa aan het
+  gekozen lid (of maak er meteen een nieuw lid aan): het lidmaatschap loopt dan tot het einde van
+  het seizoen (standaard 31 augustus; in de laatste 60 dagen van het seizoen telt het voor het
+  volgende).
+- **Digitale drankkaart** (aan te zetten bij Leden): een drankkaart die je aan een lid verkoopt,
+  komt als vakjes op het saldo. Bij het afrekenen verschijnt dan **Saldo …**. Het saldo kan nooit
+  onder nul; correcties doe je in Beheer met een reden.
+- Na 2 jaar zonder lidmaatschap worden leden automatisch geanonimiseerd.

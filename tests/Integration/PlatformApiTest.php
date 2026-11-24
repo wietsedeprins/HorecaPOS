@@ -197,4 +197,30 @@ final class PlatformApiTest extends ApiTestCase
         $p = $this->platformLogin();
         self::assertFalse(array_column($p->json('GET', '/api/v1/platform/launch')['data']['checks'], 'ok', 'key')['backup']);
     }
+
+    public function testTestMailReportsTheRealResultAndTheReason(): void
+    {
+        $this->platformUser();
+        $p = $this->platformLogin();
+        $d = $p->json('POST', '/api/v1/platform/launch/test-mail')['data'];
+        self::assertSame(['sent' => true, 'to' => 'wiet@example.test', 'error' => null], $d['test_mail']);
+
+        // De mailserver weigert: niet "verstuurd", maar de reden; het punt blijft rood.
+        $this->db->query('DELETE FROM POS_mail_outbox');
+        $this->mailer->fail = true;
+        $d = $p->json('POST', '/api/v1/platform/launch/test-mail')['data'];
+        self::assertSame([false, 'Testfout'], [$d['test_mail']['sent'], $d['test_mail']['error']]);
+        self::assertFalse(array_column($d['checks'], 'ok', 'key')['mail']);
+        self::assertArrayHasKey('driver', $d['mail']);
+        self::assertStringNotContainsString('password', strtolower((string) json_encode($d['mail'])), 'Geen geheimen');
+
+        // MAIL_DRIVER=log: zeggen dat er niets verstuurd wordt.
+        $this->mailer->fail = false;
+        $this->appConfig = ['mail.driver' => 'log'];
+        $p = $this->platformLogin();
+        $d = $p->json('POST', '/api/v1/platform/launch/test-mail')['data'];
+        self::assertFalse($d['test_mail']['sent']);
+        self::assertStringContainsString('MAIL_DRIVER=log', (string) $d['test_mail']['error']);
+        self::assertFalse(array_column($d['checks'], 'ok', 'key')['mail']);
+    }
 }

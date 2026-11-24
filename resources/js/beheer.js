@@ -40,8 +40,15 @@
         return b;
     }
 
+    /** Sprint 13: verwijderen = echt wissen zonder historiek, anders verbergen. */
+    function removeItem(path, what, reload) {
+        if (!window.confirm(what + ' verwijderen?\n\nWerd er nooit mee gewerkt, dan wordt het echt gewist. Anders verdwijnt het uit de lijsten en van de kassa, en blijven tickets en rapporten kloppen (terug te halen met "Toon verwijderd").')) { return; }
+        api.post(path + '/delete').then(function (r) { ok(r.result === 'deleted' ? what + ' gewist.' : what + ' verborgen (er is historiek).'); reload(); }, fail);
+    }
+    function archivedFlag(bind) { var c = $('[data-bind="' + bind + '"]'); return c && c.checked ? '?archived=1' : ''; }
+
     function loadUsers() {
-        return api.get('/api/v1/users').then(function (d) {
+        return api.get('/api/v1/users' + archivedFlag('users-archived')).then(function (d) {
             var body = $('[data-bind="users"]');
             body.textContent = '';
             d.users.forEach(function (u) {
@@ -52,9 +59,11 @@
                 tr.appendChild(api.el('td', u.has_pin ? 'ja' : 'nee'));
                 // Sprint 9 (B4): vrijwilliger met einddatum.
                 var until = u.valid_until ? new Date(Date.parse(String(u.valid_until).replace(' ', 'T') + 'Z')).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-                tr.appendChild(api.el('td', u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld')));
+                tr.appendChild(api.el('td', u.archived_at ? 'verwijderd' : (u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld'))));
                 var actions = document.createElement('td');
-                if (can('users.manage') && u.id !== state.me.user.id) {
+                if (u.archived_at) {
+                    if (can('users.manage')) { actions.appendChild(button('Terughalen', function () { api.post('/api/v1/users/' + u.id + '/restore').then(function () { ok(u.display_name + ' staat terug in de lijst (nog uitgeschakeld).'); loadUsers(); }, fail); }, 'btn-secondary')); }
+                } else if (can('users.manage') && u.id !== state.me.user.id) {
                     actions.appendChild(button('PIN', function () {
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
@@ -72,8 +81,9 @@
                         }, 'btn-secondary'));
                     }
                     actions.appendChild(u.status === 'active'
-                        ? button('Uitschakelen', function () { api.post('/api/v1/users/' + u.id + '/disable').then(loadUsers, fail); }, 'btn-danger')
+                        ? button('Uitschakelen', function () { api.post('/api/v1/users/' + u.id + '/disable').then(loadUsers, fail); }, 'btn-secondary')
                         : button('Activeren', function () { api.post('/api/v1/users/' + u.id + '/enable').then(loadUsers, fail); }));
+                    actions.appendChild(button('Verwijderen', function () { removeItem('/api/v1/users/' + u.id, u.display_name, loadUsers); }, 'btn-danger'));
                 }
                 tr.appendChild(actions);
                 body.appendChild(tr);
@@ -83,7 +93,7 @@
 
     function loadDevices() {
         if (!can('devices.manage')) { return Promise.resolve(); }
-        return api.get('/api/v1/devices').then(function (d) {
+        return api.get('/api/v1/devices' + archivedFlag('devices-archived')).then(function (d) {
             var body = $('[data-bind="devices"]');
             body.textContent = '';
             var labels = { pending: 'wacht op koppeling', active: 'actief', revoked: 'ingetrokken' };
@@ -91,9 +101,15 @@
                 var tr = document.createElement('tr');
                 tr.appendChild(api.el('td', dev.name + ' · ' + locationName(dev.location_id)));
                 tr.appendChild(api.el('td', dev.type));
-                tr.appendChild(api.el('td', labels[dev.status] || dev.status));
+                tr.appendChild(api.el('td', dev.archived_at ? 'verwijderd' : (labels[dev.status] || dev.status)));
                 tr.appendChild(api.el('td', dev.last_seen_at || '—'));
                 var actions = document.createElement('td');
+                if (dev.archived_at) {
+                    actions.appendChild(button('Terughalen', function () { api.post('/api/v1/devices/' + dev.id + '/restore').then(loadDevices, fail); }, 'btn-secondary'));
+                    tr.appendChild(actions);
+                    body.appendChild(tr);
+                    return;
+                }
                 if (dev.type === 'kds') {
                     actions.appendChild(button('Afdelingen', function () { editDeviceAreas(dev, actions); }));
                 }
@@ -104,6 +120,7 @@
                 } else {
                     actions.appendChild(button('Nieuwe code', function () { api.post('/api/v1/devices/' + dev.id + '/pairing-code').then(showCode, fail).then(loadDevices); }));
                 }
+                actions.appendChild(button('Verwijderen', function () { removeItem('/api/v1/devices/' + dev.id, 'Toestel "' + dev.name + '"', loadDevices); }, 'btn-danger'));
                 tr.appendChild(actions);
                 body.appendChild(tr);
             });
@@ -177,12 +194,35 @@
     // Sprint 11: "? Hulp" opent het artikel bij het actieve tabblad.
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
         devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
-        club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid' };
+        club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
+        settings: 'abonnement-gegevens' };
+
+    // Sprint 13 (R4): hoofdtabbladen met onderdelen. Een onderdeel = een paneel (data-tab/data-panel).
+    function groupOf(name) {
+        var b = $('[data-group] [data-tab="' + name + '"]');
+        return b ? b.closest('[data-group]').getAttribute('data-group') : null;
+    }
+
+    function firstVisible(group) {
+        var b = $$('[data-group="' + group + '"] [data-tab]').filter(function (t) { return !t.hidden; })[0];
+        return b ? b.getAttribute('data-tab') : null;
+    }
+
+    /** Een hoofdtabblad verbergen als geen enkel onderdeel ervan zichtbaar is. */
+    function refreshNav() {
+        $$('[data-main]').forEach(function (m) { m.hidden = firstVisible(m.getAttribute('data-main')) === null; });
+    }
 
     function selectTab(name) {
         var help = $('[data-bind="help-link"]');
         if (help) { help.href = api.base + '/help' + (HELP[name] ? '/' + HELP[name] : ''); }
+        var group = groupOf(name);
         $$('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === name); });
+        $$('[data-main]').forEach(function (m) { m.classList.toggle('active', m.getAttribute('data-main') === group); });
+        // De rij onderdelen alleen tonen bij het actieve hoofdtabblad, en alleen bij meer dan één onderdeel.
+        $$('[data-group]').forEach(function (g) {
+            g.hidden = g.getAttribute('data-group') !== group || g.querySelectorAll('[data-tab]:not([hidden])').length < 2;
+        });
         $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
         api.message(msg, '');
         ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {},
@@ -196,7 +236,13 @@
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
+            settings: function () { if (window.HorecaSettings) { window.HorecaSettings.open(state.me, msg, reloadMe); } },
             billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
+    }
+
+    /** Na het wijzigen van de functies: rechten en functies opnieuw ophalen, op hetzelfde tabblad blijven. */
+    function reloadMe(done) {
+        api.get('/api/v1/auth/me').then(function (me) { start(me, 'settings', done); }, fail);
     }
 
     var afterCodes = null;
@@ -227,7 +273,7 @@
         $('[data-form="mfa-verify"] [name=code]').focus();
     }
 
-    function start(me) {
+    function start(me, tab, done) {
         state.me = me;
         $('[data-bind="mfa-left"]').textContent = me.mfa ? me.mfa.recovery_codes_left : '?';
         state.locations = me.locations;
@@ -241,7 +287,8 @@
         $('[data-tab="terminals"]').hidden = !can('terminals.manage');
         $('[data-tab="analytics"]').hidden = !can('reports.view');
         $('[data-tab="activity"]').hidden = !can('reports.view');
-        $('[data-tab="stock"]').hidden = !can('stock.manage') && !can('reports.view');
+        var features = me.features || {};
+        $('[data-tab="stock"]').hidden = (!can('stock.manage') && !can('reports.view')) || features.stock === false;
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
@@ -250,15 +297,22 @@
         $('[data-tab="billing"]').hidden = !can('organization.manage');
         if (window.HorecaBilling) { window.HorecaBilling.banner(can('organization.manage')); }
         $('[data-tab="start"]').hidden = !canStart;
+        $('[data-tab="settings"]').hidden = !can('organization.manage') && !can('reports.view');
+        refreshNav();
         // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
         api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});
         show('auth');
         // Terug van de betaalpagina van Mollie: meteen het tabblad Abonnement.
         var backFromMollie = can('organization.manage') && new URLSearchParams(window.location.search).get('abonnement') === 'terug';
-        loadRoles().then(function () { selectTab(backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account'))); });
+        var first = tab || (backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account')));
+        loadRoles().then(function () { selectTab(first); if (done) { done(); } });
     }
 
     $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); }); });
+    $$('[data-main]').forEach(function (m) {
+        m.addEventListener('click', function () { var t = firstVisible(m.getAttribute('data-main')); if (t) { selectTab(t); } });
+    });
+    $('[data-action="my-account"]').addEventListener('click', function () { selectTab('account'); });
 
     $('[data-form="login"]').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -294,7 +348,7 @@
         api.post('/api/v1/auth/mfa/recovery-codes', api.formData(ev.target)).then(function (r) {
             ev.target.reset();
             showCodes(r.recovery_codes, function () {
-                api.get('/api/v1/auth/me').then(function (me) { start(me); selectTab('account'); ok('Nieuwe herstelcodes actief; de oude werken niet meer.'); });
+                api.get('/api/v1/auth/me').then(function (me) { start(me, 'account', function () { ok('Nieuwe herstelcodes actief; de oude werken niet meer.'); }); });
             });
         }, function (err) { ev.target.reset(); fail(err); });
     });
@@ -302,6 +356,9 @@
     $('[data-action="logout"]').addEventListener('click', function () {
         api.post('/api/v1/auth/logout').then(function () { state.me = null; show('guest'); }, fail);
     });
+
+    $('[data-bind="users-archived"]').addEventListener('change', loadUsers);
+    $('[data-bind="devices-archived"]').addEventListener('change', loadDevices);
 
     $('[data-form="user-create"]').addEventListener('submit', function (ev) {
         ev.preventDefault();

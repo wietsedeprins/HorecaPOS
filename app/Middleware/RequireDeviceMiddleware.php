@@ -29,7 +29,7 @@ final class RequireDeviceMiddleware implements MiddlewareInterface
         // Sprint 10: abonnement verlopen of opgezegd → de kassa kan niets meer wijzigen (alleen lezen).
         if (!in_array($request->method(), ['GET', 'HEAD'], true) && str_starts_with($request->path(), '/api/v1/pos/')
             && !$this->subscriptions->canWrite((int) $device['organization_id'])) {
-            throw new HttpException(402, 'subscription_inactive', 'Het abonnement van deze vereniging is niet actief. De kassa kan alleen nog lezen; de eigenaar kan het in Beheer → Abonnement in orde brengen.');
+            throw new HttpException(402, 'subscription_inactive', 'Het abonnement van deze vereniging is niet actief. De kassa kan alleen nog lezen; de eigenaar kan het in Beheer → Instellingen → Abonnement in orde brengen.');
         }
 
         return $next($request->withAttribute('device', $device));

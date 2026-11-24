@@ -90,7 +90,7 @@ final class PrintService
         $printer = $route !== null && $route['printer_id'] !== null ? $this->repo->printer($device['organization_id'], $route['printer_id']) : null;
         if ($printer === null || !$printer['is_active']) {
             if ($required) {
-                throw HttpException::conflict('no_printer', 'Dit toestel heeft geen bonprinter. Druk af via de browser of stel een printer in (Beheer → Printers).');
+                throw HttpException::conflict('no_printer', 'Dit toestel heeft geen bonprinter. Druk af via de browser of stel een printer in (Beheer → Toestellen → Printers).');
             }
 
             return null;

@@ -53,6 +53,7 @@ final class CheckoutService
         private TerminalService $terminals,
         private OrganizationSettings $settings,
         private ClubRepository $club,
+        private \App\Modules\Members\MemberCheckout $memberCheckout,
     ) {
     }
 
@@ -179,8 +180,11 @@ final class CheckoutService
                     $payments[$k]['reference'] ??= $tp['provider_reference'];
                 }
             }
+            // Sprint 12: lid van het ticket, saldo, lidgeld (zelfde transactie).
+            $member = $this->memberCheckout->prepareSale($device, $lines, $payments);
             $ticketId = $this->insertTicket($device, $staff, $position, $uuid, 'sale', $businessDate, $lines, $rounding, $payments,
                 $hasDiscount ? $reason : null, $hasDiscount ? $approvedBy : null, null, $session['id']);
+            $this->memberCheckout->afterSale($device, $staff, $ticketId, $member, $lines, $payments, $businessDate);
             foreach ($payments as $p) {
                 if (isset($p['terminal_payment_id'])) {
                     $this->terminals->attach($org, (int) $p['terminal_payment_id'], $ticketId);
@@ -261,9 +265,10 @@ final class CheckoutService
                 }
                 $payments[0]['tokens'] = $info['tokens'];
             }
+            $this->memberCheckout->prepareRefund($org, $original, $payments);
             if ($terminalRefund !== null) {
                 if ($terminalRefund['amount_cents'] !== $amount) {
-                    throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Betaalterminal.');
+                    throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Toestellen → Betaalterminal.');
                 }
                 $payments[0]['terminal_payment_id'] = $terminalRefund['id'];
                 $payments[0]['reference'] = $terminalRefund['provider_reference'];
@@ -273,6 +278,7 @@ final class CheckoutService
                 throw HttpException::conflict('drawer_insufficient', 'Er zit niet genoeg geld in de lade voor deze terugbetaling.');
             }
             $ticketId = $this->insertTicket($device, $staff, $position, $uuid, 'refund', $businessDate, $lines, $amount - $total, $payments, $reason, $approvedBy, $original['id'], $session['id']);
+            $this->memberCheckout->afterRefund($device, $staff, $original, $ticketId, $lines, $payments);
             if ($method === 'cash') {
                 $this->cash->recordTicket($org, $session['id'], 'refund', -$amount, $ticketId, $staff['id']);
             }
@@ -552,7 +558,9 @@ final class CheckoutService
                 }
                 $tokens = $tokenInfo['tokens'];
             }
-            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference, 'terminal_uuid' => $terminalUuid, 'tokens' => $tokens];
+            $payments[$i] = ['method' => $method, 'amount_cents' => $amount, 'tendered_cents' => $tendered, 'change_cents' => null, 'tip_cents' => $tip, 'reference' => $reference, 'terminal_uuid' => $terminalUuid, 'tokens' => $tokens,
+                // Sprint 12 (Q6): vakjes van het saldo van het lid in plaats van de papieren kaart.
+                'from_balance' => $method === 'tokens' && is_array($p) && ($p['from_balance'] ?? false) === true];
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
