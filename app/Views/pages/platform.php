@@ -43,6 +43,8 @@
         <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Abonnement).</p>
         <div data-bind="orgs"></div>
         <div data-bind="support"></div>
+        <h3 class="small-title">Klaar voor de lancering?</h3>
+        <div data-bind="launch"></div>
         <h3 class="small-title">Facturen</h3>
         <div data-bind="invoices"></div>
         <h3 class="small-title">Audit-log platform</h3>

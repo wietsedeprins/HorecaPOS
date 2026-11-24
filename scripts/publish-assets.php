@@ -2,7 +2,7 @@
 <?php
 
 /**
- * Kopieert resources/css, resources/js en resources/app (manifest en iconen) naar public/assets/.
+ * Kopieert resources/css, resources/js, resources/app (manifest en iconen) en resources/img (afbeeldingen startpagina) naar public/assets/.
  * Geen Node.js nodig.
  * Later kan hier minificatie of cache-busting (hash in bestandsnaam) bij komen.
  */
@@ -18,6 +18,7 @@ $map = [
     'resources/css' => ['public/assets/css', '*.css'],
     'resources/js' => ['public/assets/js', '*.js'],
     'resources/app' => ['public/assets/app', '*.{png,svg,webmanifest}'],
+    'resources/img' => ['public/assets/img', '*.{jpg,png,svg,webp}'],
 ];
 $count = 0;
 

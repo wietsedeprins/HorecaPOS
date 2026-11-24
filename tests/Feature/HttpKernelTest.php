@@ -17,7 +17,8 @@ final class HttpKernelTest extends TestCase
 
         self::assertSame(200, $response->status());
         self::assertStringContainsString('<meta name="viewport"', $response->content());
-        self::assertStringContainsString('Welkom bij HorecaPOS', $response->content());
+        self::assertStringContainsString('De kassa voor je vereniging', $response->content());
+        self::assertStringContainsString('<meta name="robots" content="noindex, nofollow">', $response->content(), 'Niet vindbaar tot SITE_PUBLIC=true');
         self::assertMatchesRegularExpression('#/assets/css/app\.css\?v=\d+#', $response->content(), 'Asset-URL met versie (cache-busting na updates)');
         self::assertSame('nosniff', $response->header('x-content-type-options'));
         self::assertSame('DENY', $response->header('x-frame-options'));

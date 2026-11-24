@@ -231,6 +231,33 @@ final class SubscriptionService
         }
     }
 
+    /**
+     * Na een verhuis naar een ander adres (Sprint 11, P4): de webhook van elk lopend Mollie-abonnement
+     * naar het huidige APP_URL zetten, anders meldt Mollie de maandbetalingen nog aan het oude adres.
+     *
+     * @return array{updated: int, failed: list<int>} failed = organisaties waar het niet lukte
+     */
+    public function refreshWebhooks(): array
+    {
+        $url = $this->webhookUrl();
+        if ($url === null) {
+            throw new \RuntimeException('APP_URL moet met https:// beginnen.');
+        }
+        $updated = 0;
+        $failed = [];
+        foreach ($this->db->query('SELECT organization_id, mollie_customer_id, mollie_subscription_id FROM POS_subscriptions
+            WHERE mollie_subscription_id IS NOT NULL AND mollie_customer_id IS NOT NULL AND cancelled_at IS NULL')->fetchAll() as $r) {
+            try {
+                $this->call('PATCH', 'customers/' . $r['mollie_customer_id'] . '/subscriptions/' . $r['mollie_subscription_id'], ['webhookUrl' => $url]);
+                $updated++;
+            } catch (MollieException) {
+                $failed[] = (int) $r['organization_id'];
+            }
+        }
+
+        return ['updated' => $updated, 'failed' => $failed];
+    }
+
     /** Opzeggen: geen nieuwe betalingen; schrijven tot het einde van de betaalde periode, daarna 90 dagen alleen lezen. */
     public function cancel(int $org, int $userId): void
     {

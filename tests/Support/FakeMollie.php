@@ -180,6 +180,14 @@ final class FakeMollie implements HttpTransport
 
             return self::json(201, $this->subscriptions[$id]);
         }
+        if ($method === 'PATCH' && preg_match('#^customers/([^/]+)/subscriptions/([^/]+)$#', $path, $m)) {
+            if (!isset($this->subscriptions[$m[2]]) || $this->subscriptions[$m[2]]['status'] === 'canceled') {
+                return self::json(404, ['status' => 404, 'title' => 'Not Found', 'detail' => 'No subscription exists with token ' . $m[2] . '.']);
+            }
+            $this->subscriptions[$m[2]] = array_merge($this->subscriptions[$m[2]], array_intersect_key($b, array_flip(['webhookUrl', 'description', 'amount', 'interval', 'startDate', 'metadata'])));
+
+            return self::json(200, $this->subscriptions[$m[2]]);
+        }
         if ($method === 'DELETE' && preg_match('#^customers/([^/]+)/subscriptions/([^/]+)$#', $path, $m)) {
             if (!isset($this->subscriptions[$m[2]])) {
                 return self::json(404, ['status' => 404, 'detail' => 'Not found']);

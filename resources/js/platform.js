@@ -125,7 +125,34 @@
         }, function () {});
     }
 
+    /** Sprint 11 (P5): controlelijst; zet zelf niets aan. */
+    function renderLaunch(d) {
+        var box = $('[data-bind="launch"]');
+        box.textContent = '';
+        var ul = el('ul', null, 'launch-list');
+        d.checks.forEach(function (c) {
+            var li = el('li', null, c.ok ? 'ok' : 'todo');
+            li.appendChild(el('strong', (c.ok ? '✔ ' : '✘ ') + c.label));
+            if (c.help) { li.appendChild(el('div', c.help, 'muted small')); }
+            ul.appendChild(li);
+        });
+        box.appendChild(ul);
+        var bar = el('div', null, 'toolbar');
+        bar.appendChild(button('Testmail sturen', 'btn-secondary', function () { api.post('/api/v1/platform/launch/test-mail').then(function (r) { ok('Testmail verstuurd naar je eigen adres.'); renderLaunch(r); }, fail); }));
+        bar.appendChild(button('Back-up gecontroleerd', 'btn-secondary', function () {
+            if (window.confirm('Heb je zelf gecontroleerd dat er een recente back-up van de database is, en weet je hoe je ze terugzet?')) {
+                api.post('/api/v1/platform/launch/backup').then(function (r) { renderLaunch(r); }, fail);
+            }
+        }));
+        box.appendChild(bar);
+        box.appendChild(el('p', 'Nu: zelf aanmelden ' + (d.signup_enabled ? 'AAN' : 'uit') + ', vindbaar voor zoekmachines ' + (d.site_public ? 'AAN' : 'uit') + '.', 'small'));
+        box.appendChild(el('p', d.ready
+            ? 'Alles in orde. Zet in .env SIGNUP_ENABLED=true (zelf aanmelden) en SITE_PUBLIC=true (vindbaar). Dat doe je zelf; HorecaPOS zet niets automatisch aan.'
+            : 'Nog niet klaar: werk eerst de punten met ✘ af.', d.ready ? 'small' : 'muted small'));
+    }
+
     function loadAll() {
+        api.get('/api/v1/platform/launch').then(renderLaunch, function () {});
         loadInvoices();
         api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);
         api.get('/api/v1/platform/audit').then(function (d) {

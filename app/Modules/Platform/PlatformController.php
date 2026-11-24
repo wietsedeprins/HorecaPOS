@@ -20,6 +20,7 @@ final class PlatformController
         private \App\Modules\Billing\InvoiceService $invoices,
         private PlatformAudit $audit,
         private \App\Core\Clock\ClockInterface $clock,
+        private LaunchCheck $launch,
     )
     {
     }
@@ -124,6 +125,24 @@ final class PlatformController
         }
 
         return [$year, $quarter];
+    }
+
+    /** Sprint 11 (P5): klaar voor de lancering? */
+    public function launch(Request $request): JsonResponse
+    {
+        return JsonResponse::data($this->launch->run());
+    }
+
+    public function launchAction(Request $request, string $action): JsonResponse
+    {
+        $user = $request->attribute('platform_user');
+        if ($action === 'test-mail') {
+            $this->launch->testMail(['id' => (int) $user['id'], 'email' => (string) $user['email']]);
+        } else {
+            $this->launch->confirmBackup((int) $user['id']);
+        }
+
+        return JsonResponse::data($this->launch->run());
     }
 
     public function audit(Request $request): JsonResponse

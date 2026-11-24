@@ -168,4 +168,24 @@ final class BillingApiTest extends ApiTestCase
         self::assertSame([], $this->mollie->requests, 'Niets naar Mollie');
         self::assertNotEmpty(Uuid::v7());
     }
+
+    public function testWebhooksOfRunningSubscriptionsFollowANewAddress(): void
+    {
+        $this->setUpClub();
+        $this->owner->json('POST', '/api/v1/billing/start');
+        $this->mollie->pay($this->mollie->lastPaymentId());
+        $this->owner->json('GET', '/api/v1/billing');
+        $sub = (string) array_key_first($this->mollie->subscriptions);
+        self::assertSame('https://app.example.test/api/v1/webhooks/billing', $this->mollie->subscriptions[$sub]['webhookUrl']);
+
+        // Verhuis: nieuw APP_URL → alle lopende abonnementen krijgen de nieuwe webhook.
+        $this->appConfig['app.url'] = 'https://nieuw.example.test';
+        $service = $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Billing\SubscriptionService::class);
+        self::assertSame(['updated' => 1, 'failed' => []], $service->refreshWebhooks());
+        self::assertSame('https://nieuw.example.test/api/v1/webhooks/billing', $this->mollie->subscriptions[$sub]['webhookUrl']);
+
+        $this->appConfig['app.url'] = 'http://onveilig.example.test';
+        $this->expectException(\RuntimeException::class);
+        $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Billing\SubscriptionService::class)->refreshWebhooks();
+    }
 }

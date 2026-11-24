@@ -170,4 +170,31 @@ final class PlatformApiTest extends ApiTestCase
         $other->json('GET', '/api/v1/auth/me');
         self::assertSame(200, $other->status(), 'De andere vereniging werkt gewoon verder');
     }
+
+    public function testLaunchChecklistOnlyReportsAndNeverSwitchesOn(): void
+    {
+        $this->platformUser();
+        $p = $this->platformLogin();
+        $d = $p->json('GET', '/api/v1/platform/launch')['data'];
+        self::assertSame(['seller', 'legal', 'mollie', 'mail', 'https', 'tasks', 'backup'], array_column($d['checks'], 'key'));
+        self::assertFalse($d['ready']);
+        self::assertSame([false, false], [$d['signup_enabled'], $d['site_public']]);
+        $byKey = array_column($d['checks'], null, 'key');
+        self::assertFalse($byKey['legal']['ok'], 'De juridische teksten zijn nog concept');
+        self::assertStringContainsString('voorwaarden', $byKey['legal']['help']);
+
+        // Testmail en back-up bevestigen: die punten worden groen.
+        $d = $p->json('POST', '/api/v1/platform/launch/test-mail')['data'];
+        self::assertSame(['wiet@example.test', 'HorecaPOS: testmail van platformbeheer'], [end($this->mailer->sent)['to'], end($this->mailer->sent)['subject']]);
+        self::assertTrue(array_column($d['checks'], 'ok', 'key')['mail']);
+        $d = $p->json('POST', '/api/v1/platform/launch/backup')['data'];
+        self::assertTrue(array_column($d['checks'], 'ok', 'key')['backup']);
+        self::assertContains('platform.backup_confirmed', $this->db->query('SELECT action FROM POS_platform_audit')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertFalse($d['signup_enabled'], 'Zet niets aan');
+
+        // Na 8 dagen moet de back-up opnieuw bevestigd worden.
+        $this->clock->advance(8 * 86400);
+        $p = $this->platformLogin();
+        self::assertFalse(array_column($p->json('GET', '/api/v1/platform/launch')['data']['checks'], 'ok', 'key')['backup']);
+    }
 }

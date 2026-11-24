@@ -2,6 +2,7 @@
 <header class="topbar">
     <span class="brand"><?= $e($appName) ?> · Beheer</span>
     <span class="topbar-actions" hidden data-when="auth">
+        <a class="btn btn-light" href="help" target="_blank" rel="noopener" data-bind="help-link" title="Hulp bij dit tabblad">? Hulp</a>
         <span data-bind="user-name"></span>
         <button type="button" class="btn btn-light" data-action="logout">Afmelden</button>
     </span>

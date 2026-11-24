@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Modules\System\HealthController;
+use App\Modules\System\HelpController;
 use App\Modules\System\HomeController;
 use App\Modules\System\PagesController;
 
 return static function (Router $router): void {
     $router->get('/', [HomeController::class, '__invoke']);
+    $router->get('/robots.txt', [HomeController::class, 'robots']);
+    $router->get('/help', [HelpController::class, 'index']);
+    $router->get('/help/{slug:[a-z0-9-]+}', [HelpController::class, 'show']);
     $router->get('/beheer', [PagesController::class, 'beheer']);
     $router->get('/koppelen', [PagesController::class, 'koppelen']);
     $router->get('/aanmelden', [PagesController::class, 'aanmelden']);

@@ -26,6 +26,8 @@ return static function (Router $router): void {
     $router->get('/api/v1/platform/invoices', [P::class, 'invoices'], [WriteSession::class, PlatformUser::class]);
     $router->get('/api/v1/platform/invoices/{id:\d+}', [P::class, 'invoice'], [WriteSession::class, PlatformUser::class]);
     $router->post('/api/v1/platform/invoices/{id:\d+}/credit', [P::class, 'credit'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
+    $router->get('/api/v1/platform/launch', [P::class, 'launch'], [WriteSession::class, PlatformUser::class]);
+    $router->post('/api/v1/platform/launch/{action:test-mail|backup}', [P::class, 'launchAction'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
     $router->get('/api/v1/platform/audit', [P::class, 'audit'], [WriteSession::class, PlatformUser::class]);
 
     // Vereniging: toegang voor ondersteuning (eigenaar)
