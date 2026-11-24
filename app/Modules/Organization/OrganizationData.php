@@ -39,7 +39,7 @@ final class OrganizationData
         'POS_product_modifier_groups', 'POS_product_allergens', 'POS_modifier_allergens', 'POS_modifiers', 'POS_modifier_groups',
         'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas', 'POS_user_recovery_codes',
         'POS_user_mfa', 'POS_user_location_roles', 'POS_roles', 'POS_users', 'POS_locations', 'POS_support_grants',
-        'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit',
+        'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit', 'POS_invoices',
     ];
 
     /** Nooit in de export: hele tabellen en kolommen met geheimen. */
@@ -198,8 +198,10 @@ final class OrganizationData
             // binnen één organisatie (samengestelde sleutels: geen verwijzingen naar andere organisaties).
             $this->db->query('SET FOREIGN_KEY_CHECKS = 0');
             try {
+                // Facturen blijven 7 jaar (boekhouding van HorecaPOS), los van de organisatie: momentopname staat erin.
+                $this->db->query('UPDATE POS_invoices SET organization_id = NULL WHERE organization_id = ?', [$org]);
                 foreach (self::TABLES as $table) {
-                    if ($table !== 'POS_platform_audit') {
+                    if (!in_array($table, ['POS_platform_audit', 'POS_invoices'], true)) {
                         $this->db->query("DELETE FROM $table WHERE organization_id = ?", [$org]);
                     }
                 }

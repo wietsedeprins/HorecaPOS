@@ -44,6 +44,8 @@ final class SubscriptionService
         private MailQueue $mail,
         private EmailTokens $links,
         private AuditLogger $audit,
+        private InvoiceService $invoices,
+        private ?\App\Core\Logging\Logger $logger = null,
     ) {
     }
 
@@ -88,6 +90,9 @@ final class SubscriptionService
             'subscribed' => $r['mollie_subscription_id'] !== null && $r['cancelled_at'] === null,
             'cancelled_at' => $r['cancelled_at'],
             'delete_after' => $r['delete_after'],
+            'next_payment' => $r['mollie_subscription_id'] !== null && $r['cancelled_at'] === null && $r['blocked_at'] === null
+                ? ['date' => SystemClock::toDb($periodEnd), 'amount_cents' => (int) $r['price_cents']] : null,
+            'invoicing' => $this->invoices->enabled(),
             'configured' => $this->apiKey() !== '',
             'test_mode' => str_starts_with($this->apiKey(), 'test_'),
             'payments' => array_map(static fn (array $p): array => [
@@ -193,7 +198,7 @@ final class SubscriptionService
         }
         $sub = $this->row($org);
         if ($status === 'paid') {
-            $this->db->transaction(function () use ($org, $p, $sub): void {
+            [$from, $until] = $this->db->transaction(function () use ($org, $p, $sub): array {
                 // Een maand telt vanaf de vervaldag (einde proef of betaalde periode); na een lange onderbreking vanaf nu.
                 $from = $this->periodEnd($sub);
                 if ($from < $this->now()->modify('-' . $this->graceDays() . ' days')) {
@@ -206,7 +211,15 @@ final class SubscriptionService
                     $this->createMollieSubscription($org, (string) $p['customerId'], $p['mandateId'] ?? null, $until);
                 }
                 $this->audit->record($org, 'billing.paid', null, null, null, 'organization', $org, ['payment' => $p['id'], 'paid_until' => SystemClock::toDb($until)]);
+
+                return [$from, $until];
             });
+            // Factuur (Sprint 11) na de betaling: een fout hier maakt de betaling niet ongedaan.
+            try {
+                $this->invoices->forPayment($org, (string) $p['id'], MollieClient::cents($p['amount'] ?? null), $from, $until);
+            } catch (\Throwable $e) {
+                $this->logger?->error('Factuur niet aangemaakt', ['organization_id' => $org, 'payment' => (string) $p['id'], 'error' => $e::class]);
+            }
         } elseif (in_array($status, ['failed', 'expired', 'canceled'], true)) {
             if (($p['sequenceType'] ?? '') === 'recurring') {
                 $this->db->query('UPDATE POS_subscriptions SET payment_failed_at = ? WHERE organization_id = ?', [SystemClock::toDb($this->now()), $org]);

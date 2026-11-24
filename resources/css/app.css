@@ -722,3 +722,23 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 /* Vinkje met tekst die over meerdere regels loopt (aanmelden) */
 .form label.check { display: flex; gap: .5rem; align-items: flex-start; }
 .form label.check input { flex: none; margin-top: .2rem; }
+
+/* Sprint 11: factuur (scherm en afdruk) */
+.invoice { background: #fff; color: #111; max-width: 52rem; margin: 1rem auto; padding: 2rem; border: 1px solid var(--border, #ddd); border-radius: 12px; }
+.invoice-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.invoice-head h1 { margin: 0; }
+.invoice-meta { text-align: right; }
+.invoice-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; margin: 2rem 0; }
+.invoice-label { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #555; margin-bottom: .25rem; }
+.invoice-lines .num, .invoice-totals .num { text-align: right; white-space: nowrap; }
+.invoice-totals { margin: 1rem 0 0 auto; min-width: 16rem; border-collapse: collapse; }
+.invoice-totals td { padding: .3rem .5rem; }
+.invoice-total td { font-weight: 700; border-top: 2px solid #111; }
+.invoice-note { margin-top: 1rem; }
+@media (max-width: 760px) { .invoice { padding: 1rem; } .invoice-meta { text-align: left; } }
+@media print {
+    .no-print, .topbar { display: none !important; }
+    body { background: #fff !important; }
+    .container { padding: 0 !important; max-width: none !important; }
+    .invoice { border: 0; margin: 0; padding: 0; max-width: none; }
+}
