@@ -1449,6 +1449,7 @@
                 if (p.method === 'cash') { return { method: 'cash', tendered_cents: p.tendered_cents }; }
                 var out = { method: p.method, amount_cents: p.amount_cents, tip_cents: p.tip_cents || 0, reference: p.reference };
                 if (p.terminal_payment_uuid) { out.terminal_payment_uuid = p.terminal_payment_uuid; }
+                if (p.from_balance) { out.from_balance = true; } // Sprint 12: saldo van het lid, niet de papieren kaart
                 return out;
             })
         };
@@ -1673,8 +1674,8 @@
         fillTicket(t);
         showFloor();
         var methods = [];
-        t.payments.forEach(function (p) { var m = receipt.methods[p.method]; if (methods.indexOf(m) === -1) { methods.push(m); } });
-        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + (t.tip_cents ? ' + fooi ' + api.euro(t.tip_cents) : '') + ' · ' + methods.join(' + ') + ' · ticket #' + t.number;
+        t.payments.forEach(function (p) { var m = p.from_balance ? 'Saldo lid' : receipt.methods[p.method]; if (methods.indexOf(m) === -1) { methods.push(m); } });
+        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + (t.tip_cents ? ' + fooi ' + api.euro(t.tip_cents) : '') + ' · ' + methods.join(' + ') + ' · ticket #' + t.number + (t.member_number ? ' · lid nr ' + t.member_number : '');
         var change = t.payments.filter(function (p) { return p.method === 'cash' && p.change_cents; })[0];
         $('[data-bind="paid-change-box"]').hidden = !change;
         $('[data-bind="paid-change"]').textContent = change ? api.euro(change.change_cents) : '';

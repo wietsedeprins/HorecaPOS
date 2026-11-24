@@ -14,6 +14,7 @@
         d.cards.forEach(function (c) {
             var card = el('div', null, 'member-card');
             var txt = el('div', null, 'member-card-text');
+            txt.appendChild(el('div', d.organization, 'member-card-org'));
             txt.appendChild(el('strong', c.first_name + ' ' + c.last_name));
             txt.appendChild(el('div', 'Lidnummer ' + c.number));
             txt.appendChild(el('div', 'Lid tot ' + day(c.valid_until)));

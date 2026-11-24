@@ -799,3 +799,4 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .member-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .member-scan { width: 100%; max-height: 40vh; border-radius: 8px; background: #000; margin-top: .5rem; }
 .search-input { width: 100%; }
+.member-card-org { font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; color: #14532d; font-weight: 700; }

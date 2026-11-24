@@ -100,7 +100,7 @@ final class MembersController
         $raw = $request->all()['ids'] ?? [];
         $ids = is_array($raw) ? array_values(array_filter($raw, 'is_int')) : [];
 
-        return JsonResponse::data(['cards' => $this->members->cards($ctx->organizationId, (int) $ctx->userId, $ids)]);
+        return JsonResponse::data(['organization' => $this->members->organizationName($ctx->organizationId), 'cards' => $this->members->cards($ctx->organizationId, (int) $ctx->userId, $ids)]);
     }
 
     public function correct(Request $request, string $id): JsonResponse

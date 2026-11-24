@@ -456,6 +456,12 @@ final class MemberService
         return [" AND (first_name LIKE ? OR last_name LIKE ? OR CONCAT(first_name, ' ', last_name) LIKE ? OR CONCAT(last_name, ' ', first_name) LIKE ?)", [$like, $like, $like, $like]];
     }
 
+    /** Naam op de lidkaart: de naam op het ticket, anders de naam van de organisatie. */
+    public function organizationName(int $org): string
+    {
+        return (string) $this->db->query('SELECT COALESCE(receipt_name, name) FROM POS_organizations WHERE id = ?', [$org])->fetchColumn();
+    }
+
     public function today(): string
     {
         return $this->clock->now()->setTimezone(new DateTimeZone('Europe/Brussels'))->format('Y-m-d');
