@@ -29,6 +29,7 @@ final class TaskRunner
         private MailQueue $mail,
         private BillingReminders $reminders,
         private Logger $logger,
+        private \App\Modules\Members\MemberService $members,
     ) {
     }
 
@@ -69,7 +70,7 @@ final class TaskRunner
         return $stmt->rowCount() === 1;
     }
 
-    /** Opruimen: verlopen e-maillinks, oude e-mails in de wachtrij, oude aanmeldpogingen. @return int verwijderde rijen */
+    /** Opruimen: verlopen e-maillinks, oude e-mails in de wachtrij, oude aanmeldpogingen, leden na de bewaartermijn (Sprint 12). @return int rijen */
     private function cleanup(): int
     {
         $now = $this->clock->now();
@@ -77,6 +78,7 @@ final class TaskRunner
         $n += $this->db->query("DELETE FROM POS_mail_outbox WHERE status IN ('sent', 'failed') AND created_at < ?", [SystemClock::toDb($now->modify('-30 days'))])->rowCount();
         $n += $this->db->query("UPDATE POS_mail_outbox SET body = '' WHERE status = 'failed' AND body <> ''")->rowCount();
         $n += $this->db->query('DELETE FROM POS_auth_throttle WHERE updated_at < ? AND (locked_until IS NULL OR locked_until < ?)', [SystemClock::toDb($now->modify('-7 days')), SystemClock::toDb($now)])->rowCount();
+        $n += $this->members->applyRetention();
 
         return $n;
     }

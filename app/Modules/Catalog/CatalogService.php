@@ -382,12 +382,17 @@ final class CatalogService
             // Sprint 9: drankkaart (voorverkoop) en alleen tijdens evenementen.
             'is_token_card' => $this->bool($in, $data, 'is_token_card', false),
             'only_in_events' => $this->bool($in, $data, 'only_in_events', false),
+            // Sprint 12 (Q5): lidgeld verlengt het lidmaatschap van het gekozen lid.
+            'is_membership' => $this->bool($in, $data, 'is_membership', false),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];
         $p['allergens'] = $this->allergens($in, $data, 'allergens');
         $in->validate();
 
+        if ($p['is_membership'] && $p['is_token_card']) {
+            throw ValidationException::field('is_membership', 'Een product is lidgeld of een drankkaart, niet allebei.');
+        }
         if ($this->catalog->findCategory($org, (int) $p['category_id']) === null) {
             throw ValidationException::field('category_id', 'Onbekende categorie.');
         }

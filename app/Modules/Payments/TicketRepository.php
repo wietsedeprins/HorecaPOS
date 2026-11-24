@@ -77,8 +77,9 @@ final class TicketRepository
     public function insertPayment(int $org, int $ticketId, array $p): void
     {
         $this->db->query(
-            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tokens, tendered_cents, change_cents, tip_cents, reference, terminal_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['method'] === 'tokens' ? (int) ($p['tokens'] ?? 0) : null, $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference'], $p['terminal_payment_id'] ?? null],
+            'INSERT INTO POS_ticket_payments (organization_id, ticket_id, method, amount_cents, tokens, member_id, tendered_cents, change_cents, tip_cents, reference, terminal_payment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $ticketId, $p['method'], $p['amount_cents'], $p['method'] === 'tokens' ? (int) ($p['tokens'] ?? 0) : null, $p['method'] === 'tokens' ? ($p['member_id'] ?? null) : null,
+                $p['tendered_cents'], $p['change_cents'], $p['tip_cents'], $p['reference'], $p['terminal_payment_id'] ?? null],
         );
     }
 
@@ -98,6 +99,13 @@ final class TicketRepository
         $row = $this->db->query('SELECT * FROM POS_tickets WHERE organization_id = ? AND id = ?', [$org, $id])->fetch();
 
         return $row === false ? null : $this->cast($row);
+    }
+
+    public function memberNumber(int $org, int $memberId): ?int
+    {
+        $n = $this->db->query('SELECT number FROM POS_members WHERE organization_id = ? AND id = ?', [$org, $memberId])->fetchColumn();
+
+        return $n === false ? null : (int) $n;
     }
 
     /** @return array<string, mixed>|null */
@@ -143,7 +151,8 @@ final class TicketRepository
             'tendered_cents' => $r['tendered_cents'] !== null ? (int) $r['tendered_cents'] : null,
             'change_cents' => $r['change_cents'] !== null ? (int) $r['change_cents'] : null,
             'tip_cents' => (int) $r['tip_cents'], 'reference' => $r['reference'],
-        ] + ($r['method'] === 'tokens' ? ['tokens' => (int) $r['tokens']] : []), $this->db->query('SELECT method, amount_cents, tokens, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
+        ] + ($r['method'] === 'tokens' ? ['tokens' => (int) $r['tokens']] : []) + ($r['member_id'] !== null ? ['from_balance' => true] : []),
+            $this->db->query('SELECT method, amount_cents, tokens, member_id, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
     }
 
     /**

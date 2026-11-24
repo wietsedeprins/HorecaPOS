@@ -30,7 +30,7 @@ final class TenantIsolationTest extends ApiTestCase
         'z' => 'POS_z_reports', 'jobs' => 'POS_print_jobs', 'printers' => 'POS_printers', 'terminals' => 'POS_payment_terminals',
         'terminal-payments' => 'POS_terminal_payments', 'cash-categories' => 'POS_cash_categories', 'events' => 'POS_events',
         'costs' => 'POS_event_costs', 'tables' => 'POS_tables', 'catalog/areas' => 'POS_production_areas', 'floor/areas' => 'POS_floor_areas',
-        'orders' => 'POS_orders', 'invoices' => 'POS_invoices',
+        'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
     ];
 
     /** @var array<string, int|string> */
@@ -57,6 +57,8 @@ final class TenantIsolationTest extends ApiTestCase
         $owner->json('POST', "/api/v1/events/$event/costs$q", ['amount_cents' => 4000, 'description' => 'Traiteur Alfa']);
         $owner->json('POST', '/api/v1/club/cash-categories' . $q, ['name' => 'Sponsoring Alfa', 'direction' => 'in']);
         $staff = $this->createUser($org, $o['location'], 'manager', 'Kassa Alfa', null, '5937');
+        $owner->json('POST', '/api/v1/members', ['first_name' => 'Jan', 'last_name' => 'Alfaman', 'email' => 'jan@alfa.example', 'valid_until' => '2027-08-31']);
+        self::assertSame(201, $owner->status(), $owner->last->content());
         $code = $owner->json('POST', '/api/v1/devices', ['location_id' => $o['location'], 'name' => 'Toog Alfa', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('198.51.100.42');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);

@@ -49,6 +49,8 @@ final class TicketView
             'issued_at' => $t['issued_at'],
             'issued_by' => $user !== false ? $user : null,
             'refund_of' => $refundOf !== null ? ['id' => $refundOf['id'], 'number' => $refundOf['number']] : null,
+            // Sprint 12: alleen het lidnummer, geen naam (het ticket kan bij iemand anders terechtkomen).
+            'member_number' => ($t['member_id'] ?? null) !== null ? (int) $this->tickets->memberNumber($org, (int) $t['member_id']) : null,
             'header' => [
                 'name' => $ticketName, 'legal_name' => $header['legal_name'] !== $ticketName ? $header['legal_name'] : null, 'vat_number' => $exempt ? null : $header['vat_number'],
                 'location' => $header['location_name'], 'street' => $header['street'], 'postal_code' => $header['postal_code'], 'city' => $header['city'],

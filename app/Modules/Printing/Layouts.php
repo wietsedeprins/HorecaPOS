@@ -90,6 +90,9 @@ final class Layouts
         if ($t['issued_by']) {
             $p->text('Bediend door ' . $t['issued_by']);
         }
+        if (($t['member_number'] ?? null) !== null) {
+            $p->text('Lid nr ' . $t['member_number']);
+        }
         $p->align('left')->rule();
         foreach ($t['lines'] as $l) {
             $p->row($l['quantity'] . 'x ' . trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')) . rtrim(' ' . $l['tax_label']), self::euro($l['gross_cents']));
@@ -112,7 +115,7 @@ final class Layouts
             $p->row('Afronding cash', self::euro($t['rounding_cents']))->bold()->row('Te betalen', self::euro($t['paid_cents']))->bold(false);
         }
         foreach ($t['payments'] as $pay) {
-            $p->row((self::METHODS[$pay['method']] ?? $pay['method']) . (isset($pay['tokens']) ? ' (' . $pay['tokens'] . ' vakjes)' : ''), self::euro($pay['amount_cents']));
+            $p->row((($pay['from_balance'] ?? false) ? 'Saldo lid' : (self::METHODS[$pay['method']] ?? $pay['method'])) . (isset($pay['tokens']) ? ' (' . $pay['tokens'] . ' vakjes)' : ''), self::euro($pay['amount_cents']));
             if ($pay['method'] === 'cash' && $pay['tendered_cents'] !== null) {
                 $p->row('  gegeven', self::euro($pay['tendered_cents']))->row('  terug', self::euro((int) $pay['change_cents']));
             }

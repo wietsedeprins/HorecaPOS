@@ -117,6 +117,7 @@ final class DeviceCatalog
                 'modifier_group_ids' => array_values(array_filter($p['modifier_group_ids'], static fn (int $id): bool => isset($groups[$id]))),
                 'allergens' => $p['allergens'],
                 'is_token_card' => $p['is_token_card'],
+                'is_membership' => $p['is_membership'] ?? false,
             ];
         }
 

@@ -30,7 +30,7 @@ final class OrganizationData
 {
     /** Tabellen met organization_id, in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     public const TABLES = [
-        'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
+        'POS_member_token_movements', 'POS_member_fees', 'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
         'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_order_line_modifiers',
         'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_order_events', 'POS_orders', 'POS_z_reports',
         'POS_fiscal_journal', 'POS_journal_heads', 'POS_stock_items', 'POS_event_prices', 'POS_event_costs', 'POS_events',
@@ -39,7 +39,7 @@ final class OrganizationData
         'POS_product_modifier_groups', 'POS_product_allergens', 'POS_modifier_allergens', 'POS_modifiers', 'POS_modifier_groups',
         'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas', 'POS_user_recovery_codes',
         'POS_user_mfa', 'POS_user_location_roles', 'POS_roles', 'POS_users', 'POS_locations', 'POS_support_grants',
-        'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit', 'POS_invoices',
+        'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit', 'POS_invoices', 'POS_members',
     ];
 
     /** Nooit in de export: hele tabellen en kolommen met geheimen. */
@@ -47,6 +47,7 @@ final class OrganizationData
     private const SKIP_COLUMNS = [
         'POS_users' => ['password_hash', 'pin_hash'],
         'POS_devices' => ['token_hash', 'pairing_code_hash'],
+        'POS_members' => ['card_token_hash', 'card_token_encrypted'],
         'POS_payment_providers' => ['api_key_encrypted', 'affiliate_key_encrypted', 'webhook_token_encrypted', 'webhook_token_hash'],
         'POS_mail_outbox' => ['body'],
     ];
@@ -146,6 +147,7 @@ final class OrganizationData
                 $this->deleteForOrg($table, $org);
             }
             $this->db->query('UPDATE POS_stock_items SET on_hand_milli = 0, last_counted_at = NULL WHERE organization_id = ?', [$org]);
+            $this->db->query('UPDATE POS_members SET token_balance = 0 WHERE organization_id = ?', [$org]);
             $this->audit->record($org, 'organization.reset', null, $userId, null, 'organization', $org);
         });
     }
