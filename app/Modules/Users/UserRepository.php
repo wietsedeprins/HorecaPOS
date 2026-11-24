@@ -43,12 +43,12 @@ final class UserRepository
     }
 
     /** @return list<array<string, mixed>> zonder hashes */
-    public function listForOrganization(int $organizationId): array
+    public function listForOrganization(int $organizationId, bool $includeArchived = false): array
     {
         $users = $this->db->query(
-            "SELECT id, display_name, full_name, email, status, last_login_at, created_at, valid_until,
+            "SELECT id, display_name, full_name, email, status, last_login_at, created_at, valid_until, archived_at,
                     password_hash IS NOT NULL AS has_password, pin_hash IS NOT NULL AS has_pin
-               FROM POS_users WHERE organization_id = ? AND status <> 'anonymized' ORDER BY display_name, id",
+               FROM POS_users WHERE organization_id = ? AND status <> 'anonymized'" . ($includeArchived ? '' : ' AND archived_at IS NULL') . ' ORDER BY display_name, id',
             [$organizationId],
         )->fetchAll();
         $assignments = $this->db->query(
@@ -153,6 +153,48 @@ final class UserRepository
         }
 
         return $row;
+    }
+
+    /** Sprint 13: deed deze gebruiker ooit iets (aanmelden, bestellen, afrekenen, lade, beheer)? */
+    public function hasHistory(int $org, int $id): bool
+    {
+        foreach ([
+            'SELECT 1 FROM POS_audit_log WHERE organization_id = ? AND actor_user_id = ? LIMIT 1',
+            'SELECT 1 FROM POS_tickets WHERE organization_id = ? AND issued_by_user_id = ? LIMIT 1',
+            'SELECT 1 FROM POS_orders WHERE organization_id = ? AND opened_by_user_id = ? LIMIT 1',
+            'SELECT 1 FROM POS_cash_sessions WHERE organization_id = ? AND opened_by_user_id = ? LIMIT 1',
+        ] as $sql) {
+            if ($this->db->query($sql, [$org, $id])->fetchColumn() !== false) {
+                return true;
+            }
+        }
+
+        return $this->db->query('SELECT last_login_at FROM POS_users WHERE organization_id = ? AND id = ?', [$org, $id])->fetchColumn() !== null;
+    }
+
+    /** Echt wissen (alleen zonder historiek); een verwijzing elders laat de database weigeren (23000). */
+    public function hardDelete(int $org, int $id): void
+    {
+        $this->db->transaction(function () use ($org, $id): void {
+            $this->db->query('DELETE FROM POS_email_tokens WHERE user_id = ?', [$id]);
+            $this->db->query('DELETE FROM POS_user_recovery_codes WHERE organization_id = ? AND user_id = ?', [$org, $id]);
+            $this->db->query('DELETE FROM POS_user_mfa WHERE organization_id = ? AND user_id = ?', [$org, $id]);
+            $this->db->query('DELETE FROM POS_user_location_roles WHERE organization_id = ? AND user_id = ?', [$org, $id]);
+            $this->db->query('DELETE FROM POS_users WHERE organization_id = ? AND id = ?', [$org, $id]);
+        });
+    }
+
+    /** Verbergen: uitgeschakeld, overal afgemeld, weg uit de lijsten; historiek blijft. */
+    public function archive(int $org, int $id): void
+    {
+        $now = SystemClock::toDb($this->clock->now());
+        $this->db->query("UPDATE POS_users SET status = IF(status = 'anonymized', status, 'disabled'), disabled_at = COALESCE(disabled_at, ?), archived_at = ?, session_version = session_version + 1
+            WHERE organization_id = ? AND id = ?", [$now, $now, $org, $id]);
+    }
+
+    public function unarchive(int $org, int $id): void
+    {
+        $this->db->query('UPDATE POS_users SET archived_at = NULL WHERE organization_id = ? AND id = ?', [$org, $id]);
     }
 
     public function setStatus(int $organizationId, int $id, string $status): void

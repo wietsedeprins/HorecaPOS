@@ -33,7 +33,7 @@ final class CatalogRepository
     public function areas(int $organizationId): array
     {
         return $this->ints($this->db->query(
-            'SELECT id, name, sort_order, is_active FROM POS_production_areas WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, name, sort_order, is_active, archived_at FROM POS_production_areas WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'sort_order'], ['is_active']);
     }
@@ -69,7 +69,7 @@ final class CatalogRepository
     public function categories(int $organizationId): array
     {
         return $this->ints($this->db->query(
-            'SELECT id, parent_id, name, color, sort_order, is_active FROM POS_categories WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, parent_id, name, color, sort_order, is_active, archived_at FROM POS_categories WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'parent_id', 'sort_order'], ['is_active']);
     }
@@ -355,7 +355,7 @@ final class CatalogRepository
         )->fetchAll(), ['product_id', 'group_id']);
         $productAllergens = $this->db->query('SELECT product_id, allergen, level FROM POS_product_allergens WHERE organization_id = ?', [$organizationId])->fetchAll();
         $groups = $this->ints($this->db->query(
-            'SELECT id, name, prompt, min_select, max_select, sort_order, is_active FROM POS_modifier_groups WHERE organization_id = ? ORDER BY sort_order, name',
+            'SELECT id, name, prompt, min_select, max_select, sort_order, is_active, archived_at FROM POS_modifier_groups WHERE organization_id = ? ORDER BY sort_order, name',
             [$organizationId],
         )->fetchAll(), ['id', 'min_select', 'max_select', 'sort_order'], ['is_active']);
         $modifiers = $this->ints($this->db->query(
@@ -430,5 +430,54 @@ final class CatalogRepository
         }
 
         return $rows;
+    }
+
+    /**
+     * Sprint 13 (R3): echt wissen met alles wat er rechtstreeks bij hoort. Staat het onderdeel al op
+     * een bestelling, keukenbon, voorraadbeweging of (voor een categorie) bevat het nog producten,
+     * dan weigert de database (23000) en wordt alles teruggedraaid.
+     */
+    public function hardDelete(int $org, string $kind, int $id): void
+    {
+        $this->db->transaction(function () use ($org, $kind, $id): void {
+            $q = fn (string $sql) => $this->db->query($sql, [$org, $id]);
+            switch ($kind) {
+                case 'product':
+                    $q('DELETE FROM POS_variant_location_settings WHERE organization_id = ? AND variant_id IN (SELECT id FROM POS_product_variants WHERE product_id = ?)');
+                    $q('DELETE FROM POS_event_prices WHERE organization_id = ? AND variant_id IN (SELECT id FROM POS_product_variants WHERE product_id = ?)');
+                    $q('DELETE FROM POS_product_allergens WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_product_modifier_groups WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_stock_items WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_product_variants WHERE organization_id = ? AND product_id = ?');
+                    $q('DELETE FROM POS_products WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'category':
+                    $q('DELETE FROM POS_categories WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'modifier-group':
+                    $q('DELETE FROM POS_modifier_allergens WHERE organization_id = ? AND modifier_id IN (SELECT id FROM POS_modifiers WHERE group_id = ?)');
+                    $q('DELETE FROM POS_modifiers WHERE organization_id = ? AND group_id = ?');
+                    $q('DELETE FROM POS_product_modifier_groups WHERE organization_id = ? AND group_id = ?');
+                    $q('DELETE FROM POS_modifier_groups WHERE organization_id = ? AND id = ?');
+                    break;
+                case 'area':
+                    $q('DELETE FROM POS_device_production_areas WHERE organization_id = ? AND production_area_id = ?');
+                    $q('DELETE FROM POS_print_routes WHERE organization_id = ? AND production_area_id = ?');
+                    $q('DELETE FROM POS_production_areas WHERE organization_id = ? AND id = ?');
+                    break;
+            }
+        });
+    }
+
+    /** Verbergen (of terughalen). Producten gebruiken hun bestaande status "gearchiveerd". */
+    public function setArchived(int $org, string $kind, int $id, ?string $at): void
+    {
+        if ($kind === 'product') {
+            $this->setProductStatus($org, $id, $at !== null ? 'archived' : 'active');
+
+            return;
+        }
+        $table = ['category' => 'POS_categories', 'modifier-group' => 'POS_modifier_groups', 'area' => 'POS_production_areas'][$kind];
+        $this->db->query("UPDATE $table SET archived_at = ?, is_active = ? WHERE organization_id = ? AND id = ?", [$at, (int) ($at === null), $org, $id]);
     }
 }

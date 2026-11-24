@@ -40,8 +40,9 @@ final class ClubService
     public function settings(int $org, int $loc): array
     {
         return [
-            'token_value_cents' => $this->club->tokenValue($org, $loc),
+            'token_value_cents' => $this->club->configuredTokenValue($org, $loc),
             'member_prices_enabled' => $this->club->memberPricesEnabled($org),
+            'features' => ['tokens' => $this->club->featureOn($org, 'feature_tokens'), 'events' => $this->club->featureOn($org, 'feature_events'), 'members' => $this->club->featureOn($org, 'feature_members')],
             'categories' => $this->categories($org, false),
         ];
     }

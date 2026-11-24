@@ -501,7 +501,8 @@
     function membersOn() {
         var c = state.catalog;
         if (!c) { return false; }
-        return !!(c.member_prices || (c.members && c.members.digital) || (c.products || []).some(function (p) { return p.is_membership; }));
+        var members = !!(c.members && c.members.enabled);
+        return !!(c.member_prices || (members && (c.members.digital || (c.products || []).some(function (p) { return p.is_membership; }))));
     }
 
     function priceOf(variant) {

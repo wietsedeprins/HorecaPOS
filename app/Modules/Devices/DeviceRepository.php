@@ -66,15 +66,15 @@ final class DeviceRepository
      * @param list<int> $locationIds
      * @return list<array<string, mixed>>
      */
-    public function listForLocations(int $organizationId, array $locationIds): array
+    public function listForLocations(int $organizationId, array $locationIds, bool $includeArchived = false): array
     {
         if ($locationIds === []) {
             return [];
         }
         $in = implode(',', array_fill(0, count($locationIds), '?'));
         $rows = $this->db->query(
-            "SELECT id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at
-               FROM POS_devices WHERE organization_id = ? AND location_id IN ($in) ORDER BY location_id, name, id",
+            "SELECT id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at, archived_at
+               FROM POS_devices WHERE organization_id = ? AND location_id IN ($in)" . ($includeArchived ? '' : ' AND archived_at IS NULL') . ' ORDER BY location_id, name, id',
             array_merge([$organizationId], $locationIds),
         )->fetchAll();
 
@@ -139,5 +139,19 @@ final class DeviceRepository
             return;
         }
         $this->db->query('UPDATE POS_devices SET last_seen_at = ? WHERE id = ?', [SystemClock::toDb($now), $id]);
+    }
+
+    /** Sprint 13: echt wissen (nooit gekoppeld); een verwijzing elders laat de database weigeren (23000). */
+    public function hardDelete(int $org, int $id): void
+    {
+        $this->db->transaction(function () use ($org, $id): void {
+            $this->db->query('DELETE FROM POS_device_production_areas WHERE organization_id = ? AND device_id = ?', [$org, $id]);
+            $this->db->query('DELETE FROM POS_devices WHERE organization_id = ? AND id = ?', [$org, $id]);
+        });
+    }
+
+    public function setArchived(int $org, int $id, ?string $at): void
+    {
+        $this->db->query('UPDATE POS_devices SET archived_at = ? WHERE organization_id = ? AND id = ?', [$at, $org, $id]);
     }
 }

@@ -33,6 +33,14 @@ final class ClubRepository
         return $v === false || $v === null ? null : (int) $v;
     }
 
+    /** De ingestelde vakjeswaarde, ook als de drankkaart uit staat (voor de instellingen in Beheer). */
+    public function configuredTokenValue(int $org, int $locationId): ?int
+    {
+        $v = $this->db->query('SELECT token_value_cents FROM POS_locations WHERE organization_id = ? AND id = ?', [$org, $locationId])->fetchColumn();
+
+        return $v === false || $v === null ? null : (int) $v;
+    }
+
     public function featureOn(int $org, string $column): bool
     {
         if (!in_array($column, ['feature_tokens', 'feature_members', 'feature_events', 'feature_stock'], true)) {

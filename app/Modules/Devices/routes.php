@@ -16,4 +16,6 @@ return static function (Router $router): void {
     $router->post('/api/v1/devices', [D::class, 'store'], $write);
     $router->post('/api/v1/devices/{id:\d+}/pairing-code', [D::class, 'pairingCode'], $write);
     $router->post('/api/v1/devices/{id:\d+}/revoke', [D::class, 'revoke'], $write);
+    $router->post('/api/v1/devices/{id:\d+}/delete', [D::class, 'remove'], $write);
+    $router->post('/api/v1/devices/{id:\d+}/restore', [D::class, 'restore'], $write);
 };

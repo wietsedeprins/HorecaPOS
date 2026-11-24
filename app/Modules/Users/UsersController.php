@@ -20,7 +20,7 @@ final class UsersController
 
     public function index(Request $request): JsonResponse
     {
-        return JsonResponse::data(['users' => $this->users->list($this->ctx($request))]);
+        return JsonResponse::data(['users' => $this->users->list($this->ctx($request), $request->query('archived') === '1')]);
     }
 
     public function store(Request $request): JsonResponse
@@ -113,6 +113,19 @@ final class UsersController
         $this->mfa->reset($this->ctx($request), (int) $id);
 
         return JsonResponse::data(['mfa' => 'reset']);
+    }
+
+    /** Sprint 13: verwijderen (echt wissen of verbergen) en terughalen. */
+    public function remove(Request $request, string $id): JsonResponse
+    {
+        return JsonResponse::data(['result' => $this->users->remove($this->ctx($request), (int) $id)]);
+    }
+
+    public function restore(Request $request, string $id): JsonResponse
+    {
+        $this->users->restore($this->ctx($request), (int) $id);
+
+        return JsonResponse::data(['result' => 'restored']);
     }
 
     public function anonymize(Request $request, string $id): JsonResponse

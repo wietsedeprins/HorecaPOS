@@ -218,23 +218,26 @@
         membership.checked = !!p.is_membership;
         var l3 = el('label', ' Dit is lidgeld (verlengt het lidmaatschap van het gekozen lid)', 'inline');
         l3.insertBefore(membership, l3.firstChild);
-        club.appendChild(l1);
-        club.appendChild(l2);
-        club.appendChild(l3);
+        // Sprint 13: alleen de vinkjes van functies die aan staan.
+        var F = S.data.features || { tokens: true, members: true, events: true };
+        if (F.tokens) { club.appendChild(l1); }
+        if (F.events) { club.appendChild(l2); }
+        if (F.members) { club.appendChild(l3); }
         form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
         // Varianten
         form.appendChild(el('h4', S.data.vat_exempt ? 'Varianten en prijzen' : 'Varianten en prijzen (incl. btw)'));
         var memberCol = !!S.data.member_prices;
-        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(['Vakjes (drankkaart)', 'PLU (optioneel)', '']));
+        var tokenCol = !(S.data.features && S.data.features.tokens === false);
+        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(tokenCol ? ['Vakjes (drankkaart)'] : []).concat(['PLU (optioneel)', '']));
         var variantRows = [];
         function addVariant(v) {
             var r = { id: v.id, name: input('v_name', v.name, { maxlength: 40 }), price: input('v_price', euro(v.price_cents), { inputmode: 'decimal', placeholder: '3,50' }),
                 ta: input('v_ta', euro(v.take_away_price_cents), { inputmode: 'decimal' }), plu: input('v_plu', v.plu, { maxlength: 20 }),
                 member: input('v_member', euro(v.member_price_cents), { inputmode: 'decimal' }),
                 tokens: input('v_tokens', v.token_count ? String(v.token_count) : '', { inputmode: 'numeric', placeholder: 'bv. 2' }) };
-            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat([r.tokens, r.plu, button('✕', function () {
+            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat(tokenCol ? [r.tokens] : []).concat([r.plu, button('✕', function () {
                 if (variantRows.length > 1) { variantRows.splice(variantRows.indexOf(r), 1); tr.remove(); }
             }, 'btn-small btn-secondary')]));
             r.tr = tr;

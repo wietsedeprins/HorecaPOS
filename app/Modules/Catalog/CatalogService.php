@@ -27,6 +27,7 @@ final class CatalogService
     public function __construct(
         private Database $db,
         private \App\Modules\Organization\Features $features,
+        private \App\Core\Clock\ClockInterface $clock,
         private CatalogRepository $catalog,
         private OrganizationRepository $organizations,
         private Authorizer $authz,
@@ -507,6 +508,62 @@ final class CatalogService
      *
      * @param callable(): int $fn
      */
+    /**
+     * Sprint 13 (R3): verwijderen. Nooit gebruikt: echt wissen; anders verbergen (terug te halen).
+     *
+     * @return string 'deleted' of 'archived'
+     */
+    public function remove(AuthContext $ctx, string $kind, int $id): string
+    {
+        $this->authz->require($ctx, Permission::CATALOG_MANAGE);
+        $this->requireExists($ctx->organizationId, $kind, $id);
+        try {
+            $this->catalog->hardDelete($ctx->organizationId, $kind, $id);
+            $this->catalog->bumpVersion($ctx->organizationId);
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.deleted', null, $ctx->userId, null, $kind, $id);
+
+            return 'deleted';
+        } catch (\PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+        }
+        $this->mutate($ctx, function () use ($ctx, $kind, $id): int {
+            $this->catalog->setArchived($ctx->organizationId, $kind, $id, \App\Core\Clock\SystemClock::toDb($this->clock->now()));
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.archived', null, $ctx->userId, null, $kind, $id);
+
+            return $id;
+        });
+
+        return 'archived';
+    }
+
+    public function restore(AuthContext $ctx, string $kind, int $id): void
+    {
+        $this->authz->require($ctx, Permission::CATALOG_MANAGE);
+        $this->requireExists($ctx->organizationId, $kind, $id);
+        $this->mutate($ctx, function () use ($ctx, $kind, $id): int {
+            $this->catalog->setArchived($ctx->organizationId, $kind, $id, null);
+            $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.restored', null, $ctx->userId, null, $kind, $id);
+
+            return $id;
+        });
+    }
+
+    private function requireExists(int $org, string $kind, int $id): void
+    {
+        $found = match ($kind) {
+            'product' => $this->catalog->findProduct($org, $id),
+            'category' => $this->catalog->findCategory($org, $id),
+            'modifier-group' => $this->catalog->findModifierGroup($org, $id),
+            'area' => $this->catalog->findArea($org, $id),
+            default => null,
+        };
+        if ($found === null) {
+            throw HttpException::notFound();
+        }
+    }
+
     private function mutate(AuthContext $ctx, callable $fn): int
     {
         return $this->db->transaction(function () use ($ctx, $fn): int {

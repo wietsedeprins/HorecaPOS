@@ -27,6 +27,9 @@ return static function (Router $router): void {
         $r->put('/modifier-groups/{id:\d+}', [C::class, 'updateModifierGroup'], $write);
         $r->put('/variants/{variantId:\d+}/locations/{locationId:\d+}', [C::class, 'locationSetting'], $write);
         $r->post('/import', [C::class, 'import'], $write);
+        // Sprint 13: verwijderen en terughalen
+        $r->post('/{kind:products|categories|modifier-groups|areas}/{id:\d+}/delete', [C::class, 'remove'], $write);
+        $r->post('/{kind:products|categories|modifier-groups|areas}/{id:\d+}/restore', [C::class, 'restore'], $write);
     });
 
     // Toestellen: catalogus ophalen (ETag) en uitverkocht zetten door een aangemelde medewerker.

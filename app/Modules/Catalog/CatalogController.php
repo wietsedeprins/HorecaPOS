@@ -59,6 +59,24 @@ final class CatalogController
         return JsonResponse::data(['id' => $this->catalog->saveProduct($this->ctx($request), (int) $id, $request->all())]);
     }
 
+    /** Sprint 13: verwijderen (echt wissen of verbergen) en terughalen. */
+    public function remove(Request $request, string $kind, string $id): JsonResponse
+    {
+        return JsonResponse::data(['result' => $this->catalog->remove($this->ctx($request), self::kind($kind), (int) $id)]);
+    }
+
+    public function restore(Request $request, string $kind, string $id): JsonResponse
+    {
+        $this->catalog->restore($this->ctx($request), self::kind($kind), (int) $id);
+
+        return JsonResponse::data(['result' => 'restored']);
+    }
+
+    private static function kind(string $segment): string
+    {
+        return ['products' => 'product', 'categories' => 'category', 'modifier-groups' => 'modifier-group', 'areas' => 'area'][$segment];
+    }
+
     public function archiveProduct(Request $request, string $id): JsonResponse
     {
         $this->catalog->setProductStatus($this->ctx($request), (int) $id, 'archived');
