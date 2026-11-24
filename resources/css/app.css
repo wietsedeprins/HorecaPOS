@@ -784,3 +784,18 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .launch-list li.ok strong { color: var(--primary, #14532d); }
 .launch-list li.todo strong { color: #b91c1c; }
 .topbar a.brand { color: inherit; text-decoration: none; }
+
+/* Sprint 12: lidkaarten (bankkaartformaat) */
+.member-cards { display: grid; grid-template-columns: repeat(auto-fill, 85.6mm); gap: 4mm; }
+.member-card { width: 85.6mm; height: 54mm; box-sizing: border-box; border: 1px dashed #999; border-radius: 3mm; padding: 4mm; display: flex; justify-content: space-between; align-items: center; gap: 3mm; background: #fff; color: #111; break-inside: avoid; }
+.member-card-text { display: grid; gap: 1.5mm; font-size: 10pt; }
+.member-card-text strong { font-size: 12pt; }
+.member-card img { width: 30mm; height: 30mm; image-rendering: pixelated; }
+@media print { .member-cards { gap: 2mm; } @page { margin: 10mm; } }
+.inline-form { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; }
+/* Sprint 12: lid kiezen op de kassa */
+.member-results { display: grid; gap: .4rem; margin: .5rem 0; max-height: 40vh; overflow: auto; }
+.member-results .member-pick { text-align: left; justify-content: flex-start; }
+.member-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.member-scan { width: 100%; max-height: 40vh; border-radius: 8px; background: #000; margin-top: .5rem; }
+.search-input { width: 100%; }

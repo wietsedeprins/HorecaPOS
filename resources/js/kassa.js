@@ -490,6 +490,20 @@
         return !!(o && state.catalog && state.catalog.member_prices && (o.view ? o.view.is_member : o.member));
     }
 
+    /** Sprint 12: lid van de bestelling (gekozen lid, met naam). */
+    function orderMember() {
+        var o = state.order;
+        if (!o) { return null; }
+        return o.view ? (o.view.member || null) : (o.memberObj || null);
+    }
+
+    /** Sprint 12: knop "Lid" tonen? (ledenprijzen, digitale drankkaart of lidgeld in de catalogus) */
+    function membersOn() {
+        var c = state.catalog;
+        if (!c) { return false; }
+        return !!(c.member_prices || (c.members && c.members.digital) || (c.products || []).some(function (p) { return p.is_membership; }));
+    }
+
     function priceOf(variant) {
         if (isMember() && variant.member_price_cents !== null && variant.member_price_cents !== undefined) { return variant.member_price_cents; }
         return serviceMode() === 'take_away' ? variant.take_away_price_cents : variant.price_cents;
@@ -624,10 +638,11 @@
         $('[data-action="move"]').hidden = !view || view.order_type !== 'table';
         $('[data-action="merge"]').hidden = !view || view.status !== 'open' || !can('orders.create');
         var mb = $('[data-action="member-toggle"]');
-        mb.hidden = !(state.catalog && state.catalog.member_prices) || (view && view.status !== 'open');
-        mb.classList.toggle('active', isMember());
-        mb.setAttribute('aria-pressed', isMember() ? 'true' : 'false');
-        mb.textContent = isMember() ? '✓ Lid' : 'Lid';
+        var who = orderMember();
+        mb.hidden = !membersOn() || (view && view.status !== 'open');
+        mb.classList.toggle('active', isMember() || !!who);
+        mb.setAttribute('aria-pressed', isMember() || who ? 'true' : 'false');
+        mb.textContent = who ? '👤 ' + who.name + (who.valid ? '' : ' (verlopen)') : (isMember() ? '✓ Lid' : 'Lid');
 
         var sent = $('[data-bind="sent-lines"]');
         sent.textContent = '';
@@ -779,7 +794,10 @@
                 return { variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course };
             })
         };
-        if (!o.view) { payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null, is_member: !!o.member }; }
+        if (!o.view) {
+            payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null, is_member: !!o.member };
+            if (o.memberObj) { payload.order.member_id = o.memberObj.id; }
+        }
         $('[data-action="send"]').disabled = true;
         $('[data-action="order-bar-send"]').disabled = true;
         api.post('/api/v1/pos/orders/' + o.uuid + '/sends', payload).then(function (view) {
@@ -1074,6 +1092,13 @@
         tb.hidden = !(state.catalog && state.catalog.token_value_cents) || tk.amount === 0;
         tb.disabled = nothing || tk.amount > calc.remaining || c.payments.some(function (p) { return p.method === 'tokens'; });
         $('[data-bind="tokens-label"]').textContent = 'Drankkaart · ' + tk.tokens + (tk.tokens === 1 ? ' vakje' : ' vakjes');
+        // Sprint 12 (Q6): saldo van het lid (digitale drankkaart).
+        var who = orderMember();
+        var bb = $('[data-action="pay-balance"]');
+        var digital = !!(state.catalog && state.catalog.members && state.catalog.members.digital);
+        bb.hidden = !digital || !who || who.token_balance === undefined || tk.amount === 0;
+        bb.disabled = nothing || tk.amount > calc.remaining || c.payments.some(function (p) { return p.method === 'tokens'; }) || (who && who.token_balance < tk.tokens);
+        $('[data-bind="balance-label"]').textContent = who ? 'Saldo ' + who.name + ' · ' + tk.tokens + ' van ' + who.token_balance : 'Saldo lid';
         $('[data-action="pay-cash"]').classList.toggle('active', c.cashOpen);
         if (calc.remaining <= 0) { c.cashOpen = false; }
         $('[data-bind="cash-panel"]').hidden = !c.cashOpen;
@@ -1204,6 +1229,115 @@
         renderCheckout();
         api.message(msg, 'Streep ' + tk.tokens + (tk.tokens === 1 ? ' vakje' : ' vakjes') + ' af op de drankkaart.', true);
         if (tk.amount === calc.remaining) { submitPayment(); }
+    }
+
+    /** Sprint 12 (Q6): digitale drankkaart: dezelfde vakjes, van het saldo van het lid. */
+    function payBalance() {
+        var c = state.checkout;
+        var calc = computeCheckout();
+        var tk = tokenInfo(calc);
+        var who = orderMember();
+        if (!who || !tk.amount || tk.amount > calc.remaining) { return; }
+        c.cashOpen = false;
+        c.payments.push({ method: 'tokens', from_balance: true, amount_cents: tk.amount, tokens: tk.tokens, tip_cents: 0, reference: null });
+        changed();
+        renderCheckout();
+        api.message(msg, tk.tokens + (tk.tokens === 1 ? ' vakje' : ' vakjes') + ' van het saldo van ' + who.name + '.', true);
+        if (tk.amount === calc.remaining) { submitPayment(); }
+    }
+
+    /** Sprint 12 (Q3/Q4): lid kiezen: zoeken op naam of nummer, lidkaart scannen, nieuw lid, anoniem. */
+    function chooseMember() {
+        var o = state.order;
+        if (!o) { return; }
+        var cat = state.catalog || {};
+        var required = !!(cat.members && cat.members.required);
+        var apply = function (member, anonymous) {
+            closeModal();
+            stopScan();
+            if (!o.view) {
+                o.memberObj = member;
+                o.member = member ? !!(member.valid && cat.member_prices) : !!anonymous;
+                ok(member ? (member.valid ? 'Lid ' + member.name + '.' : member.name + ': lidgeld vervallen, gewone prijs.') : (anonymous ? 'Ledenprijs voor nieuwe regels.' : 'Geen lid.'));
+                renderTicket();
+                return;
+            }
+            api.post('/api/v1/pos/orders/' + o.view.uuid + '/member', member ? { member_id: member.id } : { is_member: !!anonymous }).then(function (view) {
+                o.view = view;
+                ok(member ? (member.valid ? 'Lid ' + member.name + ': ledenprijs voor nieuwe regels.' : member.name + ': lidgeld vervallen, gewone prijs.') : (anonymous ? 'Ledenprijs voor nieuwe regels.' : 'Geen lid meer voor nieuwe regels.'));
+                renderTicket();
+            }, fail);
+        };
+        openModal('Lid', function (body) {
+            var q = el('input', null, 'search-input');
+            q.type = 'search';
+            q.placeholder = 'Naam of lidnummer (of scan de lidkaart)';
+            q.setAttribute('autocomplete', 'off');
+            var list = el('div', null, 'member-results');
+            body.appendChild(q);
+            body.appendChild(list);
+            var timer = null;
+            var search = function () {
+                var text = q.value.trim();
+                if (!text) { list.textContent = ''; return; }
+                api.get('/api/v1/pos/members?q=' + encodeURIComponent(text)).then(function (d) {
+                    list.textContent = '';
+                    if (!d.members.length) { list.appendChild(el('p', 'Niemand gevonden.', 'muted')); return; }
+                    d.members.forEach(function (m) {
+                        var label = m.name + ' · nr ' + m.number + (m.valid ? '' : ' · verlopen') + (m.token_balance !== undefined ? ' · ' + m.token_balance + ' vakjes' : '');
+                        list.appendChild(button(label, 'btn btn-secondary member-pick', function () { apply(m, false); }));
+                    });
+                    // Gescand (code van de lidkaart) en precies één lid: meteen kiezen.
+                    if (text.indexOf('HPM1.') === 0 && d.members.length === 1) { apply(d.members[0], false); }
+                }, fail);
+            };
+            q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(search, 250); });
+            q.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(timer); search(); } });
+            var bar = el('div', null, 'member-actions');
+            if ('BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                bar.appendChild(button('📷 Lidkaart scannen', 'btn btn-secondary', function () { startScan(body, function (code) { q.value = code; search(); }); }));
+            }
+            if (cat.member_prices && !required) { bar.appendChild(button('Lid zonder naam (ledenprijs)', 'btn btn-secondary', function () { apply(null, true); })); }
+            if (orderMember() || isMember()) { bar.appendChild(button('Geen lid', 'btn btn-secondary', function () { apply(null, false); })); }
+            if (can('members.register')) {
+                bar.appendChild(button('+ Nieuw lid', 'btn btn-secondary', function () {
+                    var first = window.prompt('Voornaam:', '');
+                    if (!first) { return; }
+                    var last = window.prompt('Naam:', '');
+                    if (!last) { return; }
+                    api.post('/api/v1/pos/members', { first_name: first.trim(), last_name: last.trim() }).then(function (r) { apply(r.member, false); }, function (err) { modalError(api.errorText(err)); });
+                }));
+            }
+            body.appendChild(bar);
+            setTimeout(function () { q.focus(); }, 50);
+        }, function () { closeModal(); stopScan(); }, 'Sluiten');
+        modal.onCancel = stopScan;
+    }
+
+    var scan = { stream: null, timer: null };
+    function startScan(body, onCode) {
+        stopScan();
+        var video = document.createElement('video');
+        video.setAttribute('playsinline', '');
+        video.muted = true;
+        video.className = 'member-scan';
+        body.appendChild(video);
+        var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
+            scan.stream = stream;
+            video.srcObject = stream;
+            video.play();
+            scan.timer = setInterval(function () {
+                detector.detect(video).then(function (codes) {
+                    var c = codes.filter(function (x) { return String(x.rawValue).indexOf('HPM1.') === 0; })[0];
+                    if (c) { stopScan(); video.remove(); onCode(String(c.rawValue)); }
+                }, function () {});
+            }, 300);
+        }, function () { modalError('De camera kan niet geopend worden. Zoek op naam of nummer.'); video.remove(); });
+    }
+    function stopScan() {
+        if (scan.timer) { clearInterval(scan.timer); scan.timer = null; }
+        if (scan.stream) { scan.stream.getTracks().forEach(function (t) { t.stop(); }); scan.stream = null; }
     }
 
     function sumRow(box, label, amount, cls) {
@@ -2006,16 +2140,8 @@
     on('ticket-done', showFloor);
     on('drawer', function () { closeMenu(); showDrawer(); });
     on('pay-tokens', payTokens);
-    on('member-toggle', function () {
-        var o = state.order;
-        if (!o) { return; }
-        if (!o.view) { o.member = !o.member; renderTicket(); return; }
-        api.post('/api/v1/pos/orders/' + o.view.uuid + '/member', { is_member: !o.view.is_member }).then(function (view) {
-            o.view = view;
-            ok(view.is_member ? 'Ledenprijs voor nieuwe regels.' : 'Gewone prijs voor nieuwe regels.');
-            renderTicket();
-        }, fail);
-    });
+    on('member-toggle', chooseMember);
+    on('pay-balance', payBalance);
     on('volunteer', function () { closeMenu(); addVolunteer(); });
     on('drawer-back', showFloor);
     on('tickets', function () { closeMenu(); showTickets(); });

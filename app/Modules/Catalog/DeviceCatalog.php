@@ -133,7 +133,17 @@ final class DeviceCatalog
             'event' => $event,
             'token_value_cents' => $this->club->tokenValue($organizationId, $locationId),
             'member_prices' => $this->club->memberPricesEnabled($organizationId),
+            // Sprint 12: ledenbeheer op de kassa.
+            'members' => $this->memberSettings($organizationId),
         ];
+    }
+
+    /** @return array{required: bool, digital: bool} */
+    private function memberSettings(int $org): array
+    {
+        $r = $this->db->query('SELECT members_required, member_digital_tokens FROM POS_organizations WHERE id = ?', [$org])->fetch();
+
+        return ['required' => (bool) ($r['members_required'] ?? false), 'digital' => (bool) ($r['member_digital_tokens'] ?? false)];
     }
 
     private function today(): \DateTimeImmutable

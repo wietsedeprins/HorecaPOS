@@ -213,8 +213,14 @@
         l1.insertBefore(tokenCard, l1.firstChild);
         var l2 = el('label', ' Alleen te koop tijdens een evenement', 'inline');
         l2.insertBefore(onlyEvents, l2.firstChild);
+        // Sprint 12: lidgeld (verlengt het lidmaatschap van het gekozen lid tot het einde van het seizoen).
+        var membership = input('is_membership', '', { type: 'checkbox' });
+        membership.checked = !!p.is_membership;
+        var l3 = el('label', ' Dit is lidgeld (verlengt het lidmaatschap van het gekozen lid)', 'inline');
+        l3.insertBefore(membership, l3.firstChild);
         club.appendChild(l1);
         club.appendChild(l2);
+        club.appendChild(l3);
         form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
@@ -301,7 +307,7 @@
                 category_id: parseInt(f.category_id.value, 10),
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
-                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked,
+                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),

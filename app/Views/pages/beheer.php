@@ -124,6 +124,7 @@
                 <button type="button" class="tab btn-small active" data-cl-view="events">Evenementen</button>
                 <button type="button" class="tab btn-small" data-cl-view="cashbook">Kasboek</button>
                 <button type="button" class="tab btn-small" data-cl-view="presence">Aanwezigheden</button>
+                <button type="button" class="tab btn-small" data-cl-view="members">Leden</button>
                 <button type="button" class="tab btn-small" data-cl-view="settings">Drankkaart en ledenprijzen</button>
             </div>
             <div data-bind="cl-body"></div>

@@ -18,6 +18,7 @@ return static function (Router $router): void {
     $router->get('/aanmelden', [PagesController::class, 'aanmelden']);
     $router->get('/platform', [PagesController::class, 'platform']);
     $router->get('/factuur', [PagesController::class, 'factuur']);
+    $router->get('/lidkaarten', [PagesController::class, 'lidkaarten']);
     $router->get('/juridisch/{doc:[a-z]+}', [PagesController::class, 'juridisch']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
     $router->get('/kds', [PagesController::class, 'kds']);

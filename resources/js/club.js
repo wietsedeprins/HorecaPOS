@@ -66,7 +66,8 @@
     function render() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-cl-view]'), function (b) { b.classList.toggle('active', b.getAttribute('data-cl-view') === state.view); });
         body().textContent = '';
-        ({ events: renderEvents, cashbook: renderCashbook, presence: renderPresence, settings: renderSettings })[state.view]();
+        ({ events: renderEvents, cashbook: renderCashbook, presence: renderPresence, settings: renderSettings,
+            members: function () { if (window.HorecaMembers) { window.HorecaMembers.render(body(), state.canManage, state.msg); } } })[state.view]();
     }
 
     // ---------------------------------------------------------------- evenementen (B2)

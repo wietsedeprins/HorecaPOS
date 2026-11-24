@@ -171,6 +171,7 @@
                     <button type="button" class="pay-method" data-action="pay-cash"><i aria-hidden="true">💶</i>Cash</button>
                     <button type="button" class="pay-method" data-action="pay-card"><i aria-hidden="true">💳</i>Kaart</button>
                     <button type="button" class="pay-method" hidden data-action="pay-tokens"><i aria-hidden="true">🎫</i><span data-bind="tokens-label">Drankkaart</span></button>
+                    <button type="button" class="pay-method" hidden data-action="pay-balance"><i aria-hidden="true">👤</i><span data-bind="balance-label">Saldo lid</span></button>
                     <button type="button" class="pay-method" data-action="pay-voucher"><i aria-hidden="true">🎟</i>Bon</button>
                     <button type="button" class="pay-method" data-action="pay-other"><i aria-hidden="true">…</i>Overige</button>
                 </div>
