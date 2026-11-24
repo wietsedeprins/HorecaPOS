@@ -97,6 +97,11 @@ stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
 **Niet getest**: op de echte server (one.com) via https.
 
+**Op de echte server (24/11/2026, gemeld door de uitbater)**: de testmail lukte niet via
+`mail()`. Na de nieuwe foutmelding is overgeschakeld naar SMTP, en **de testmail via SMTP
+werkt**. Daarmee is de SMTP-driver op one.com bevestigd. Of de mail ook in de inbox komt (en niet
+in de spam), heeft de uitbater zelf gezien; dat is hier niet nagegaan.
+
 ## Resultaten Sprint 12 (ledenbeheer)
 
 **PHPUnit**: 252 tests, 18 187 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (zonder

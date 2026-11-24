@@ -201,5 +201,13 @@ Eerste installatie op `https://pos.omewiet.be` uitgevoerd door de opdrachtgever 
 2. Vast uitgaand IP-adres (alleen nodig als een betaal-/GKS-partner IP-whitelisting eist).
 3. Kun je een one.com-back-up zelf terugzetten, en per database of alleen alles samen?
 4. Verwerkersovereenkomst (GDPR) — opvragen door de opdrachtgever.
-5. Komen e-mails via `mail()` werkelijk aan (SPF/DKIM voor omewiet.be)? → testen bij de
-   functie wachtwoordherstel per e-mail.
+5. ~~Komen e-mails via `mail()` werkelijk aan?~~ **Vastgesteld (24/11/2026, door de uitbater):**
+   `mail()` lukte niet op one.com; **SMTP werkt** (testmail vanuit platformbeheer).
+   Gebruik op one.com dus:
+   ```
+   MAIL_DRIVER=smtp
+   MAIL_SMTP_HOST=send.one.com
+   MAIL_SMTP_PORT=465
+   ```
+   Daarbij `MAIL_SMTP_USERNAME`, `MAIL_SMTP_PASSWORD` en `MAIL_FROM_ADDRESS` van een echte
+   mailbox. Het wachtwoord staat alleen in `.env` op de server.
