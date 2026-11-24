@@ -22,4 +22,5 @@ return [
     'Stock',
     'Club',
     'Billing',
+    'Platform',
 ];

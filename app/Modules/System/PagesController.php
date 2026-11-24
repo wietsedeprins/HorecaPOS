@@ -29,6 +29,12 @@ final class PagesController
         return $this->page('pages/aanmelden', ['api.js', 'aanmelden.js']);
     }
 
+    /** Sprint 10: platformbeheer (eigen accounts, verplichte tweestapsverificatie). */
+    public function platform(Request $request): Response
+    {
+        return $this->page('pages/platform', ['api.js', 'platform.js']);
+    }
+
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);

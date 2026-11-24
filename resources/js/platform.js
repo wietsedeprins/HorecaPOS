@@ -1,0 +1,125 @@
+/* HorecaPOS - platformbeheer (Sprint 10): verenigingen, abonnement, ondersteuning met toestemming. */
+(function () {
+    'use strict';
+
+    var api = window.HorecaApi;
+    var el = api.el;
+    var $ = function (s) { return document.querySelector(s); };
+    var msg = $('[data-bind="message"]');
+    var LABEL = { free: 'gratis', trial: 'proef', active: 'actief', past_due: 'betaling uitgebleven', read_only: 'alleen lezen', cancelled: 'opgezegd', blocked: 'geblokkeerd' };
+
+    function show(mode) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-when]'), function (n) { n.hidden = n.getAttribute('data-when') !== mode; });
+    }
+    function fail(err) { api.message(msg, api.errorText(err)); }
+    function ok(text) { api.message(msg, text, true); }
+    function date(at) {
+        if (!at) { return '—'; }
+        var t = Date.parse(String(at).replace(' ', 'T') + 'Z');
+        return isNaN(t) ? '—' : new Date(t).toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+    function button(text, cls, onClick) {
+        var b = el('button', text, 'btn btn-small ' + (cls || ''));
+        b.type = 'button';
+        b.addEventListener('click', onClick);
+        return b;
+    }
+    function table(head, rows) {
+        var wrap = el('div', null, 'table-wrap');
+        var t = el('table', null, 'table');
+        var tr = el('tr');
+        head.forEach(function (h) { tr.appendChild(el('th', h)); });
+        t.appendChild(el('thead')).appendChild(tr);
+        var tb = el('tbody');
+        rows.forEach(function (r) {
+            var row = el('tr');
+            r.forEach(function (c) { var td = el('td'); if (c instanceof Node) { td.appendChild(c); } else { td.textContent = c === null || c === undefined ? '' : String(c); } row.appendChild(td); });
+            tb.appendChild(row);
+        });
+        t.appendChild(tb);
+        wrap.appendChild(t);
+        return wrap;
+    }
+
+    function act(id, action, body, done) {
+        api.post('/api/v1/platform/organizations/' + id + '/' + action, body || {}).then(function (d) { ok('Bewaard.'); renderOrgs(d.organizations); if (done) { done(); } }, fail);
+    }
+
+    function renderOrgs(orgs) {
+        var box = $('[data-bind="orgs"]');
+        box.textContent = '';
+        box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
+            var a = el('span', null, 'actions');
+            a.appendChild(button(o.complimentary ? 'Gratis uit' : 'Gratis aan', 'btn-secondary', function () { act(o.id, 'complimentary', { on: !o.complimentary }); }));
+            a.appendChild(button('Proef +', 'btn-secondary', function () {
+                var d = parseInt(window.prompt('Proef verlengen met hoeveel dagen (1–90)?', '15') || '', 10);
+                if (d) { act(o.id, 'extend-trial', { days: d }); }
+            }));
+            a.appendChild(o.blocked
+                ? button('Deblokkeren', 'btn-secondary', function () { act(o.id, 'unblock'); })
+                : button('Blokkeren', 'btn-danger', function () {
+                    var r = window.prompt('Reden van de blokkering (zichtbaar in de audit-log van de vereniging):', '');
+                    if (r && r.trim().length >= 3) { act(o.id, 'block', { reason: r.trim() }); }
+                }));
+            if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
+            return [o.id, o.name, LABEL[o.subscription] || o.subscription, date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+        })));
+    }
+
+    function support(o) {
+        var box = $('[data-bind="support"]');
+        box.textContent = '';
+        api.get('/api/v1/platform/organizations/' + o.id + '/support').then(function (s) {
+            box.appendChild(el('h3', 'Ondersteuning: ' + o.name + ' (alleen lezen, tot ' + date(s.grant.expires_at) + ')', 'small-title'));
+            if (s.grant.reason) { box.appendChild(el('p', 'Vraag: ' + s.grant.reason, 'muted')); }
+            box.appendChild(el('h4', 'Toestellen'));
+            box.appendChild(table(['Naam', 'Soort', 'Status', 'Laatst gezien'], s.devices.map(function (d) { return [d.name, d.type, d.status, d.last_seen_at || '—']; })));
+            box.appendChild(el('h4', 'Printers'));
+            box.appendChild(table(['Naam', 'Actief', 'Laatst gezien', 'Status', 'Fout'], s.printers.map(function (p) { return [p.name, p.is_active ? 'ja' : 'nee', p.last_seen_at || '—', p.last_status || '', p.last_error || '']; })));
+            box.appendChild(el('h4', 'Recente handelingen'));
+            box.appendChild(table(['Wanneer', 'Actie'], s.audit.map(function (a) { return [a.occurred_at, a.action]; })));
+        }, fail);
+    }
+
+    function loadAll() {
+        api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);
+        api.get('/api/v1/platform/audit').then(function (d) {
+            var box = $('[data-bind="audit"]');
+            box.textContent = '';
+            box.appendChild(table(['Wanneer', 'Wie', 'Vereniging', 'Actie'], d.entries.slice(0, 50).map(function (e) { return [e.occurred_at, e.display_name || '—', e.organization_id || '—', e.action]; })));
+        }, function () {});
+    }
+
+    function signedIn(user) {
+        $('[data-bind="user-name"]').textContent = user.display_name;
+        show('auth');
+        loadAll();
+    }
+
+    $('[data-form="login"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/platform/login', api.formData(ev.target)).then(function (r) {
+            ev.target.reset();
+            if (r.next === 'mfa_enroll') {
+                api.post('/api/v1/platform/mfa/enroll').then(function (e) {
+                    $('[data-bind="qr"]').src = e.qr;
+                    $('[data-bind="secret"]').textContent = e.secret;
+                    show('enroll');
+                }, fail);
+            } else { show('mfa'); }
+        }, fail);
+    });
+    ['verify', 'verify-enroll'].forEach(function (f) {
+        $('[data-form="' + f + '"]').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            api.post('/api/v1/platform/mfa/verify', api.formData(ev.target)).then(function (r) { ev.target.reset(); api.message(msg, ''); signedIn(r.user); }, function (err) {
+                ev.target.reset();
+                if (err.code === 'mfa_session_expired') { show('guest'); }
+                fail(err);
+            });
+        });
+    });
+    $('[data-action="logout"]').addEventListener('click', function () { api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
+
+    api.get('/api/v1/platform/me').then(function (d) { signedIn(d.user); }, function () { show('guest'); });
+})();

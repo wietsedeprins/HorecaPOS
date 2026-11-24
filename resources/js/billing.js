@@ -66,6 +66,7 @@
             bar.appendChild(stop);
         }
         b.appendChild(bar);
+        renderSupport(b);
         b.appendChild(el('p', 'Betalen gaat via Mollie: de eerste keer met Bancontact of kaart, daarna automatisch per domiciliëring. Je gegevens worden nooit gewist zonder dat je opzegt.', 'muted small'));
         if (v.payments.length) {
             b.appendChild(el('h4', 'Betalingen'));
@@ -83,6 +84,37 @@
         }
     }
 
+    /** Tijdelijke toegang (24 uur, alleen lezen) voor de beheerder van HorecaPOS, bij een vraag om hulp. */
+    function renderSupport(b) {
+        var box = el('div');
+        b.appendChild(el('h4', 'Ondersteuning'));
+        b.appendChild(box);
+        api.get('/api/v1/support').then(function (s) {
+            box.textContent = '';
+            if (s.grant) {
+                box.appendChild(el('p', 'De beheerder van HorecaPOS mag tot ' + date(s.grant.expires_at) + ' meekijken (alleen lezen: toestellen, printers, recente handelingen; geen tickets of bedragen).', 'small'));
+                var stop = el('button', 'Toegang intrekken', 'btn btn-small btn-secondary');
+                stop.type = 'button';
+                stop.addEventListener('click', function () { api.del('/api/v1/support').then(function () { api.message(state.msg, 'Toegang ingetrokken.', true); load(); }, fail); });
+                box.appendChild(stop);
+            } else {
+                box.appendChild(el('p', 'Heb je hulp nodig? Geef de beheerder van HorecaPOS ' + s.hours + ' uur leestoegang tot een beperkt overzicht (toestellen, printers, recente handelingen). Je kunt het altijd intrekken; alles staat in je audit-log.', 'muted small'));
+                var give = el('button', 'Toegang geven (' + s.hours + ' uur)', 'btn btn-small');
+                give.type = 'button';
+                give.addEventListener('click', function () {
+                    var why = window.prompt('Waarmee heb je hulp nodig? (optioneel)', '');
+                    if (why === null) { return; }
+                    api.post('/api/v1/support', { reason: why }).then(function () { api.message(state.msg, 'Toegang gegeven voor 24 uur.', true); load(); }, fail);
+                });
+                box.appendChild(give);
+            }
+        }, function () { box.textContent = ''; });
+    }
+
+    function load() {
+        api.get('/api/v1/billing').then(function (v) { render(v); banner(v); }, fail);
+    }
+
     function banner(v) {
         var a = $('[data-bind="billing-alert"]');
         var show = ['trial', 'past_due', 'read_only', 'cancelled', 'blocked'].indexOf(v.status) !== -1;
@@ -97,7 +129,7 @@
                 window.history.replaceState(null, '', window.location.pathname);
                 api.message(msg, 'Terug van Mollie. Is de betaling gelukt, dan staat het abonnement hieronder op "Actief".', true);
             }
-            api.get('/api/v1/billing').then(function (v) { render(v); banner(v); }, fail);
+            load();
         },
         banner: function (isOwner) {
             if (!isOwner) { return; }
