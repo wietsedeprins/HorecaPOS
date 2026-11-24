@@ -132,6 +132,7 @@
 
         <section class="panel" data-panel="users" hidden>
             <h2>Personeel</h2>
+            <label class="inline small"><input type="checkbox" data-bind="users-archived"> Toon verwijderd</label>
             <div class="table-wrap"><table class="table">
                 <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>PIN</th><th>Status</th><th></th></tr></thead>
                 <tbody data-bind="users"></tbody>
@@ -168,6 +169,7 @@
 
         <section class="panel" data-panel="devices" hidden>
             <h2>Toestellen</h2>
+            <label class="inline small"><input type="checkbox" data-bind="devices-archived"> Toon verwijderd</label>
             <p class="code-box" hidden data-bind="pairing"></p>
             <div class="table-wrap"><table class="table">
                 <thead><tr><th>Naam</th><th>Type</th><th>Status</th><th>Laatst gezien (UTC)</th><th></th></tr></thead>

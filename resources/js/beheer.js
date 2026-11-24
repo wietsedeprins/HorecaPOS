@@ -40,8 +40,15 @@
         return b;
     }
 
+    /** Sprint 13: verwijderen = echt wissen zonder historiek, anders verbergen. */
+    function removeItem(path, what, reload) {
+        if (!window.confirm(what + ' verwijderen?\n\nWerd er nooit mee gewerkt, dan wordt het echt gewist. Anders verdwijnt het uit de lijsten en van de kassa, en blijven tickets en rapporten kloppen (terug te halen met "Toon verwijderd").')) { return; }
+        api.post(path + '/delete').then(function (r) { ok(r.result === 'deleted' ? what + ' gewist.' : what + ' verborgen (er is historiek).'); reload(); }, fail);
+    }
+    function archivedFlag(bind) { var c = $('[data-bind="' + bind + '"]'); return c && c.checked ? '?archived=1' : ''; }
+
     function loadUsers() {
-        return api.get('/api/v1/users').then(function (d) {
+        return api.get('/api/v1/users' + archivedFlag('users-archived')).then(function (d) {
             var body = $('[data-bind="users"]');
             body.textContent = '';
             d.users.forEach(function (u) {
@@ -52,9 +59,11 @@
                 tr.appendChild(api.el('td', u.has_pin ? 'ja' : 'nee'));
                 // Sprint 9 (B4): vrijwilliger met einddatum.
                 var until = u.valid_until ? new Date(Date.parse(String(u.valid_until).replace(' ', 'T') + 'Z')).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-                tr.appendChild(api.el('td', u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld')));
+                tr.appendChild(api.el('td', u.archived_at ? 'verwijderd' : (u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld'))));
                 var actions = document.createElement('td');
-                if (can('users.manage') && u.id !== state.me.user.id) {
+                if (u.archived_at) {
+                    if (can('users.manage')) { actions.appendChild(button('Terughalen', function () { api.post('/api/v1/users/' + u.id + '/restore').then(function () { ok(u.display_name + ' staat terug in de lijst (nog uitgeschakeld).'); loadUsers(); }, fail); }, 'btn-secondary')); }
+                } else if (can('users.manage') && u.id !== state.me.user.id) {
                     actions.appendChild(button('PIN', function () {
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
@@ -72,8 +81,9 @@
                         }, 'btn-secondary'));
                     }
                     actions.appendChild(u.status === 'active'
-                        ? button('Uitschakelen', function () { api.post('/api/v1/users/' + u.id + '/disable').then(loadUsers, fail); }, 'btn-danger')
+                        ? button('Uitschakelen', function () { api.post('/api/v1/users/' + u.id + '/disable').then(loadUsers, fail); }, 'btn-secondary')
                         : button('Activeren', function () { api.post('/api/v1/users/' + u.id + '/enable').then(loadUsers, fail); }));
+                    actions.appendChild(button('Verwijderen', function () { removeItem('/api/v1/users/' + u.id, u.display_name, loadUsers); }, 'btn-danger'));
                 }
                 tr.appendChild(actions);
                 body.appendChild(tr);
@@ -83,7 +93,7 @@
 
     function loadDevices() {
         if (!can('devices.manage')) { return Promise.resolve(); }
-        return api.get('/api/v1/devices').then(function (d) {
+        return api.get('/api/v1/devices' + archivedFlag('devices-archived')).then(function (d) {
             var body = $('[data-bind="devices"]');
             body.textContent = '';
             var labels = { pending: 'wacht op koppeling', active: 'actief', revoked: 'ingetrokken' };
@@ -91,9 +101,15 @@
                 var tr = document.createElement('tr');
                 tr.appendChild(api.el('td', dev.name + ' · ' + locationName(dev.location_id)));
                 tr.appendChild(api.el('td', dev.type));
-                tr.appendChild(api.el('td', labels[dev.status] || dev.status));
+                tr.appendChild(api.el('td', dev.archived_at ? 'verwijderd' : (labels[dev.status] || dev.status)));
                 tr.appendChild(api.el('td', dev.last_seen_at || '—'));
                 var actions = document.createElement('td');
+                if (dev.archived_at) {
+                    actions.appendChild(button('Terughalen', function () { api.post('/api/v1/devices/' + dev.id + '/restore').then(loadDevices, fail); }, 'btn-secondary'));
+                    tr.appendChild(actions);
+                    body.appendChild(tr);
+                    return;
+                }
                 if (dev.type === 'kds') {
                     actions.appendChild(button('Afdelingen', function () { editDeviceAreas(dev, actions); }));
                 }
@@ -104,6 +120,7 @@
                 } else {
                     actions.appendChild(button('Nieuwe code', function () { api.post('/api/v1/devices/' + dev.id + '/pairing-code').then(showCode, fail).then(loadDevices); }));
                 }
+                actions.appendChild(button('Verwijderen', function () { removeItem('/api/v1/devices/' + dev.id, 'Toestel "' + dev.name + '"', loadDevices); }, 'btn-danger'));
                 tr.appendChild(actions);
                 body.appendChild(tr);
             });
@@ -302,6 +319,9 @@
     $('[data-action="logout"]').addEventListener('click', function () {
         api.post('/api/v1/auth/logout').then(function () { state.me = null; show('guest'); }, fail);
     });
+
+    $('[data-bind="users-archived"]').addEventListener('change', loadUsers);
+    $('[data-bind="devices-archived"]').addEventListener('change', loadDevices);
 
     $('[data-form="user-create"]').addEventListener('submit', function (ev) {
         ev.preventDefault();
