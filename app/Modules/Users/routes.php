@@ -18,6 +18,7 @@ return static function (Router $router): void {
         $r->patch('/{id:\d+}', [U::class, 'update'], $write);
         $r->put('/{id:\d+}/password', [U::class, 'setPassword'], $write);
         $r->put('/{id:\d+}/pin', [U::class, 'setPin'], $write);
+        $r->put('/{id:\d+}/valid-until', [U::class, 'setValidUntil'], $write);
         $r->put('/{id:\d+}/roles', [U::class, 'setRoles'], $write);
         $r->post('/{id:\d+}/disable', [U::class, 'disable'], $write);
         $r->post('/{id:\d+}/enable', [U::class, 'enable'], $write);

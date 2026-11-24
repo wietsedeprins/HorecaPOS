@@ -60,6 +60,9 @@ final class FloorController
     public function deviceAreas(Request $request, string $id): JsonResponse
     {
         $ctx = $request->attribute('auth');
+        if ($this->repository->findDevice($ctx->organizationId, (int) $id) === null) {
+            throw \App\Core\Http\HttpException::notFound();
+        }
         if ($request->method() === 'PUT') {
             $in = new Input($request->all());
             $ids = $in->list('area_ids', true, 50) ?? [];

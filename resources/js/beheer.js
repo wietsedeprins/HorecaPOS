@@ -50,13 +50,20 @@
                 tr.appendChild(api.el('td', u.email || '—'));
                 tr.appendChild(api.el('td', u.roles.map(function (r) { return r.role_name + ' (' + locationName(r.location_id) + ')'; }).join(', ') || '—'));
                 tr.appendChild(api.el('td', u.has_pin ? 'ja' : 'nee'));
-                tr.appendChild(api.el('td', u.status === 'active' ? 'actief' : 'uitgeschakeld'));
+                // Sprint 9 (B4): vrijwilliger met einddatum.
+                var until = u.valid_until ? new Date(Date.parse(String(u.valid_until).replace(' ', 'T') + 'Z')).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+                tr.appendChild(api.el('td', u.status === 'active' ? (until ? 'actief tot ' + until : 'actief') : (u.status === 'expired' ? 'verlopen (' + until + ')' : 'uitgeschakeld')));
                 var actions = document.createElement('td');
                 if (can('users.manage') && u.id !== state.me.user.id) {
                     actions.appendChild(button('PIN', function () {
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
                     }));
+                    actions.appendChild(button('Geldig tot', function () {
+                        var d = window.prompt('Geldig tot en met welke dag? (JJJJ-MM-DD, leeg = onbeperkt)\nTot het wisseluur van de dag erna, bv. 05:00.', '');
+                        if (d === null) { return; }
+                        api.put('/api/v1/users/' + u.id + '/valid-until', { valid_until: d.trim() || null }).then(function () { ok(d.trim() ? 'Einddatum ingesteld.' : 'Geen einddatum meer.'); return loadUsers(); }, fail);
+                    }, 'btn-secondary'));
                     if (can('organization.manage') && u.has_password) {
                         actions.appendChild(button('MFA reset', function () {
                             if (window.confirm('Tweestapsverificatie van ' + u.display_name + ' resetten? Die persoon moet ze bij de volgende aanmelding opnieuw instellen.')) {
@@ -179,7 +186,10 @@
             terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } },
             analytics: function () { if (window.HorecaAnalytics) { window.HorecaAnalytics.open(state.me, msg); } },
             activity: function () { if (window.HorecaActivity) { window.HorecaActivity.open(state.me, msg); } },
-            stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } } })[name]();
+            stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
+            start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
+            club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
+            billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
     }
 
     var afterCodes = null;
@@ -228,8 +238,17 @@
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
+        var canStart = can('organization.manage') || can('reports.view');
+        $('[data-tab="club"]').hidden = !can('club.manage') && !can('reports.view');
+        $('[data-tab="billing"]').hidden = !can('organization.manage');
+        if (window.HorecaBilling) { window.HorecaBilling.banner(can('organization.manage')); }
+        $('[data-tab="start"]').hidden = !canStart;
+        // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
+        api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});
         show('auth');
-        loadRoles().then(function () { selectTab(can('users.view') ? 'users' : 'account'); });
+        // Terug van de betaalpagina van Mollie: meteen het tabblad Abonnement.
+        var backFromMollie = can('organization.manage') && new URLSearchParams(window.location.search).get('abonnement') === 'terug';
+        loadRoles().then(function () { selectTab(backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account'))); });
     }
 
     $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); }); });
@@ -302,9 +321,37 @@
         api.put('/api/v1/auth/password', api.formData(ev.target)).then(function () { ev.target.reset(); ok('Wachtwoord gewijzigd.'); }, fail);
     });
 
-    api.get('/api/v1/auth/me').then(start, function (err) {
-        if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
-        if (err.status !== 401) { fail(err); }
-        show('guest');
+    // ---- wachtwoord vergeten (Sprint 10)
+    $('[data-action="forgot"]').addEventListener('click', function () { $('[data-form="forgot"]').hidden = false; $('[data-form="forgot"] input').focus(); });
+    $('[data-form="forgot"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        api.post('/api/v1/auth/password/forgot', api.formData(ev.target)).then(function (r) { ev.target.reset(); ev.target.hidden = true; ok(r.message); }, fail);
     });
+    var resetToken = new URLSearchParams(window.location.search).get('herstel');
+    $('[data-form="reset"]').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var d = api.formData(ev.target);
+        if (d.password !== d.password2) { fail({ message: 'De twee wachtwoorden zijn niet gelijk.' }); return; }
+        api.post('/api/v1/auth/password/reset', { token: resetToken, password: d.password }).then(function (r) {
+            ev.target.reset();
+            window.history.replaceState(null, '', window.location.pathname);
+            resetToken = null;
+            show('guest');
+            ok(r.message);
+        }, fail);
+    });
+
+    if (resetToken) {
+        api.get('/api/v1/auth/password/reset?token=' + encodeURIComponent(resetToken)).then(function (r) {
+            if (r.valid) { show('reset'); return; }
+            show('guest');
+            fail({ message: 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan met "Wachtwoord vergeten?".' });
+        }, function (err) { show('guest'); fail(err); });
+    } else {
+        api.get('/api/v1/auth/me').then(start, function (err) {
+            if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
+            if (err.status !== 401) { fail(err); }
+            show('guest');
+        });
+    }
 })();

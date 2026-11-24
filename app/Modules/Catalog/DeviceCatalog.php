@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Catalog;
 
 use App\Core\Clock\ClockInterface;
+use App\Core\Database\Database;
+use App\Modules\Club\ClubRepository;
 use DateTimeZone;
 
 /**
@@ -20,6 +22,8 @@ final class DeviceCatalog
         private CatalogRepository $catalog,
         private TaxRateRepository $taxRates,
         private ClockInterface $clock,
+        private ClubRepository $club,
+        private Database $db,
     ) {
     }
 
@@ -34,6 +38,14 @@ final class DeviceCatalog
     public function build(int $organizationId, int $locationId): array
     {
         $full = $this->catalog->full($organizationId);
+        // Sprint 9: actief evenement (eigen prijzen, producten "alleen tijdens evenementen").
+        $event = $this->club->activeEvent($organizationId, $locationId);
+        $eventPrices = [];
+        if ($event !== null) {
+            foreach ($this->db->query('SELECT variant_id, price_cents FROM POS_event_prices WHERE organization_id = ? AND event_id = ?', [$organizationId, $event['id']])->fetchAll() as $r) {
+                $eventPrices[(int) $r['variant_id']] = $r['price_cents'] !== null ? (int) $r['price_cents'] : null;
+            }
+        }
 
         $categories = array_values(array_filter($full['categories'], static fn (array $c): bool => $c['is_active']));
         $activeCategoryIds = array_column($categories, 'id');
@@ -63,7 +75,7 @@ final class DeviceCatalog
             }
             $variants = [];
             foreach ($p['variants'] as $v) {
-                if ($v['status'] !== 'active') {
+                if ($v['status'] !== 'active' || ($p['only_in_events'] && !array_key_exists($v['id'], $eventPrices))) {
                     continue;
                 }
                 $override = null;
@@ -75,14 +87,18 @@ final class DeviceCatalog
                     }
                 }
                 $price = $override ?? $v['price_cents'];
+                $eventPrice = $eventPrices[$v['id']] ?? null;
                 $variants[] = [
                     'id' => $v['id'],
                     'name' => $v['name'],
-                    'price_cents' => $price,
+                    'price_cents' => $eventPrice ?? $price,
                     // Een afwijkende vestigingsprijs geldt ook voor meenemen, tenzij er een aparte meeneemprijs is.
-                    'take_away_price_cents' => $v['take_away_price_cents'] ?? $price,
+                    'take_away_price_cents' => $eventPrice ?? ($v['take_away_price_cents'] ?? $price),
                     'plu' => $v['plu'],
                     'is_available' => $available,
+                    'is_event_price' => $eventPrice !== null,
+                    'member_price_cents' => $eventPrice === null ? ($v['member_price_cents'] ?? null) : null,
+                    'token_count' => $p['is_token_card'] ? null : ($v['token_count'] ?? null),
                 ];
             }
             if ($variants === []) {
@@ -100,6 +116,7 @@ final class DeviceCatalog
                 'variants' => $variants,
                 'modifier_group_ids' => array_values(array_filter($p['modifier_group_ids'], static fn (int $id): bool => isset($groups[$id]))),
                 'allergens' => $p['allergens'],
+                'is_token_card' => $p['is_token_card'],
             ];
         }
 
@@ -112,6 +129,9 @@ final class DeviceCatalog
             'products' => $products,
             'modifier_groups' => array_values($groups),
             'allergens' => Allergen::catalog(),
+            'event' => $event,
+            'token_value_cents' => $this->club->tokenValue($organizationId, $locationId),
+            'member_prices' => $this->club->memberPricesEnabled($organizationId),
         ];
     }
 

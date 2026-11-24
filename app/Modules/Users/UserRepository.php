@@ -13,7 +13,7 @@ use App\Core\Database\Database;
  */
 final class UserRepository
 {
-    private const COLUMNS = 'id, organization_id, display_name, full_name, email, password_hash, pin_hash, session_version, status, last_login_at, created_at';
+    private const COLUMNS = 'id, organization_id, display_name, full_name, email, password_hash, pin_hash, session_version, status, last_login_at, created_at, valid_until';
 
     public function __construct(
         private Database $db,
@@ -26,7 +26,7 @@ final class UserRepository
     {
         $row = $this->db->query('SELECT ' . self::COLUMNS . ' FROM POS_users WHERE organization_id = ? AND id = ?', [$organizationId, $id])->fetch();
 
-        return $row === false ? null : $row;
+        return $row === false ? null : $this->expire($row);
     }
 
     /** Opzoeken op e-mail (globaal uniek, zie beslissing B2). @return array<string, mixed>|null */
@@ -34,7 +34,7 @@ final class UserRepository
     {
         $row = $this->db->query('SELECT ' . self::COLUMNS . ' FROM POS_users WHERE email = ?', [mb_strtolower($email)])->fetch();
 
-        return $row === false ? null : $row;
+        return $row === false ? null : $this->expire($row);
     }
 
     public function emailInUse(string $email, ?int $exceptUserId = null): bool
@@ -46,7 +46,7 @@ final class UserRepository
     public function listForOrganization(int $organizationId): array
     {
         $users = $this->db->query(
-            "SELECT id, display_name, full_name, email, status, last_login_at, created_at,
+            "SELECT id, display_name, full_name, email, status, last_login_at, created_at, valid_until,
                     password_hash IS NOT NULL AS has_password, pin_hash IS NOT NULL AS has_pin
                FROM POS_users WHERE organization_id = ? AND status <> 'anonymized' ORDER BY display_name, id",
             [$organizationId],
@@ -62,12 +62,13 @@ final class UserRepository
             $byUser[(int) $a['user_id']][] = ['location_id' => (int) $a['location_id'], 'role_id' => (int) $a['role_id'], 'role_code' => $a['code'], 'role_name' => $a['name']];
         }
 
-        return array_map(static fn (array $u): array => [
+        return array_map(fn (array $u): array => [
             'id' => (int) $u['id'],
             'display_name' => $u['display_name'],
             'full_name' => $u['full_name'],
             'email' => $u['email'],
-            'status' => $u['status'],
+            'status' => $this->expire($u)['status'],
+            'valid_until' => $u['valid_until'],
             'has_password' => (bool) $u['has_password'],
             'has_pin' => (bool) $u['has_pin'],
             'last_login_at' => $u['last_login_at'],
@@ -87,9 +88,9 @@ final class UserRepository
                FROM POS_users u
                JOIN POS_user_location_roles ulr ON ulr.organization_id = u.organization_id AND ulr.user_id = u.id AND ulr.location_id = ?
                JOIN POS_role_permissions rp ON rp.role_id = ulr.role_id AND rp.permission = ?
-              WHERE u.organization_id = ? AND u.status = 'active' AND u.pin_hash IS NOT NULL
+              WHERE u.organization_id = ? AND u.status = 'active' AND u.pin_hash IS NOT NULL AND (u.valid_until IS NULL OR u.valid_until > ?)
               ORDER BY u.display_name, u.id",
-            [$locationId, $permission, $organizationId],
+            [$locationId, $permission, $organizationId, SystemClock::toDb($this->clock->now())],
         )->fetchAll();
 
         return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'display_name' => (string) $r['display_name']], $rows);
@@ -130,6 +131,28 @@ final class UserRepository
             'UPDATE POS_users SET pin_hash = ?, pin_changed_at = ?, session_version = session_version + ? WHERE organization_id = ? AND id = ?',
             [$hash, SystemClock::toDb($this->clock->now()), $invalidateSessions ? 1 : 0, $organizationId, $id],
         );
+    }
+
+    /** Sprint 9 (B4): einddatum (UTC) of null = onbeperkt. Verlopen = status "expired" bij het lezen. */
+    public function setValidUntil(int $organizationId, int $id, ?string $validUntilUtc): void
+    {
+        $this->db->query('UPDATE POS_users SET valid_until = ?, session_version = session_version + 1 WHERE organization_id = ? AND id = ?', [$validUntilUtc, $organizationId, $id]);
+    }
+
+    /**
+     * Een actieve gebruiker van wie de einddatum voorbij is, telt als "expired": aanmelden (PIN,
+     * wachtwoord) en lopende sessies worden overal geweigerd, want die controleren status = active.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function expire(array $row): array
+    {
+        if (($row['status'] ?? null) === 'active' && ($row['valid_until'] ?? null) !== null && $row['valid_until'] <= SystemClock::toDb($this->clock->now())) {
+            $row['status'] = 'expired';
+        }
+
+        return $row;
     }
 
     public function setStatus(int $organizationId, int $id, string $status): void

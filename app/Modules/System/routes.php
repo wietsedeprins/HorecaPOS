@@ -11,6 +11,9 @@ return static function (Router $router): void {
     $router->get('/', [HomeController::class, '__invoke']);
     $router->get('/beheer', [PagesController::class, 'beheer']);
     $router->get('/koppelen', [PagesController::class, 'koppelen']);
+    $router->get('/aanmelden', [PagesController::class, 'aanmelden']);
+    $router->get('/platform', [PagesController::class, 'platform']);
+    $router->get('/juridisch/{doc:[a-z]+}', [PagesController::class, 'juridisch']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
     $router->get('/kds', [PagesController::class, 'kds']);
 

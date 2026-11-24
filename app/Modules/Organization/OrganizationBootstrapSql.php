@@ -30,6 +30,8 @@ final class OrganizationBootstrapSql
             'SET @org_id = LAST_INSERT_ID();',
             'INSERT INTO POS_locations (organization_id, name) VALUES (@org_id, ' . $q($locationName) . ');',
             'SET @location_id = LAST_INSERT_ID();',
+            // Sprint 10: de eerste organisatie (installatie door de uitbater zelf) is gratis.
+            'INSERT INTO POS_subscriptions (organization_id, trial_ends_at, complimentary) VALUES (@org_id, UTC_TIMESTAMP(3), 1);',
             "INSERT INTO POS_production_areas (organization_id, name, sort_order) VALUES (@org_id, 'Bar', 1), (@org_id, 'Keuken', 2);",
             "INSERT INTO POS_floor_areas (organization_id, location_id, name, sort_order) VALUES (@org_id, @location_id, 'Zaal', 1);",
         ];

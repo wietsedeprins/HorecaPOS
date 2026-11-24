@@ -31,6 +31,8 @@ abstract class ApiTestCase extends DatabaseTestCase
 
     protected FixedClock $clock;
     protected \Tests\Support\FakeSumUp $sumup;
+    protected \Tests\Support\FakeMollie $mollie;
+    protected \App\Services\Mail\LogMailer $mailer;
     /** @var array<string, mixed> extra configuratie voor de app (bv. app.url) */
     protected array $appConfig = [];
 
@@ -45,6 +47,9 @@ abstract class ApiTestCase extends DatabaseTestCase
         $this->clock = new FixedClock('2026-11-11 12:00:00');
         // Nooit echte uitgaande verzoeken in tests: nagebootste SumUp.
         $this->sumup = new \Tests\Support\FakeSumUp();
+        $this->mollie = new \Tests\Support\FakeMollie();
+        $this->sumup->mollie = $this->mollie;
+        $this->mailer = new \App\Services\Mail\LogMailer();
     }
 
     public static function tearDownAfterClass(): void
@@ -57,7 +62,7 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $pdo = $this->db->pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['POS_stock_movements', 'POS_stock_items', 'POS_terminal_payments', 'POS_payment_terminals', 'POS_payment_providers', 'POS_print_jobs', 'POS_print_routes', 'POS_printers', 'POS_fiscal_journal', 'POS_journal_heads', 'POS_z_reports', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines', 'POS_tickets', 'POS_ticket_counters',
+        foreach (['POS_subscriptions', 'POS_billing_payments', 'POS_email_tokens', 'POS_mail_outbox', 'POS_platform_users', 'POS_platform_audit', 'POS_support_grants', 'POS_task_runs', 'POS_event_prices', 'POS_event_costs', 'POS_events', 'POS_cash_categories', 'POS_stock_movements', 'POS_stock_items', 'POS_terminal_payments', 'POS_payment_terminals', 'POS_payment_providers', 'POS_print_jobs', 'POS_print_routes', 'POS_printers', 'POS_fiscal_journal', 'POS_journal_heads', 'POS_z_reports', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines', 'POS_tickets', 'POS_ticket_counters',
             'POS_cash_movements', 'POS_cash_sessions', 'POS_order_events', 'POS_order_line_modifiers', 'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_orders', 'POS_order_counters',
             'POS_device_production_areas', 'POS_tables', 'POS_floor_areas', 'POS_user_recovery_codes', 'POS_user_mfa', 'POS_modifier_allergens', 'POS_product_allergens', 'POS_product_modifier_groups', 'POS_modifiers', 'POS_modifier_groups',
             'POS_variant_location_settings', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas',
@@ -71,6 +76,7 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $app = $this->createApp(['app.key' => self::APP_KEY] + $this->appConfig);
         $app->container()->instance(\App\Services\Http\HttpTransport::class, $this->sumup);
+        $app->container()->instance(\App\Services\Mail\Mailer::class, $this->mailer);
         $app->container()->instance(Database::class, $this->db);
         $app->container()->instance(ClockInterface::class, $this->clock);
         $app->container()->instance(SessionStore::class, $session);
@@ -95,6 +101,8 @@ abstract class ApiTestCase extends DatabaseTestCase
             $this->db->pdo()->exec($statement);
         }
         $org = (int) $this->db->query('SELECT id FROM POS_organizations WHERE name = ?', [$name])->fetchColumn();
+        // De tests van Sprint 2–8 controleren het btw-plichtige gedrag; de live-sprinttests zetten zelf 'exempt'.
+        $this->db->query("UPDATE POS_organizations SET vat_regime = 'liable' WHERE id = ?", [$org]);
 
         return [
             'org' => $org,

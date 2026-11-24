@@ -18,7 +18,7 @@ final class ActivityService
 
     /** Soorten om op te filteren → gebeurtenissen (bestellingen) en audit-acties. */
     public const GROUPS = [
-        'orders' => ['events' => ['order.opened', 'send.created', 'order.moved', 'order.merged', 'order.merged_in', 'send.status'], 'audit' => ['print.reprint']],
+        'orders' => ['events' => ['order.opened', 'send.created', 'order.moved', 'order.member', 'order.merged', 'order.merged_in', 'send.status'], 'audit' => ['print.reprint']],
         'voids' => ['events' => ['line.voided', 'order.cancelled'], 'audit' => ['approval.failed']],
         'payments' => ['events' => ['order.paid', 'order.closed'], 'audit' => ['ticket.refund', 'ticket.discount', 'terminal.refund', 'terminal.payment_resolved']],
         'cash' => ['events' => [], 'audit' => ['cash.paid_in', 'cash.paid_out', 'cash.no_sale', 'cash.opened', 'cash.closed', 'report.z']],
@@ -110,6 +110,66 @@ final class ActivityService
      *
      * @return array<string, mixed>
      */
+    /**
+     * Sprint 9 (B4): aanwezigheden per bedrijfsdag en per persoon, afgeleid uit wat er in de kassa
+     * gebeurde (geen prikklok): eerste en laatste handeling, aanmeldingen, bestellingen en tickets.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function presence(int $org, int $loc, string $from, string $to): array
+    {
+        [$fromUtc, $toUtc] = $this->analytics->utcBounds($org, $loc, $from, $to);
+        $l = $this->analytics->location($org, $loc);
+        $tz = new \DateTimeZone($l['timezone']);
+        $dayStart = (string) $l['business_day_starts_at'];
+        $rows = [];
+        $add = static function (array &$rows, string $at, int $userId, string $name, string $kind) use ($tz, $dayStart): void {
+            $local = (new \DateTimeImmutable($at, new \DateTimeZone('UTC')))->setTimezone($tz);
+            $date = $local->format('H:i:s') < $dayStart ? $local->modify('-1 day')->format('Y-m-d') : $local->format('Y-m-d');
+            $k = $date . '|' . $userId;
+            $rows[$k] ??= ['business_date' => $date, 'user_id' => $userId, 'name' => $name, 'first_at' => $at, 'last_at' => $at, 'logins' => 0, 'actions' => 0, 'tickets' => 0, 'sales_cents' => 0];
+            $rows[$k]['first_at'] = min($rows[$k]['first_at'], $at);
+            $rows[$k]['last_at'] = max($rows[$k]['last_at'], $at);
+            $rows[$k][$kind]++;
+        };
+        foreach ($this->db->query(
+            'SELECT e.created_at, e.actor_user_id, u.display_name FROM POS_order_events e JOIN POS_users u ON u.organization_id = e.organization_id AND u.id = e.actor_user_id
+              WHERE e.organization_id = ? AND e.location_id = ? AND e.created_at BETWEEN ? AND ?',
+            [$org, $loc, $fromUtc, $toUtc],
+        )->fetchAll() as $r) {
+            $add($rows, $r['created_at'], (int) $r['actor_user_id'], $r['display_name'], 'actions');
+        }
+        foreach ($this->db->query(
+            "SELECT a.occurred_at, a.actor_user_id, u.display_name FROM POS_audit_log a JOIN POS_users u ON u.organization_id = a.organization_id AND u.id = a.actor_user_id
+              WHERE a.organization_id = ? AND a.location_id = ? AND a.action = 'auth.pin.succeeded' AND a.occurred_at BETWEEN ? AND ?",
+            [$org, $loc, $fromUtc, $toUtc],
+        )->fetchAll() as $r) {
+            $add($rows, $r['occurred_at'], (int) $r['actor_user_id'], $r['display_name'], 'logins');
+        }
+        foreach ($this->db->query(
+            "SELECT t.issued_at, t.issued_by_user_id, t.total_cents, u.display_name FROM POS_tickets t JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.ticket_type = 'sale' AND t.issued_at BETWEEN ? AND ?",
+            [$org, $loc, $fromUtc, $toUtc],
+        )->fetchAll() as $r) {
+            $add($rows, $r['issued_at'], (int) $r['issued_by_user_id'], $r['display_name'], 'tickets');
+        }
+        // Omzet per persoon en dag apart optellen (de lus hierboven telt alleen het aantal).
+        foreach ($this->db->query(
+            "SELECT t.business_date, t.issued_by_user_id, SUM(t.total_cents) s FROM POS_tickets t
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.ticket_type = 'sale' AND t.business_date BETWEEN ? AND ? GROUP BY t.business_date, t.issued_by_user_id",
+            [$org, $loc, $from, $to],
+        )->fetchAll() as $r) {
+            $k = $r['business_date'] . '|' . (int) $r['issued_by_user_id'];
+            if (isset($rows[$k])) {
+                $rows[$k]['sales_cents'] = (int) $r['s'];
+            }
+        }
+        $rows = array_values($rows);
+        usort($rows, static fn (array $a, array $b): int => [$b['business_date'], $a['first_at']] <=> [$a['business_date'], $b['first_at']]);
+
+        return $rows;
+    }
+
     public function served(int $org, int $loc, string $from, string $to, ?int $userId, ?string $table): array
     {
         $sql = "SELECT o.id, o.uuid, o.order_number, o.order_type, o.status, o.opened_at, o.closed_at, t.name AS table_name, u.display_name AS opened_by, o.opened_by_user_id,
@@ -248,6 +308,7 @@ final class ActivityService
             'send.status' => 'Status ' . ($r['area'] ?? '') . ': ' . ($status[$p['from'] ?? ''] ?? '?') . ' → ' . ($status[$p['to'] ?? ''] ?? '?'),
             'line.voided' => 'Regel geannuleerd: ' . $line . ' — "' . ($p['reason'] ?? $r['void_reason'] ?? '') . '"' . ($r['approver'] && $r['approver'] !== $r['who'] ? ' (goedgekeurd door ' . $r['approver'] . ')' : ''),
             'order.cancelled' => 'Bestelling geannuleerd — "' . ($p['reason'] ?? '') . '"',
+            'order.member' => !empty($p['is_member']) ? 'Ledenprijs aangezet' : 'Ledenprijs uitgezet',
             'order.moved' => 'Verplaatst van tafel ' . ($tables[(int) ($p['from'] ?? 0)] ?? '?') . ' naar tafel ' . ($tables[(int) ($p['to'] ?? 0)] ?? '?'),
             'order.merged' => 'Samengevoegd bij een andere tafel',
             'order.merged_in' => 'Andere tafel hierbij gevoegd',

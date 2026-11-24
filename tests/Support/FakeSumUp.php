@@ -25,9 +25,14 @@ final class FakeSumUp implements HttpTransport
     public bool $down = false;
     public ?int $refundStatus = null;
     public string $apiKey = 'sup_sk_test_123';
+    /** Sprint 10: verzoeken naar api.mollie.com gaan naar de nagebootste Mollie. */
+    public ?HttpTransport $mollie = null;
 
     public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 8): array
     {
+        if ($this->mollie !== null && (parse_url($url, PHP_URL_HOST) === 'api.mollie.com')) {
+            return $this->mollie->request($method, $url, $headers, $body, $timeoutSeconds);
+        }
         if ($this->down) {
             throw new TransportException('down');
         }

@@ -23,6 +23,7 @@ abstract class TestCase extends BaseTestCase
     protected function tearDown(): void
     {
         foreach (glob($this->logDir . '/*') ?: [] as $file) {
+            if (getenv('KEEP_TEST_LOGS')) { @copy($file, sys_get_temp_dir() . '/last-test-' . basename($file)); }
             @unlink($file);
         }
         @rmdir($this->logDir);

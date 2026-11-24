@@ -14,6 +14,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/accounting/detail', [A::class, 'detail'], $read);
     $router->get('/api/v1/activity', [A::class, 'activity'], $read);
     $router->get('/api/v1/activity/served', [A::class, 'served'], $read);
+    $router->get('/api/v1/activity/presence', [A::class, 'presence'], $read);
     $router->get('/api/v1/activity/orders/{uuid:[0-9a-fA-F-]+}', [A::class, 'timeline'], $read);
     $router->get('/api/v1/archive/status', [A::class, 'archiveStatus'], $read);
     $router->get('/api/v1/archive/download', [A::class, 'archiveDownload'], $read);

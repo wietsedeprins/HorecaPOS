@@ -7,6 +7,7 @@ namespace App\Modules\Users;
 use App\Core\Database\Database;
 use App\Core\Http\HttpException;
 use App\Core\Http\ValidationException;
+use App\Modules\Club\ClubService;
 use App\Modules\Access\AccessRepository;
 use App\Modules\Access\AuthContext;
 use App\Modules\Access\Authorizer;
@@ -32,6 +33,7 @@ final class UserService
         private PasswordHasher $passwords,
         private PinHasher $pins,
         private AuditLogger $audit,
+        private ClubService $club,
     ) {
     }
 
@@ -89,6 +91,20 @@ final class UserService
             'display_name_changed' => $displayName !== $target['display_name'],
             'email_changed' => $email !== $target['email'],
         ]);
+    }
+
+    /** Sprint 9 (B4): einddatum zetten of weghalen. Geeft de einddatum in UTC terug. */
+    public function setValidUntil(AuthContext $ctx, int $userId, ?string $date): ?string
+    {
+        $target = $this->manageableTarget($ctx, $userId);
+        if ($userId === $ctx->userId) {
+            throw ValidationException::field('valid_until', 'Je kunt geen einddatum op je eigen account zetten.');
+        }
+        $until = $date !== null ? $this->club->validUntilUtc($ctx->organizationId, $date) : null;
+        $this->users->setValidUntil($ctx->organizationId, $userId, $until);
+        $this->audit->record($ctx->organizationId, 'user.valid_until', null, $ctx->userId, null, 'user', $userId, ['from' => $target['valid_until'] ?? null, 'to' => $until]);
+
+        return $until;
     }
 
     /** Wachtwoord instellen voor iemand anders (beheer). Alle sessies van die persoon vervallen. */

@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Tasks;
+
+use App\Core\Clock\ClockInterface;
+use App\Core\Clock\SystemClock;
+use App\Core\Database\Database;
+use App\Core\Logging\Logger;
+use App\Modules\Billing\BillingReminders;
+use App\Services\Mail\MailQueue;
+
+/**
+ * Periodieke taken zonder cron of achtergrondproces (Sprint 10). Ze lopen "opportunistisch" na
+ * een gewone aanvraag (zie public/index.php) of via scripts/cron.php als de hosting cron heeft.
+ * POS_task_runs houdt per taak bij wanneer ze liep, en een slot voorkomt dat twee aanvragen
+ * dezelfde taak tegelijk uitvoeren.
+ */
+final class TaskRunner
+{
+    /** taak => minimale tijd tussen twee runs (seconden) */
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400];
+    private const LOCK_SECONDS = 300;
+
+    public function __construct(
+        private Database $db,
+        private ClockInterface $clock,
+        private MailQueue $mail,
+        private BillingReminders $reminders,
+        private Logger $logger,
+    ) {
+    }
+
+    /** Voert de taken uit die aan de beurt zijn. @return array<string, int|string> resultaat per uitgevoerde taak */
+    public function runDue(): array
+    {
+        $done = [];
+        foreach (self::TASKS as $task => $interval) {
+            if (!$this->acquire($task, $interval)) {
+                continue;
+            }
+            try {
+                $done[$task] = match ($task) {
+                    'mail.flush' => $this->mail->flush(20),
+                    'billing.reminders' => $this->reminders->run(),
+                    'cleanup' => $this->cleanup(),
+                };
+            } catch (\Throwable $e) {
+                $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);
+                $done[$task] = 'fout';
+            } finally {
+                $this->db->query('UPDATE POS_task_runs SET last_run_at = ?, locked_until = NULL WHERE task = ?', [SystemClock::toDb($this->clock->now()), $task]);
+            }
+        }
+
+        return $done;
+    }
+
+    private function acquire(string $task, int $interval): bool
+    {
+        $now = $this->clock->now();
+        $this->db->query('INSERT IGNORE INTO POS_task_runs (task) VALUES (?)', [$task]);
+        $stmt = $this->db->query(
+            'UPDATE POS_task_runs SET locked_until = ? WHERE task = ? AND (locked_until IS NULL OR locked_until < ?) AND (last_run_at IS NULL OR last_run_at <= ?)',
+            [SystemClock::toDb($now->modify('+' . self::LOCK_SECONDS . ' seconds')), $task, SystemClock::toDb($now), SystemClock::toDb($now->modify("-$interval seconds"))],
+        );
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /** Opruimen: verlopen e-maillinks, oude e-mails in de wachtrij, oude aanmeldpogingen. @return int verwijderde rijen */
+    private function cleanup(): int
+    {
+        $now = $this->clock->now();
+        $n = $this->db->query('DELETE FROM POS_email_tokens WHERE expires_at < ?', [SystemClock::toDb($now->modify('-1 day'))])->rowCount();
+        $n += $this->db->query("DELETE FROM POS_mail_outbox WHERE status IN ('sent', 'failed') AND created_at < ?", [SystemClock::toDb($now->modify('-30 days'))])->rowCount();
+        $n += $this->db->query("UPDATE POS_mail_outbox SET body = '' WHERE status = 'failed' AND body <> ''")->rowCount();
+        $n += $this->db->query('DELETE FROM POS_auth_throttle WHERE updated_at < ? AND (locked_until IS NULL OR locked_until < ?)', [SystemClock::toDb($now->modify('-7 days')), SystemClock::toDb($now)])->rowCount();
+
+        return $n;
+    }
+}

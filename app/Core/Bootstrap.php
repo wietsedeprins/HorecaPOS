@@ -69,6 +69,21 @@ final class Bootstrap
         $container->set(\App\Modules\Fiscal\FiscalDevice::class, static fn (): \App\Modules\Fiscal\FiscalDevice => new \App\Modules\Fiscal\NoFiscalDevice());
         // Uitgaande HTTP naar de betaalaanbieder (Sprint 7); tests zetten hier een nep-transport.
         $container->set(\App\Services\Http\HttpTransport::class, static fn (): \App\Services\Http\HttpTransport => new \App\Services\Http\CurlTransport());
+        // E-mail (Sprint 10): mail() van de hosting, SMTP of log (lokaal/tests).
+        $container->set(\App\Services\Mail\Mailer::class, static function (Container $c) use ($basePath): \App\Services\Mail\Mailer {
+            $m = (array) $c->get(Config::class)->get('mail', []);
+            $from = (string) ($m['from_address'] ?? '');
+            $name = (string) ($m['from_name'] ?? 'HorecaPOS');
+            $clock = $c->get(ClockInterface::class);
+
+            return match ((string) ($m['driver'] ?? 'mail')) {
+                'smtp' => new \App\Services\Mail\SmtpMailer((string) $m['smtp_host'], (int) $m['smtp_port'], (string) $m['smtp_username'], (string) $m['smtp_password'], $from, $name, $clock),
+                'log' => $c->get(Config::class)->get('app.env', 'production') === 'production'
+                    ? new \App\Services\Mail\LogMailer(null, $c->get(\App\Core\Logging\Logger::class))
+                    : new \App\Services\Mail\LogMailer($basePath . '/storage/logs/mail.log'),
+                default => new \App\Services\Mail\PhpMailMailer($from, $name, $clock),
+            };
+        });
         $container->set(SessionStore::class, static fn (Container $c): SessionStore => new NativeSessionStore($c->get(Config::class)));
         $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager(
             $c->get(SessionStore::class),

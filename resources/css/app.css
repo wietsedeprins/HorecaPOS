@@ -680,3 +680,45 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .stock-table td.actions { white-space: nowrap; }
 .stock-table tr.stock-low td { background: var(--color-warn-bg); }
 .stock-table tr.stock-negative td:nth-child(2) { color: var(--color-muted); }
+
+/* ---- Live-sprint: startcontrole */
+.check-list { list-style: none; margin: .5rem 0 1.25rem; padding: 0; display: grid; gap: .5rem; }
+.check-item { display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem; border: 1px solid var(--color-border); border-radius: .6rem; background: var(--color-surface, #fff); }
+.check-text { flex: 1; min-width: 0; }
+.check-badge { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; font-weight: 700; color: #fff; }
+.check-ok .check-badge { background: #15803d; }
+.check-warn .check-badge { background: #b45309; }
+.check-fail .check-badge { background: #b91c1c; }
+.check-fail { border-color: #fca5a5; }
+.check-warn { border-color: #fcd34d; }
+.sc-settings { max-width: 32rem; }
+@media (max-width: 760px) {
+    .check-item { flex-wrap: wrap; }
+    .check-item .btn { margin-left: 2.75rem; }
+}
+
+/* ---- Sprint 9: vereniging */
+.event-badge { margin-left: .5rem; padding: .2rem .6rem; border-radius: 999px; background: #fef3c7; color: #78350f; font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.member-btn { margin-left: auto; margin-right: .5rem; min-height: 2.75rem; }
+.member-btn.active { background: #15803d; color: #fff; }
+.club-sub { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+.club-sub .tab.active { background: var(--color-primary, #14532d); color: #fff; }
+.result-pos { color: #15803d; font-weight: 700; }
+.result-neg { color: #b91c1c; font-weight: 700; }
+.price-input { width: 6.5rem; }
+.tag-expired { display: inline-block; padding: .05rem .45rem; border-radius: .4rem; background: #fee2e2; color: #991b1b; font-size: .8rem; }
+@media (max-width: 760px) {
+    .event-badge { max-width: 30vw; font-size: .75rem; }
+}
+
+/* ---- Sprint 10: aanmelden (valstrik voor bots, onzichtbaar voor mensen) */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Sprint 10: juridische teksten */
+.legal { max-width: 52rem; line-height: 1.55; }
+.legal h1 { font-size: 1.5rem; }
+.legal h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+.legal li { margin: .25rem 0; }
+/* Vinkje met tekst die over meerdere regels loopt (aanmelden) */
+.form label.check { display: flex; gap: .5rem; align-items: flex-start; }
+.form label.check input { flex: none; margin-top: .2rem; }

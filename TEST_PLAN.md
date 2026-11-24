@@ -78,6 +78,203 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 10 (HorecaPOS als dienst)
+
+**PHPUnit**: 236 tests, 17 914 controles, geslaagd op PHP 8.3.6 én PHP 8.5 (Docker `php:8.5-cli`).
+Nieuw in deze sprint:
+- `MollieTerminalApiTest`: koppelen, betalen, annuleren, terugbetalen, webhook (nep-Mollie).
+- `AccountApiTest`: wachtwoord vergeten (geen lek of een account bestaat, eenmalig, 1 uur,
+  limieten), e-mailwachtrij met nieuwe poging, zelf aanmelden (dicht, valstrik, bevestiging,
+  voorbeeldcatalogus, proef 15 dagen).
+- `BillingApiTest`: proef → eerste betaling → maandabonnement, webhook twee keer = één keer,
+  vervaldag/respijt/alleen lezen (HTTP 402), opzeggen met 90 dagen, gratis betaalt nooit.
+- `PlatformApiTest`: verplichte tweestapsverificatie, gescheiden van Beheer, 30 min, acties,
+  meekijken alleen met toestemming, verwijderen pas na opzegging en bewaartermijn.
+- `OrganizationDataTest`: alle tabellen met `organization_id` gedekt, export zonder geheimen en
+  zonder andere vereniging, nulstelling (export < 24 u, naam, wachtwoord; niet btw-plichtig).
+- `TenantIsolationTest`: B probeert **elke route** met de id's van A (± 230 aanvragen): geen
+  naam van A in een antwoord, geen 2xx op een GET met een id van A, geen enkele rij van A
+  gewijzigd. Vond één onvolkomenheid (afdelingen van een vreemd toestel: 200 met lege lijst,
+  nu 404; er lekte niets).
+- `TaskRunnerTest`: taken alleen als ze aan de beurt zijn, slot, herinneringen één keer,
+  opruimen; `LegalTextTest`: veilige weergave van de juridische teksten.
+
+**End-to-end in Chromium** (lokaal, `php -S`, nep-Mollie-server, `MAIL_DRIVER=log`), geslaagd:
+juridische pagina's op de gsm; zelf aanmelden op de gsm met bevestigingslink (eenmalig);
+tweestapsverificatie voor de nieuwe eigenaar; abonnement starten → (nep-)Mollie-checkout →
+terug → *Actief*, maandabonnement van € 20,00; toegang voor ondersteuning geven en intrekken;
+export downloaden en controleren; platformbeheer met QR-code, overzicht (Café De Hoek gratis),
+meekijken; wachtwoord vergeten (oude sessie afgemeld); alleen lezen met banner en 402.
+
+**Gevonden en opgelost tijdens het testen:**
+- na de terugkeer van Mollie sprong Beheer naar het tabblad Start in plaats van Abonnement;
+- `MAIL_DRIVER=log` schreef niets weg (nu `storage/logs/mail.log` lokaal; in productie alleen
+  aan wie en het onderwerp);
+- verstuurde e-mails bewaarden hun tekst met eenmalige link (nu gewist na verzending);
+- de audit-log maskeert het veld `key`; de herinneringen gebruiken nu `ref`;
+- PHP 8.5 keurt `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` af (nu de juiste constante per versie);
+- de vinkjes op `/aanmelden` stonden op de gsm los van hun tekst.
+
+**Niet getest:**
+- de **echte Mollie-API**: docs.mollie.com en api.mollie.com zijn hier niet bereikbaar. De
+  aanroepen volgen de officiële SDK `@mollie/api-client` 4.6.0 (paden, velden, idempotentie);
+  een proef met je eigen testsleutel blijft nodig (abonnement en terminal);
+- een **echte Mollie-terminal**;
+- **webhooks van Mollie** naar de server (alleen nagebootst; ze vereisen een publiek bereikbare
+  https-URL). Zonder webhook werkt de status toch bij via het opvragen bij het openen van het
+  scherm;
+- **e-mail verzenden** via `mail()` op one.com en via SMTP (alleen de logdriver en een nep-mailer);
+- de **periodieke taken** na het antwoord (`fastcgi_finish_request`) op one.com;
+- de juridische teksten zijn **niet juridisch nagekeken**.
+
+## Resultaten Sprint 9 (functies voor verenigingen)
+
+**213 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.
+
+**Integratie** (`ClubApiTest`):
+- drankkaart:
+  - de drankkaart zelf kan niet met vakjes betaald worden;
+  - het bedrag moet precies de regels met vakjes zijn (anders 422, met het aantal vakjes);
+  - geen fooi op een drankkaart;
+  - vakjes + cash op één ticket;
+  - vakjes teruggeven, en dat geweigerd voor een cashticket;
+  - Z-rapport: omzet zonder voorverkoop, de voorverkoop apart, vakjes in de betaalwijzen;
+  - rapport en dagboek: geen dubbele omzet, vakjes geen ontvangst, CSV-kolommen;
+  - journaal intact;
+  - drankkaart uit in de vestiging → 422;
+- evenementen:
+  - een product "alleen tijdens evenementen" is daarbuiten niet te koop (422);
+  - ongeldige data → 422;
+  - prijslijst en activeren (nieuwe catalogusversie), en de kassacatalogus toont het evenement en
+    de prijzen;
+  - prijsbron `event` op de regel;
+  - categorie die niet bij de beweging past → 422;
+  - uitgave uit de lade telt als kost, plus een factuur;
+  - rapport (omzet, kosten, resultaat), CSV;
+  - na het stoppen niet meer te koop;
+  - een evenement met tickets kan niet weg (409);
+  - de manager mag, een kelner niet;
+- ledenprijzen:
+  - uit → gewone prijs en 409 op de knop;
+  - aan → ledenprijs alleen waar die bestaat;
+  - uitzetten geldt alleen voor nieuwe regels;
+  - de evenementprijs gaat voor;
+- vrijwilligers:
+  - alleen met `users.manage`;
+  - een te eenvoudige PIN wordt geweigerd;
+  - geldig tot 05:00 na vandaag;
+  - zichtbaar op de tegels, kan bestellen;
+  - aanwezigheden;
+  - na het wisseluur: sessie weg, geen tegel, aanmelden 401, status "expired";
+  - verlengen in beheer;
+  - een datum in het verleden of een einddatum op het eigen account → 422;
+- kasboek:
+  - standaardcategorieën en een eigen categorie (dubbele naam → 422);
+  - per lade: beginbedrag, verkoop, in, uit, verwacht, geteld en verschil;
+  - per categorie;
+  - CSV;
+  - ongeldige maand → 422;
+- upgradepad: van de live-sprint naar Sprint 9, met alleen `club.manage` erbij, de
+  standaardcategorieën, en bestaande producten zonder vakjes of ledenprijs.
+
+**End-to-end** (Chromium, beheer op laptop en gsm, kassa als iPhone 13):
+1. Drankkaart (vakje € 1,00) en ledenprijzen aangezet in Vereniging. Het catalogusformulier
+   toont de vakjes (2) en de ledenprijs (1,50).
+2. Evenement "Quiz-avond":
+   - spaghetti op de lijst en pils aan € 2,50;
+   - actief gezet; de kassa toont 🎉 Quiz-avond.
+3. Uitgave uit de lade (€ 12,50, Aankopen), met de melding "telt als kost van Quiz-avond".
+4. 2 pils + spaghetti:
+   - de knop "Lid" is zichtbaar;
+   - "Drankkaart · 4 vakjes" betaalt € 5,00, en de rest (€ 12,00) wordt cash betaald.
+5. Een drankkaart van € 20 cash verkocht; die kan niet met vakjes betaald worden.
+6. Vrijwilliger Jens toegevoegd via het menu en aangemeld.
+7. Evenementrapport:
+   - omzet € 17,00;
+   - kosten € 42,50 (lade + factuur);
+   - resultaat −€ 25,50;
+   - voorverkoop € 20,00.
+8. Kasboek en aanwezigheden; Personeel toont Jens "actief tot …".
+9. Vereniging op de gsm zonder horizontaal scrollen; geen JavaScript-fouten.
+
+**Niet getest:**
+- de update op je echte database (getest op een database die de tests opbouwen);
+- de printbon met vakjes op een echte printer (alleen de ESC/POS-tekst);
+- evenementen met meerdere vestigingen tegelijk (er is één vestiging).
+
+## Resultaten live-sprint (verenigingen, startcontrole, nulstelling)
+
+**208 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11. De tests van
+Sprint 2–8 draaien op een btw-plichtige organisatie en controleren dus nog het oude gedrag.
+
+**Integratie** (`LiveSprintTest`):
+- instellingen:
+  - alleen de eigenaar wijzigt, de penningmeester krijgt 403;
+  - ongeldige invoer → 422;
+  - de wijziging staat in de audit-log;
+  - naar niet btw-plichtig → alle producten op D en een nieuwe catalogusversie;
+  - een product met btw A wordt toch D;
+  - CSV zonder btw-kolommen wordt geïmporteerd;
+  - terug naar btw-plichtig → btw-kolommen weer verplicht;
+- niet btw-plichtig:
+  - ticket zonder btw, met de eigen naam, "TICKET" en de tekst "Betalingsbewijs";
+  - ESC/POS-bon zonder "Btw" en zonder "KASTICKET";
+  - Z-rapport, Z-CSV en printbon van het rapport zonder btw;
+  - dagboek per hoofdcategorie (een subcategorie telt bij de hoofdcategorie), met als som de
+    netto omzet;
+  - CSV-koppen;
+  - detailexport zonder btw-kolommen;
+  - archief met "niet btw-plichtig";
+- overschakelen naar btw-plichtig: het oude ticket blijft een betalingsbewijs, een nieuw ticket
+  toont btw;
+- startcontrole:
+  - 12 punten met de juiste kleur (bv. geen toestel = rood, eigenaar zonder PIN = oranje);
+  - na een verkoop en een telling worden de punten bijgewerkt;
+  - geen wachtwoorden, hashes, sleutels of serverpaden in de uitvoer;
+  - de penningmeester mag kijken maar niet wijzigen; een kelner wordt geweigerd;
+- nulstelling:
+  - weigert zonder datum, met een datum in de toekomst en met tickets na de laatste proefdag;
+  - na een weigering is niets gewist;
+  - met een geldige datum: de 20 transactietabellen zijn leeg, en instellingen, audit-log en
+    regime blijven behouden;
+  - daarna ticket 1, Z 1, journaal intact, en de voorraad telt opnieuw;
+- upgradepad: van Sprint 1 t/m de live-sprint, met daarin regime `exempt`, producten op D en
+  geen nieuwe rechten.
+
+**Op een kopie van de e2e-database van Sprint 8** (met proefgegevens), via de mariadb-client:
+- `09-migratie-live.sql`: 25 migraties, de organisatie wordt `exempt`, de producten gaan van A/B/C
+  naar D, en de 2 bestaande tickets houden hun btw-weergave (regime leeg);
+- nulstelling:
+  - zonder datum geweigerd;
+  - met de dag vóór het laatste ticket geweigerd;
+  - met de juiste dag uitgevoerd: tickets, bestellingen, journaal en bewegingen op 0;
+  - producten en gebruikers behouden;
+  - één `trial.reset` in de audit-log.
+
+**End-to-end** (Chromium, beheer op laptop en op iPhone 13, kassa als iPhone 13, lege database):
+1. Beheer opent op **Start**:
+   - rood: catalogus, kassatoestellen, personeel met PIN, https (de testserver draait op http);
+   - het regime staat op niet btw-plichtig.
+2. Naam op het ticket ingevuld; de voorbeeldtekst klopt.
+3. Catalogus zonder kolom Btw en een productformulier zonder btw-velden.
+4. Op de kassa rekent Tom € 12,00 cash af. Het ticket toont de naam van de vereniging en
+   "Betalingsbewijs — … is niet btw-plichtig", zonder btw, "KASTICKET" of GKS.
+5. Rapporten:
+   - geen tabblad Btw;
+   - dagboek met de kolommen Dranken en Eten;
+   - geen GKS-opmerking bij Kassa (X/Z).
+6. Start na het inrichten: alleen https blijft rood (zie 1). Op de gsm scrolt de pagina niet
+   horizontaal.
+7. Geen JavaScript-fouten. De enige 401 is de normale aanmeldcontrole vóór het inloggen.
+
+**Niet getest:**
+- de update en de nulstelling op je echte database (alleen op lokale kopieën);
+- de import van het nulstellingsscript in phpMyAdmin zelf (getest met de mariadb-client, die net
+  als phpMyAdmin stopt bij de eerste fout);
+- de belastingstest op pos.omewiet.be (alleen jij kunt die starten; deel B van
+  `docs/UPDATE-LIVE.md`);
+- de printbon op een echte printer (alleen de ESC/POS-tekst is gecontroleerd).
+
 ## Resultaten Sprint 8 (rapporten, export, archief, voorraad, activiteit)
 
 **204 tests**, alle geslaagd op PHP 8.3.6 en PHP 8.5.12 (Docker), met MariaDB 10.11.

@@ -20,7 +20,30 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'club.js', 'billing.js', 'beheer.js']);
+    }
+
+    /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
+    public function aanmelden(Request $request): Response
+    {
+        return $this->page('pages/aanmelden', ['api.js', 'aanmelden.js']);
+    }
+
+    /** Sprint 10: platformbeheer (eigen accounts, verplichte tweestapsverificatie). */
+    public function platform(Request $request): Response
+    {
+        return $this->page('pages/platform', ['api.js', 'platform.js']);
+    }
+
+    /** Sprint 10: voorwaarden, privacyverklaring, verwerkersovereenkomst, subverwerkers (publiek). */
+    public function juridisch(Request $request, string $doc): Response
+    {
+        $file = LegalText::file(dirname(__DIR__, 3), $doc);
+        if ($file === null || !is_file($file)) {
+            throw \App\Core\Http\HttpException::notFound();
+        }
+
+        return $this->page('pages/juridisch', [], null, ['html' => LegalText::toHtml((string) file_get_contents($file))]);
     }
 
     public function koppelen(Request $request): Response
@@ -39,9 +62,9 @@ final class PagesController
     }
 
     /** @param list<string> $scripts */
-    private function page(string $template, array $scripts, ?string $bodyClass = null): Response
+    private function page(string $template, array $scripts, ?string $bodyClass = null, array $extra = []): Response
     {
-        $response = Response::html($this->view->render($template, [
+        $response = Response::html($this->view->render($template, $extra + [
             'appName' => (string) $this->config->get('app.name', 'HorecaPOS'),
             'basePath' => rtrim('/' . trim((string) $this->config->get('app.base_path', ''), '/'), '/'),
             'scripts' => $scripts,

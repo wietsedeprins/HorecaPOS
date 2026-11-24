@@ -105,6 +105,47 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - De periode is begrensd (400 dagen voor rapporten, één maand of jaar voor het archief) om de
   4 PHP-processen van de hosting niet te blokkeren.
 
+## Live-sprint
+
+- Het btw-regime en de naam op het ticket wijzigen vereist `organization.manage` (eigenaar), met
+  audit (oud → nieuw).
+- De startcontrole leest alleen. Ze toont aantallen, namen van personeel, toestellen en printers en
+  "ja/nee" voor https, maar geen hashes, sleutels, paden of serverinstellingen (getest).
+- De nulstelling is **geen knop in de app**: alleen een script dat de uitbater zelf in phpMyAdmin
+  uitvoert, met drie beveiligingen en één transactie. Het verandert niets aan de audit-log en voegt
+  er `trial.reset` aan toe.
+
+## Vereniging (Sprint 9)
+
+- Evenementen, kascategorieën, vakjeswaarde en ledenprijzen wijzigen: `club.manage` (eigenaar,
+  manager) per vestiging. Rapport, kasboek en aanwezigheden bekijken: ook `reports.view`. Alles
+  met audit.
+- **Drankkaart**: de server berekent zelf welke regels met vakjes betaald kunnen worden en weigert
+  elk ander bedrag; een drankkaart kan niet met vakjes betaald worden.
+- **Vrijwilligers**: snel toevoegen op de kassa vereist `users.manage` van de aangemelde
+  medewerker; de PIN volgt dezelfde regels als altijd. De rol is altijd *Bediening*. Na de
+  einddatum telt de gebruiker overal als niet actief: PIN, wachtwoord en lopende sessies worden
+  geweigerd. Niemand kan een einddatum op het eigen account zetten.
+
+## HorecaPOS als dienst (Sprint 10)
+
+- **Abonnement**: de status wordt berekend uit datums (geen cron nodig). Na proef/betaling +
+  14 dagen respijt weigeren de middlewares elke wijziging met HTTP 402; lezen, exporteren, het
+  archief, aanmelden en het abonnement in orde brengen blijven mogelijk. De Mollie-webhook
+  vertrouwt de inhoud niet: de server vraagt de betaling zelf op; dubbele meldingen tellen één keer.
+- **E-maillinks** (wachtwoord vergeten, aanmelding bevestigen): 256 bits, alleen de SHA-256-hash
+  bewaard, eenmalig, 1 uur resp. 24 uur geldig, beperkt per IP en per e-mailadres. Het antwoord
+  verraadt nooit of een account bestaat. Aanmeldgegevens in de link staan versleuteld; verstuurde
+  e-mails bewaren geen tekst.
+- **Zelf aanmelden** staat uit (`SIGNUP_ENABLED=false`) tot de marktintroductie.
+- **Platformbeheer**: aparte accounts (`scripts/platform-user.php` maakt SQL, geen standaard-
+  wachtwoord), verplichte tweestapsverificatie, eigen sessiesleutel, afmelden na 30 minuten. Geen
+  toegang tot kassagegevens; meekijken alleen met toestemming van de eigenaar (24 uur, intrekbaar),
+  gelogd bij de organisatie én in het platformlog.
+- **Isolatie** tussen organisaties: zie `ARCHITECTURE.md` §10 (test over alle routes).
+- **Export** bevat geen geheimen; **nulstellen** vraagt export, naam en wachtwoord; **verwijderen**
+  kan alleen na opzegging en bewaartermijn.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

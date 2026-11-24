@@ -29,8 +29,9 @@ product (SaaS) voor meerdere organisaties.
 | 6 *(niet nodig voor de doelgroep verenigingen; voorstel bewaard in `docs/datamodel/sprint-6-voorstel.md`)* | Compliance-traject GKS/SCE (indien van toepassing): FDM-integratie, VSC, gecertificeerde tickets | Wettelijk conforme kassa |
 | 7 *(afgerond; SumUp Solo; update-kit klaar)* | Betaalterminals (bv. via API van de PSP), fooien | Geïntegreerde kaartbetaling |
 | 8 *(afgerond; update-kit klaar)* | Rapportage, export boekhouding (algemeen dagboek), archief (bewaarplicht), voorraad voor alle producten, activiteit (wie deed wat) | Beheerrapporten |
-| Live *(voorstel in `docs/datamodel/live-sprint-voorstel.md`)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
-| 9+ | Multi-tenant SaaS: onboarding, facturatie, isolatie, schaalbaarheid; eventueel hostingmigratie | Commercieel product |
+| Live *(afgerond; update-kit klaar)* | Btw-regime "niet btw-plichtig", startcontrole, proefdraaien, nulstelling, terugvalplan | In gebruik bij verenigingen |
+| 9 *(afgerond; update-kit klaar)* | Functies voor verenigingen: drankkaarten, evenementen, ledenprijzen, vrijwilligers, kasboek | Vereniging-klaar |
+| 10 *(afgerond; update-kit klaar; hosting voorlopig one.com, zelf aanmelden staat uit)* | SaaS: zelf aanmelden, abonnement via Mollie, Mollie-betaalterminal, isolatie, export/verwijderen, platformbeheer, juridische concepten | Commercieel product (na onderneming en juridische controle) |
 
 De volgorde van 4–6 kan wijzigen na juridisch advies over de GKS-plicht (zie `COMPLIANCE.md`):
 **het systeem mag niet in productie als kassa gebruikt worden vóór die vraag beantwoord is.**

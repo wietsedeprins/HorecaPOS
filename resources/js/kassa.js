@@ -192,6 +192,7 @@
         $('[data-action="drawer"]').hidden = !can('cash.drawer');
         $('[data-action="tickets"]').hidden = !can('payments.take');
         $('[data-action="report"]').hidden = !can('reports.view');
+        $('[data-action="volunteer"]').hidden = !can('users.manage');
         api.message(msg, '');
         state.favoritesAt = 0;
         loadCatalog().then(loadFavorites).then(showFloor);
@@ -231,6 +232,10 @@
     function loadCatalog() {
         return api.getConditional('/api/v1/catalog', state.catalogEtag).then(function (r) {
             if (!r.notModified) { state.catalog = r.data; state.catalogEtag = r.etag; }
+            // Sprint 9: actief evenement zichtbaar in de kop.
+            var ev = state.catalog && state.catalog.event;
+            $('[data-bind="event-badge"]').hidden = !ev;
+            $('[data-bind="event-badge"]').textContent = ev ? '🎉 ' + ev.name : '';
         }, fail);
     }
 
@@ -333,7 +338,7 @@
     // ---------------------------------------------------------------- bestellen
 
     function newOrderState(meta) {
-        return { uuid: api.uuid(), meta: meta, view: null, draft: [], batch: null, warned: false };
+        return { uuid: api.uuid(), meta: meta, view: null, draft: [], batch: null, warned: false, member: false };
     }
 
     function openTable(t) {
@@ -479,7 +484,16 @@
         $('[data-bind="search-row"]').hidden = true;
     }
 
-    function priceOf(variant) { return serviceMode() === 'take_away' ? variant.take_away_price_cents : variant.price_cents; }
+    /** Sprint 9 (B3): ledenprijs voor deze bestelling? (evenementprijs gaat voor) */
+    function isMember() {
+        var o = state.order;
+        return !!(o && state.catalog && state.catalog.member_prices && (o.view ? o.view.is_member : o.member));
+    }
+
+    function priceOf(variant) {
+        if (isMember() && variant.member_price_cents !== null && variant.member_price_cents !== undefined) { return variant.member_price_cents; }
+        return serviceMode() === 'take_away' ? variant.take_away_price_cents : variant.price_cents;
+    }
 
     function pickProduct(p) {
         var variants = p.variants.filter(function (v) { return v.is_available; });
@@ -609,6 +623,11 @@
         $('[data-action="proforma"]').hidden = !canPay;
         $('[data-action="move"]').hidden = !view || view.order_type !== 'table';
         $('[data-action="merge"]').hidden = !view || view.status !== 'open' || !can('orders.create');
+        var mb = $('[data-action="member-toggle"]');
+        mb.hidden = !(state.catalog && state.catalog.member_prices) || (view && view.status !== 'open');
+        mb.classList.toggle('active', isMember());
+        mb.setAttribute('aria-pressed', isMember() ? 'true' : 'false');
+        mb.textContent = isMember() ? '✓ Lid' : 'Lid';
 
         var sent = $('[data-bind="sent-lines"]');
         sent.textContent = '';
@@ -760,7 +779,7 @@
                 return { variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course };
             })
         };
-        if (!o.view) { payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null }; }
+        if (!o.view) { payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null, is_member: !!o.member }; }
         $('[data-action="send"]').disabled = true;
         $('[data-action="order-bar-send"]').disabled = true;
         api.post('/api/v1/pos/orders/' + o.uuid + '/sends', payload).then(function (view) {
@@ -1035,7 +1054,7 @@
         $('[data-bind="payments-title"]').hidden = c.payments.length === 0;
         c.payments.forEach(function (p, i) {
             var row = el('div', null, 'pay-line');
-            row.appendChild(el('span', receipt.methods[p.method] + (p.terminal_payment_uuid ? ' (terminal)' : '') + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
+            row.appendChild(el('span', receipt.methods[p.method] + (p.tokens ? ' (' + p.tokens + ' vakjes)' : '') + (p.terminal_payment_uuid ? ' (terminal)' : '') + (p.tip_cents ? ' + fooi ' + api.euro(p.tip_cents) : '') + (p.reference ? ' · ' + p.reference : ''), 'grow'));
             row.appendChild(el('span', api.euro(p.amount_cents), 'amount'));
             var x = button('✕', 'step-btn small', function () {
                 if (p.terminal_payment_uuid && !window.confirm('Deze kaartbetaling is al betaald op de terminal. Weghalen? Ze blijft bewaard als "betaald zonder ticket" en kan later nog gebruikt of terugbetaald worden.')) { return; }
@@ -1049,6 +1068,12 @@
         });
         var nothing = calc.rows.length === 0;
         ['pay-cash', 'pay-card', 'pay-voucher', 'pay-other'].forEach(function (a) { $('[data-action="' + a + '"]').disabled = nothing || calc.remaining <= 0; });
+        // Sprint 9 (B1): drankkaart dekt precies de regels met vakjes.
+        var tk = tokenInfo(calc);
+        var tb = $('[data-action="pay-tokens"]');
+        tb.hidden = !(state.catalog && state.catalog.token_value_cents) || tk.amount === 0;
+        tb.disabled = nothing || tk.amount > calc.remaining || c.payments.some(function (p) { return p.method === 'tokens'; });
+        $('[data-bind="tokens-label"]').textContent = 'Drankkaart · ' + tk.tokens + (tk.tokens === 1 ? ' vakje' : ' vakjes');
         $('[data-action="pay-cash"]').classList.toggle('active', c.cashOpen);
         if (calc.remaining <= 0) { c.cashOpen = false; }
         $('[data-bind="cash-panel"]').hidden = !c.cashOpen;
@@ -1156,6 +1181,29 @@
         var total = rows.reduce(function (s, r) { return s + r.total; }, 0);
         var paid = c.payments.reduce(function (s, p) { return s + p.amount_cents; }, 0);
         return { rows: rows, gross: gross, discount: gross - total, total: total, paid: paid, remaining: total - paid };
+    }
+
+    /** Sprint 9 (B1): bedrag en vakjes van de gekozen regels die met een drankkaart kunnen. */
+    function tokenInfo(calc) {
+        var out = { amount: 0, tokens: 0 };
+        calc.rows.forEach(function (r) {
+            var l = r.x.line;
+            if (l.token_count && !l.is_prepaid) { out.amount += r.total; out.tokens += l.token_count * r.x.qty; }
+        });
+        return out;
+    }
+
+    function payTokens() {
+        var c = state.checkout;
+        var calc = computeCheckout();
+        var tk = tokenInfo(calc);
+        if (!tk.amount || tk.amount > calc.remaining) { return; }
+        c.cashOpen = false;
+        c.payments.push({ method: 'tokens', amount_cents: tk.amount, tokens: tk.tokens, tip_cents: 0, reference: null });
+        changed();
+        renderCheckout();
+        api.message(msg, 'Streep ' + tk.tokens + (tk.tokens === 1 ? ' vakje' : ' vakjes') + ' af op de drankkaart.', true);
+        if (tk.amount === calc.remaining) { submitPayment(); }
     }
 
     function sumRow(box, label, amount, cls) {
@@ -1567,7 +1615,7 @@
             method = document.createElement('select');
             var viaTerminal = hasTerminal() && t.payments.some(function (p) { return p.method === 'card'; });
             (viaTerminal ? ['card_terminal'] : []).concat(['cash', 'card', 'voucher', 'other']).forEach(function (m) {
-                var o = el('option', m === 'card_terminal' ? 'Kaart, via de terminal (SumUp)' : (m === 'card' ? 'Kaart (manueel)' : receipt.methods[m]));
+                var o = el('option', m === 'card_terminal' ? 'Kaart, via de terminal' : (m === 'card' ? 'Kaart (manueel)' : receipt.methods[m]));
                 o.value = m;
                 method.appendChild(o);
             });
@@ -1653,8 +1701,25 @@
     function drawerMovement(type, title) {
         var amount;
         var reason;
+        var category;
         openModal(title, function (body) {
             if (type !== 'no_sale') { amount = euroInput(0); body.appendChild(labeled('Bedrag', amount)); }
+            if (type !== 'no_sale') {
+                // Sprint 9 (B5): categorie voor het kasboek.
+                category = document.createElement('select');
+                var none = el('option', '— kies —');
+                none.value = '';
+                category.appendChild(none);
+                body.appendChild(labeled('Categorie', category));
+                api.get('/api/v1/pos/cash/categories').then(function (d) {
+                    d.categories.filter(function (x) { return x.direction === 'both' || x.direction === (type === 'paid_in' ? 'in' : 'out'); }).forEach(function (x) {
+                        var o = el('option', x.name);
+                        o.value = x.id;
+                        category.appendChild(o);
+                    });
+                }, function () {});
+                if (state.catalog && state.catalog.event && type === 'paid_out') { body.appendChild(el('p', 'Telt als kost van ' + state.catalog.event.name + '.', 'muted small')); }
+            }
             reason = document.createElement('input');
             reason.maxLength = 120;
             body.appendChild(labeled('Reden', reason));
@@ -1662,7 +1727,7 @@
             var cents = amount ? parseEuro(amount.value) : 0;
             if (amount && !cents) { modalError('Ongeldig bedrag.'); return false; }
             if (reason.value.trim().length < 3) { modalError('Geef een reden.'); return false; }
-            api.post('/api/v1/pos/cash/movements', { type: type, amount_cents: cents, reason: reason.value.trim() }).then(function (r) {
+            api.post('/api/v1/pos/cash/movements', { type: type, amount_cents: cents, reason: reason.value.trim(), category_id: category && category.value ? parseInt(category.value, 10) : null }).then(function (r) {
                 closeModal();
                 ok(title + ': geregistreerd.' + (r.drawer ? ' Lade gaat open.' : ''));
                 renderDrawer(r.session);
@@ -1839,6 +1904,37 @@
         }, fail);
     }
 
+    // ---------------------------------------------------------------- vrijwilliger (Sprint 9, B4)
+
+    function addVolunteer() {
+        var name;
+        var pin;
+        var until;
+        openModal('Vrijwilliger toevoegen', function (body) {
+            name = document.createElement('input');
+            name.maxLength = 60;
+            body.appendChild(labeled('Naam', name));
+            pin = document.createElement('input');
+            pin.inputMode = 'numeric';
+            pin.maxLength = 6;
+            pin.autocomplete = 'off';
+            body.appendChild(labeled('PIN (4 tot 6 cijfers)', pin));
+            until = document.createElement('input');
+            until.type = 'date';
+            body.appendChild(labeled('Geldig tot en met (leeg = vandaag)', until));
+            body.appendChild(el('p', 'De vrijwilliger kan bedienen en afrekenen, en kan zich na die dag niet meer aanmelden.', 'muted small'));
+            setTimeout(function () { name.focus(); }, 0);
+        }, function () {
+            if (name.value.trim().length < 2) { modalError('Geef een naam.'); return false; }
+            api.post('/api/v1/pos/volunteers', { display_name: name.value.trim(), pin: pin.value.trim(), until: until.value || null }).then(function (v) {
+                closeModal();
+                ok(v.display_name + ' is toegevoegd en kan zich nu aanmelden.');
+                api.get('/api/v1/device').then(function (info) { state.info = info; }, function () {});
+            }, function (e) { modalError(api.errorText(e)); });
+            return false;
+        }, 'Toevoegen');
+    }
+
     // ---------------------------------------------------------------- start
 
     function load() {
@@ -1909,6 +2005,18 @@
     on('ticket-refund', refundTicket);
     on('ticket-done', showFloor);
     on('drawer', function () { closeMenu(); showDrawer(); });
+    on('pay-tokens', payTokens);
+    on('member-toggle', function () {
+        var o = state.order;
+        if (!o) { return; }
+        if (!o.view) { o.member = !o.member; renderTicket(); return; }
+        api.post('/api/v1/pos/orders/' + o.view.uuid + '/member', { is_member: !o.view.is_member }).then(function (view) {
+            o.view = view;
+            ok(view.is_member ? 'Ledenprijs voor nieuwe regels.' : 'Gewone prijs voor nieuwe regels.');
+            renderTicket();
+        }, fail);
+    });
+    on('volunteer', function () { closeMenu(); addVolunteer(); });
     on('drawer-back', showFloor);
     on('tickets', function () { closeMenu(); showTickets(); });
     on('tickets-back', showFloor);

@@ -5,8 +5,8 @@
     var api = window.HorecaApi;
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
-    var state = { msg: null, location: null, kind: 'overview', bound: false, productSort: 'total' };
-    var METHODS = { cash: 'Cash', card_terminal: 'Kaart (terminal)', card_manual: 'Kaart (manueel)', voucher: 'Bon', other: 'Overige', card: 'Kaart' };
+    var state = { msg: null, location: null, kind: 'overview', bound: false, productSort: 'total', exempt: false };
+    var METHODS = { cash: 'Cash', card_terminal: 'Kaart (terminal)', card_manual: 'Kaart (manueel)', voucher: 'Bon', other: 'Overige', card: 'Kaart', tokens: 'Drankkaart (vakjes)' };
     var DAYS = ['', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 
     function fail(err) { api.message(state.msg, api.errorText(err)); }
@@ -196,14 +196,16 @@
         body.appendChild(table(['Btw-label', 'Tarief', 'Maatstaf (excl.)', 'Btw', 'Totaal (incl.)'], d.rates.map(function (v) {
             return [v.tax_label, (v.tax_rate_basis_points / 100).toString().replace('.', ',') + ' %', api.euro(v.net_cents), api.euro(v.vat_cents), api.euro(v.total_cents)];
         }).concat(d.rates.length ? [['Totaal', '', api.euro(tot.net), api.euro(tot.vat), api.euro(tot.total)]] : []), [2, 3, 4]));
-        body.appendChild(el('p', 'Verkoop min terugbetalingen. Zolang HorecaPOS niet GKS-gecertificeerd is, zijn de tickets geen geldige btw-kastickets.', 'muted small'));
+        body.appendChild(el('p', 'Verkoop min terugbetalingen.', 'muted small'));
     }
 
     // ---- boekhouding en archief
     function renderExport(body) {
         body.textContent = '';
         body.appendChild(el('h3', 'Dagboek voor de boekhouding', 'small-title'));
-        body.appendChild(el('p', 'Eén regel per bedrijfsdag: omzet per btw-label (maatstaf en btw), ontvangsten per betaalwijze, terugbetalingen, afronding, fooien en het Z-nummer. Stuur dit naar je boekhouder.', 'muted small'));
+        body.appendChild(el('p', state.exempt
+            ? 'Eén regel per bedrijfsdag: omzet per categorie, ontvangsten per betaalwijze, terugbetalingen, afronding, fooien en het Z-nummer. Voor de penningmeester en de kascontrole.'
+            : 'Eén regel per bedrijfsdag: omzet per btw-label (maatstaf en btw), ontvangsten per betaalwijze, terugbetalingen, afronding, fooien en het Z-nummer. Stuur dit naar je boekhouder.', 'muted small'));
         var bar = el('div', null, 'toolbar');
         bar.appendChild(link('Dagboek (CSV/Excel)', url('/api/v1/accounting/daybook', '&format=csv')));
         bar.appendChild(link('Alle tickets in detail (CSV)', url('/api/v1/accounting/detail')));
@@ -211,10 +213,14 @@
         var preview = el('div');
         body.appendChild(preview);
         api.get(url('/api/v1/accounting/daybook')).then(function (b) {
-            var head = ['Bedrijfsdag', 'Z', 'Tickets', 'Netto omzet'].concat(b.methods.map(function (m) { return METHODS[m]; })).concat(['Fooien']);
+            var cats = b.categories || [];
+            var head = ['Bedrijfsdag', 'Z', 'Tickets'].concat(cats).concat(['Netto omzet']).concat(b.methods.map(function (m) { return METHODS[m]; })).concat(['Fooien']);
+            var nums = [];
+            for (var n = 2; n < head.length; n++) { nums.push(n); }
             preview.appendChild(table(head, b.days.map(function (d) {
-                return [d.business_date, d.z_number || '—', d.tickets, api.euro(d.net_cents)].concat(b.methods.map(function (m) { return api.euro(d.payments[m] || 0); })).concat([api.euro(d.tips_cents)]);
-            }), [2, 3, 4, 5, 6, 7]));
+                return [d.business_date, d.z_number || '—', d.tickets].concat(cats.map(function (c) { return api.euro((d.categories || {})[c] || 0); }))
+                    .concat([api.euro(d.net_cents)]).concat(b.methods.map(function (m) { return api.euro(d.payments[m] || 0); })).concat([api.euro(d.tips_cents)]);
+            }), nums));
         }, fail);
 
         body.appendChild(el('h3', 'Archief (bewaarplicht 7 jaar)', 'small-title'));
@@ -291,8 +297,19 @@
                     });
                 });
             }
-            reminder();
-            load();
+            // Niet btw-plichtig: geen tabblad Btw (L1).
+            api.get('/api/v1/organization/settings').then(function (o) {
+                state.exempt = o.vat_regime === 'exempt';
+                var vatTab = document.querySelector('[data-bind="an-kinds"] [data-kind="vat"]');
+                if (vatTab) { vatTab.hidden = state.exempt; }
+                if (state.exempt && state.kind === 'vat') {
+                    vatTab.classList.remove('active');
+                    state.kind = 'overview';
+                    document.querySelector('[data-bind="an-kinds"] [data-kind="overview"]').classList.add('active');
+                }
+                reminder();
+                load();
+            }, function () { reminder(); load(); });
         }
     };
 })();

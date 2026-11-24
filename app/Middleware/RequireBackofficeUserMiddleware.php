@@ -9,6 +9,7 @@ use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Modules\Access\Permission;
 use App\Modules\Auth\BackofficeAuth;
+use App\Modules\Billing\SubscriptionService;
 
 /**
  * Vereist een aangemelde back-office-gebruiker met backoffice.access.
@@ -16,7 +17,10 @@ use App\Modules\Auth\BackofficeAuth;
  */
 final class RequireBackofficeUserMiddleware implements MiddlewareInterface
 {
-    public function __construct(private BackofficeAuth $auth)
+    /** Sprint 10: wat ook zonder actief abonnement moet kunnen (in orde brengen, account, export, ondersteuning). */
+    private const ALWAYS_ALLOWED = ['/api/v1/billing', '/api/v1/auth/', '/api/v1/organization/export', '/api/v1/support', '/api/v1/archive'];
+
+    public function __construct(private BackofficeAuth $auth, private SubscriptionService $subscriptions)
     {
     }
 
@@ -34,6 +38,21 @@ final class RequireBackofficeUserMiddleware implements MiddlewareInterface
             throw HttpException::forbidden('Je account heeft geen toegang tot de back-office.');
         }
 
+        if (!in_array($request->method(), ['GET', 'HEAD'], true) && !$this->allowed($request->path()) && !$this->subscriptions->canWrite($ctx->organizationId)) {
+            throw new HttpException(402, 'subscription_inactive', 'Het abonnement is niet actief: je kunt alles bekijken en exporteren, maar niets wijzigen. Breng het in orde in Beheer → Abonnement.');
+        }
+
         return $next($request->withAttribute('auth', $ctx));
+    }
+
+    private function allowed(string $path): bool
+    {
+        foreach (self::ALWAYS_ALLOWED as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

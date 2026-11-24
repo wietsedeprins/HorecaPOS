@@ -7,6 +7,7 @@ namespace App\Modules\Payments;
 use App\Core\Database\Database;
 use App\Core\Uuid;
 use App\Modules\Fiscal\FiscalDevice;
+use App\Modules\Organization\OrganizationSettings;
 
 /** Ticket zoals het op het scherm en op de bon (58 mm, E13) komt. */
 final class TicketView
@@ -15,6 +16,7 @@ final class TicketView
         private Database $db,
         private TicketRepository $tickets,
         private FiscalDevice $fiscal,
+        private OrganizationSettings $settings,
     ) {
     }
 
@@ -31,6 +33,12 @@ final class TicketView
         $refundOf = $t['refund_of_ticket_id'] !== null ? $this->tickets->find($org, $t['refund_of_ticket_id']) : null;
         $lines = $this->tickets->lines($org, $ticketId);
         $refunded = $t['ticket_type'] === 'sale' ? $this->tickets->refunded($org, array_column($lines, 'id')) : [];
+        // Niet btw-plichtig (momentopname op het ticket): geen btw tonen, eigen naam, betalingsbewijs.
+        $exempt = ($t['vat_regime'] ?? null) === OrganizationSettings::EXEMPT;
+        $ticketName = $this->settings->get($org)['ticket_name'];
+        if ($exempt) {
+            $lines = array_map(static fn (array $l): array => ['tax_label' => ''] + $l, $lines);
+        }
 
         return [
             'id' => $t['id'],
@@ -42,12 +50,13 @@ final class TicketView
             'issued_by' => $user !== false ? $user : null,
             'refund_of' => $refundOf !== null ? ['id' => $refundOf['id'], 'number' => $refundOf['number']] : null,
             'header' => [
-                'name' => $header['name'], 'legal_name' => $header['legal_name'], 'vat_number' => $header['vat_number'],
+                'name' => $ticketName, 'legal_name' => $header['legal_name'] !== $ticketName ? $header['legal_name'] : null, 'vat_number' => $exempt ? null : $header['vat_number'],
                 'location' => $header['location_name'], 'street' => $header['street'], 'postal_code' => $header['postal_code'], 'city' => $header['city'],
                 'establishment_number' => $header['establishment_number'],
             ],
             'lines' => array_map(static fn (array $l): array => $l + ['refunded_quantity' => $refunded[$l['id']]['quantity'] ?? 0], $lines),
-            'vat' => $this->tickets->vat($org, $ticketId),
+            'vat' => $exempt ? [] : $this->tickets->vat($org, $ticketId),
+            'vat_exempt' => $exempt,
             'payments' => $this->tickets->payments($org, $ticketId),
             'gross_cents' => $t['gross_cents'],
             'discount_cents' => $t['discount_cents'],
@@ -58,8 +67,8 @@ final class TicketView
             'reason' => $t['reason'],
             'fiscal_mode' => $t['fiscal_mode'],
             'fiscal' => $t['fiscal_reference'] !== null ? ['reference' => $t['fiscal_reference'], 'signature' => $t['fiscal_signature'], 'qr' => $t['fiscal_qr']] : null,
-            'disclaimer' => $t['fiscal_mode'] === 'none' ? $this->fiscal->disclaimer() : null,
-            'title' => match ($t['ticket_type']) { 'proforma' => 'PRO FORMA — GEEN KASTICKET', 'refund' => 'CREDITTICKET', default => 'KASTICKET' },
+            'disclaimer' => $exempt ? 'Betalingsbewijs — ' . $ticketName . ' is niet btw-plichtig' : ($t['fiscal_mode'] === 'none' ? $this->fiscal->disclaimer() : null),
+            'title' => match ($t['ticket_type']) { 'proforma' => $exempt ? 'PRO FORMA' : 'PRO FORMA — GEEN KASTICKET', 'refund' => 'CREDITTICKET', default => $exempt ? 'TICKET' : 'KASTICKET' },
         ];
     }
 }

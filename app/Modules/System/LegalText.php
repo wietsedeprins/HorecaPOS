@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\System;
+
+/**
+ * Toont de juridische teksten uit resources/legal/*.md (Sprint 10). Een kleine, veilige subset van
+ * Markdown: koppen, alinea's, lijsten, tabellen en vet. Alles wordt eerst ge-escaped; er is geen
+ * ruwe HTML en er zijn geen links.
+ */
+final class LegalText
+{
+    public const DOCUMENTS = ['voorwaarden', 'privacy', 'verwerkersovereenkomst', 'subverwerkers'];
+
+    public static function file(string $basePath, string $doc): ?string
+    {
+        return in_array($doc, self::DOCUMENTS, true) ? $basePath . '/resources/legal/' . $doc . '.md' : null;
+    }
+
+    public static function toHtml(string $markdown): string
+    {
+        $html = [];
+        $para = [];
+        $list = null;
+        $table = [];
+        $flush = static function () use (&$html, &$para, &$list, &$table): void {
+            if ($para !== []) {
+                $html[] = '<p>' . implode(' ', $para) . '</p>';
+                $para = [];
+            }
+            if ($list !== null) {
+                $html[] = '<' . $list[0] . '>' . implode('', array_map(static fn (string $i): string => "<li>$i</li>", $list[1])) . '</' . $list[0] . '>';
+                $list = null;
+            }
+            if ($table !== []) {
+                $rows = array_values(array_filter($table, static fn (array $r): bool => !preg_match('/^:?-{3,}:?$/', $r[0] ?? '')));
+                $out = '<div class="table-wrap"><table class="table"><thead><tr>' . implode('', array_map(static fn (string $c): string => "<th>$c</th>", $rows[0])) . '</tr></thead><tbody>';
+                foreach (array_slice($rows, 1) as $r) {
+                    $out .= '<tr>' . implode('', array_map(static fn (string $c): string => "<td>$c</td>", $r)) . '</tr>';
+                }
+                $html[] = $out . '</tbody></table></div>';
+                $table = [];
+            }
+        };
+        foreach (preg_split('/\R/', $markdown) ?: [] as $raw) {
+            $line = trim($raw);
+            $text = self::inline($line);
+            if ($line === '') {
+                $flush();
+            } elseif (preg_match('/^(#{1,3})\s+(.*)$/', $line, $m) === 1) {
+                $flush();
+                $level = strlen($m[1]);
+                $html[] = "<h$level>" . self::inline($m[2]) . "</h$level>";
+            } elseif (str_starts_with($line, '|')) {
+                if ($para !== [] || $list !== null) {
+                    $flush();
+                }
+                $table[] = array_map(static fn (string $c): string => self::inline(trim($c)), explode('|', trim($line, '|')));
+            } elseif (preg_match('/^(-|\d+\.)\s+(.*)$/', $line, $m) === 1) {
+                $type = $m[1] === '-' ? 'ul' : 'ol';
+                if ($list === null || $list[0] !== $type) {
+                    $flush();
+                    $list = [$type, []];
+                }
+                $list[1][] = self::inline($m[2]);
+            } else {
+                if ($list !== null || $table !== []) {
+                    $flush();
+                }
+                $para[] = $text;
+            }
+        }
+        $flush();
+
+        return implode("\n", $html);
+    }
+
+    private static function inline(string $text): string
+    {
+        return (string) preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+    }
+}

@@ -113,7 +113,7 @@ final class SumUpProvider implements TerminalProvider
         ];
     }
 
-    public function terminate(array $config, string $externalId): void
+    public function terminate(array $config, string $externalId, array $payment = []): void
     {
         $this->call($config, 'POST', $this->merchant($config) . '/readers/' . rawurlencode($externalId) . '/terminate', []);
     }

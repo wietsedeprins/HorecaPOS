@@ -9,6 +9,7 @@
 
 <main class="container">
     <p class="alert" role="alert" hidden data-bind="message"></p>
+    <div class="alert printer-alert" role="status" hidden data-bind="billing-alert"></div>
 
     <section class="panel narrow" data-when="guest" hidden>
         <h1>Aanmelden</h1>
@@ -16,6 +17,20 @@
             <label>E-mailadres <input type="email" name="email" autocomplete="username" required></label>
             <label>Wachtwoord <input type="password" name="password" autocomplete="current-password" required></label>
             <button type="submit" class="btn">Aanmelden</button>
+        </form>
+        <p><button type="button" class="btn btn-secondary btn-small" data-action="forgot">Wachtwoord vergeten?</button></p>
+        <form data-form="forgot" class="form" hidden>
+            <label>Je e-mailadres <input type="email" name="email" autocomplete="username" required></label>
+            <button type="submit" class="btn">Stuur een link</button>
+        </form>
+    </section>
+
+    <section class="panel narrow" data-when="reset" hidden>
+        <h1>Nieuw wachtwoord</h1>
+        <form data-form="reset" class="form">
+            <label>Nieuw wachtwoord (minstens 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
+            <label>Nog eens <input type="password" name="password2" minlength="12" autocomplete="new-password" required></label>
+            <button type="submit" class="btn">Wachtwoord instellen</button>
         </form>
     </section>
 
@@ -51,6 +66,7 @@
 
     <div data-when="auth" hidden>
         <nav class="tabs" aria-label="Beheer">
+            <button type="button" class="tab" data-tab="start">Start</button>
             <button type="button" class="tab" data-tab="users">Personeel</button>
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
@@ -58,6 +74,8 @@
             <button type="button" class="tab" data-tab="analytics">Rapporten</button>
             <button type="button" class="tab" data-tab="activity">Activiteit</button>
             <button type="button" class="tab" data-tab="stock">Voorraad</button>
+            <button type="button" class="tab" data-tab="club">Vereniging</button>
+            <button type="button" class="tab" data-tab="billing">Abonnement</button>
             <button type="button" class="tab" data-tab="devices">Toestellen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
@@ -65,6 +83,50 @@
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
             <button type="button" class="tab" data-tab="account">Mijn account</button>
         </nav>
+
+        <section class="panel" data-panel="start" hidden>
+            <h2>Start</h2>
+            <p class="muted small">Een overzicht om te zien of alles klaar is om de kassa te gebruiken. Deze lijst wijzigt niets; tik op een punt om het op te lossen.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="sc-location"></select></label>
+                <button type="button" class="btn btn-small btn-secondary" data-action="sc-refresh">Opnieuw controleren</button>
+            </div>
+            <ul class="check-list" data-bind="sc-items"></ul>
+            <h3 class="small-title">Vereniging en ticket</h3>
+            <form class="form sc-settings" data-form="sc-settings">
+                <label>Btw
+                    <select name="vat_regime" data-bind="sc-regime">
+                        <option value="exempt">Niet btw-plichtig (vereniging)</option>
+                        <option value="liable">Btw-plichtig</option>
+                    </select>
+                </label>
+                <label>Naam op het ticket
+                    <input name="receipt_name" maxlength="150" data-bind="sc-receipt-name" placeholder="leeg = naam van de organisatie">
+                </label>
+                <p class="muted small" data-bind="sc-preview"></p>
+                <div><button type="submit" class="btn" data-bind="sc-save">Bewaren</button></div>
+            </form>
+            <p class="muted small" data-bind="sc-readonly" hidden>Alleen de eigenaar kan deze instellingen wijzigen.</p>
+        </section>
+
+        <section class="panel" data-panel="billing" hidden>
+            <h2>Abonnement</h2>
+            <div data-bind="bi-body"></div>
+        </section>
+
+        <section class="panel" data-panel="club" hidden>
+            <h2>Vereniging</h2>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="cl-location"></select></label>
+            </div>
+            <div class="club-sub" data-bind="cl-views">
+                <button type="button" class="tab btn-small active" data-cl-view="events">Evenementen</button>
+                <button type="button" class="tab btn-small" data-cl-view="cashbook">Kasboek</button>
+                <button type="button" class="tab btn-small" data-cl-view="presence">Aanwezigheden</button>
+                <button type="button" class="tab btn-small" data-cl-view="settings">Drankkaart en ledenprijzen</button>
+            </div>
+            <div data-bind="cl-body"></div>
+        </section>
 
         <section class="panel" data-panel="users" hidden>
             <h2>Personeel</h2>
@@ -136,7 +198,7 @@
 
         <section class="panel" data-panel="reports" hidden>
             <h2>Kassa &amp; rapporten</h2>
-            <p class="muted small">Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
+            <p class="muted small" data-bind="report-vat-note" hidden>Tickets zijn <strong>geen geldige btw-kastickets</strong> zolang HorecaPOS niet GKS 2.0-gecertificeerd is.</p>
             <div class="toolbar">
                 <label class="inline">Vestiging <select data-bind="report-location"></select></label>
                 <button type="button" class="btn btn-small" data-action="report-x">X-rapport (nu)</button>
@@ -237,7 +299,7 @@
 
         <section class="panel" data-panel="terminals" hidden>
             <h2>Betaalterminal</h2>
-            <p class="muted small">De kassa stuurt het bedrag zelf naar de terminal (SumUp Solo). Het ticket wordt pas gemaakt als de terminal
+            <p class="muted small">De kassa stuurt het bedrag zelf naar de terminal (Mollie of SumUp Solo). Het ticket wordt pas gemaakt als de terminal
                 "betaald" meldt. Zie <code>docs/UPDATE-SPRINT-7.md</code>.</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="terminal-location"></select></label></div>
             <div data-terminals-body></div>

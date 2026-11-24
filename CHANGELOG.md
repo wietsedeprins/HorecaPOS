@@ -5,6 +5,106 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 10: HorecaPOS als dienst (SaaS)
+- Voorstel N1–N13 goedgekeurd. Antwoorden van de uitbater: hosting blijft voorlopig one.com;
+  Mollie-ontwikkelaarsaccount; betaalterminal ook via Mollie (of manueel kaart); proef 15 dagen;
+  € 20/maand; eerst alles uitwerken, later als onderneming; Café De Hoek blijft gratis.
+- Migratie `2026_11_24_000001`: `POS_subscriptions` (bestaande organisaties gratis),
+  `POS_billing_payments`, `POS_email_tokens`, `POS_mail_outbox`, `POS_platform_users`,
+  `POS_platform_audit`, `POS_support_grants`, `POS_task_runs`; aanbieder `mollie` toegelaten.
+- **Mollie-betaalterminal** (naast SumUp en de oefenterminal): koppelen door een terminal te
+  kiezen, betaling met idempotentiesleutel, annuleren, terugbetalen, webhook zonder vertrouwen in
+  de inhoud.
+- **E-mail**: wachtrij met nieuwe pogingen; drivers `mail()`, SMTP en log.
+- **Wachtwoord vergeten**: eenmalige link (1 uur, alleen de hash bewaard), verraadt niet of een
+  account bestaat, oude sessies vervallen.
+- **Zelf aanmelden** (`/aanmelden`, staat uit met `SIGNUP_ENABLED=false`): bevestigingsmail,
+  valstrik voor bots, voorbeeldcatalogus, proef van 15 dagen.
+- **Abonnement via Mollie**: eerste betaling met domiciliëring, maandabonnement vanaf het einde
+  van de proef; 14 dagen respijt; daarna **alleen lezen** (HTTP 402 `subscription_inactive`);
+  opzeggen met bevestiging; 90 dagen bewaren; gratis organisaties betalen nooit.
+- **Platformbeheer** (`/platform`): eigen accounts met verplichte tweestapsverificatie, aparte
+  sessie (30 min), overzicht zonder kassagegevens, gratis/proef verlengen/blokkeren/verwijderen,
+  eigen audit-log. Meekijken alleen met **toestemming van 24 uur** van de eigenaar.
+- **Gegevens per organisatie**: volledige export (ZIP, zonder geheimen); nulstelling van de
+  kassagegevens door de eigenaar (export van < 24 uur, naam en wachtwoord; niet voor
+  btw-plichtigen); definitief verwijderen door platformbeheer na opzegging + bewaartermijn.
+- **Isolatietest over alle routes**: organisatie B probeert elke route met de id's van A; vond en
+  herstelde één onvolkomenheid (afdelingen van een onbekend toestel gaven 200 met een lege lijst,
+  nu 404; er lekte niets).
+- **Periodieke taken zonder cron**: e-mailwachtrij, herinneringen (proef bijna voorbij, alleen
+  lezen, verwijderen binnenkort), opruimen; na ongeveer 1 op 10 aanvragen, met slot;
+  `scripts/cron.php` als de hosting cron heeft.
+- **Juridische concepten** (`resources/legal/`, pagina's `/juridisch/…`): voorwaarden,
+  privacyverklaring, verwerkersovereenkomst, subverwerkers. Nog na te kijken door een jurist.
+- Verstuurde e-mails bewaren geen tekst meer (die kon een eenmalige link bevatten).
+
+### Sprint 9: functies voor verenigingen
+- Voorstel M1–M10 goedgekeurd. Antwoorden van de uitbater: vakjes van € 1,00; evenementen zoals
+  fuif, festival, drink, teambuilding en kwis; ledenprijzen standaard uit; abonnementen later via
+  Mollie op `app.omewiet.be` (Sprint 10).
+- Migratie `2026_11_23_000004`:
+  - vakjeswaarde per vestiging;
+  - drankkaart en "alleen tijdens evenementen" per product;
+  - vakjes en ledenprijs per variant;
+  - prijsbron, vakjes en voorverkoop als momentopname op de bestelregel;
+  - betaalwijze `tokens` met het aantal vakjes;
+  - `POS_events`, `POS_event_prices`, `POS_event_costs`, `POS_tickets.event_id`;
+  - `POS_cash_categories`, plus categorie en evenement op kasbewegingen;
+  - `POS_users.valid_until`;
+  - recht `club.manage`.
+- **Drankkaart (B1)**:
+  - betaalt precies de regels met vakjes, controle op de server;
+  - de verkoop van een drankkaart is voorverkoop (geen omzet);
+  - Z-rapport, rapporten en dagboek tellen niets dubbel;
+  - vakjes teruggeven bij een terugbetaling;
+  - de journaalinhoud van oudere tickets blijft ongewijzigd.
+- **Evenementen (B2)**:
+  - prijslijst, en producten die alleen tijdens evenementen te koop zijn;
+  - hoogstens één actief evenement per vestiging;
+  - tickets en uitgaven uit de lade krijgen het evenement mee;
+  - facturen als kost;
+  - rapport met resultaat, ook als CSV.
+- **Ledenprijzen (B3)**:
+  - de knop "Lid" per bestelling, geldig voor nieuwe regels;
+  - de evenementprijs gaat voor.
+- **Vrijwilligers (B4)**:
+  - snel toevoegen op de kassa (alleen met `users.manage`);
+  - geldig tot het wisseluur na de gekozen dag; daarna geen aanmelding en geen lopende sessie meer;
+  - "Geldig tot" in Personeel;
+  - aanwezigheden per dag.
+- **Kasboek (B5)**: categorieën voor geld in en uit, en een kasboek per maand met de kasverschillen
+  (ook als CSV).
+- Beheer: nieuw tabblad **Vereniging** (Evenementen, Kasboek, Aanwezigheden, Drankkaart en
+  ledenprijzen).
+
+### Live-sprint: in gebruik nemen bij verenigingen
+- Voorstel L1–L7 goedgekeurd. Doelgroep: verenigingen die niet btw-plichtig zijn; geen officiële
+  kassa en geen GKS-integratie. De btw- en GKS-onderdelen blijven bestaan.
+- Migratie `2026_11_23_000003`:
+  - `POS_organizations.vat_regime` (`exempt`, de standaard, of `liable`) en `receipt_name`;
+  - `POS_tickets.vat_regime` (momentopname);
+  - bij niet btw-plichtig: alle producten op label D (0 %).
+- **Niet btw-plichtig:**
+  - catalogus zonder btw-velden; de server zet altijd D, ook bij CSV-import (btw-kolommen
+    optioneel);
+  - ticket (scherm en ESC/POS) zonder btw, met de eigen naam en "Betalingsbewijs — [naam] is niet
+    btw-plichtig";
+  - Z/X-rapport en Z-CSV zonder btw;
+  - Rapporten zonder tabblad Btw;
+  - dagboek per (hoofd)categorie, detailexport zonder btw-kolommen;
+  - archief zonder GKS-tekst.
+  - Tickets en Z-rapporten bewaren het regime, zodat een latere wijziging ze niet verandert.
+- **Beheer → Start**: controlelijst (alleen lezen) en de instellingen *Btw* en *Naam op het ticket*.
+  - Bekijken: eigenaar en penningmeester.
+  - Wijzigen: alleen met `organization.manage`, met audit.
+- **Nulstelling na het proefdraaien** (`scripts/reset-proef.php`, SQL voor phpMyAdmin):
+  - drie beveiligingen;
+  - één transactie;
+  - wist alleen transactiegegevens.
+- `docs/UPDATE-LIVE.md` (update, proefdraaien, belastingstest, nulstelling) en
+  `docs/TERUGVALPLAN.md`.
+
 ### Sprint 8: rapporten, boekhoudexport, archief, voorraad en activiteit
 - Voorstel I1–I14 goedgekeurd, met drie keuzes van de uitbater:
   - een algemeen dagboek (geen specifiek boekhoudpakket);

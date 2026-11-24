@@ -74,6 +74,16 @@ final class UsersController
         return JsonResponse::data(['updated' => true]);
     }
 
+    /** Sprint 9 (B4): geldig tot en met een dag (JJJJ-MM-DD), of null = onbeperkt. */
+    public function setValidUntil(Request $request, string $id): JsonResponse
+    {
+        $in = new Input($request->all());
+        $date = $in->string('valid_until', false, 10);
+        $in->validate();
+
+        return JsonResponse::data(['valid_until' => $this->users->setValidUntil($this->ctx($request), (int) $id, $date !== '' ? $date : null)]);
+    }
+
     public function setRoles(Request $request, string $id): JsonResponse
     {
         $in = new Input($request->all());

@@ -181,6 +181,36 @@ een extra signaal. Een terminalbetaling hangt pas in de tickettransactie aan een
 - De voorraadmelding op de kassa vraagt elke 20 s `GET /api/v1/pos/stock/low` op (alleen op het
   tafeloverzicht).
 
+### Btw-regime (live-sprint)
+
+`OrganizationSettings` geeft het regime (`exempt` of `liable`) en de naam op het ticket.
+- **Niet btw-plichtig:** de btw-berekening blijft ongewijzigd (alles op D = 0 %). Alleen de
+  weergave en de invoer veranderen:
+  - `TicketView`, `Layouts` en `receipt.js` tonen geen btw;
+  - de Z-totalen krijgen `vat_exempt`;
+  - het dagboek telt per categorie;
+  - de catalogus verbergt de btw-velden.
+- Tickets en Z-rapporten bewaren het regime als momentopname. De journaalinhoud van een ticket is
+  ongewijzigd. Bij niet btw-plichtig staat `vat_exempt` in de Z-totalen, en dus ook in het
+  journaal van dat Z-rapport.
+
+### Vereniging (Sprint 9)
+
+- Module `Club`:
+  - `ClubRepository`: actief evenement, vakjeswaarde, ledenprijzen;
+  - `ClubService`: instellingen, kascategorieën, vrijwilligers;
+  - `EventService`;
+  - `CashbookService`.
+- **Prijs bij het versturen** (momentopname op de regel, met `price_source`): evenementprijs >
+  ledenprijs > prijs van de vestiging > basisprijs. Vakjes en "voorverkoop" worden ook
+  vastgelegd.
+- **Afrekenen**: `tokens` dekt precies de regels met vakjes (na korting). Omzet = ticketregels
+  zonder voorverkoop. Een drankkaartbetaling is geen ontvangst.
+- De journaalinhoud krijgt `tokens` alleen bij een drankkaartbetaling, zodat oudere tickets
+  ongewijzigd blijven.
+- Evenement activeren of prijzen wijzigen verhoogt de catalogusversie; de kassa's laden opnieuw
+  via de ETag.
+
 ## 8. Achtergrondtaken
 
 Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van voorkeur:
@@ -189,6 +219,11 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
    tijdstempel van de laatste uitvoering (voorbeeld: opruimen van logs, al geïmplementeerd).
 3. Gebruikersactie (bv. dagafsluiting/Z-rapport door de manager).
 4. Optioneel later: externe cron-dienst die een beveiligd endpoint aanroept (na akkoord).
+
+Sprint 10: `App\Services\Tasks\TaskRunner` (e-mailwachtrij elke 2 min, herinneringen elk uur,
+opruimen elke dag). `public/index.php` start hem na het antwoord bij ongeveer 1 op 10 aanvragen
+(`fastcgi_finish_request`/`litespeed_finish_request` als die bestaan). `POS_task_runs` houdt per
+taak de laatste run en een slot van 5 minuten bij. `scripts/cron.php` doet hetzelfde vanuit cron.
 
 ### Capaciteitsregels (4 gelijktijdige PHP-processen)
 
@@ -203,12 +238,17 @@ Geen workers en **geen cron** (one.com Beginner). Mechanismen, in volgorde van v
 - `config/*.php` leest die waarden; er staan nooit geheimen in Git.
 - `APP_ENV=production` forceert `APP_DEBUG=false`, ook bij een configuratiefout.
 
-## 10. Multi-tenancy (voorbereid, niet gebouwd)
+## 10. Multi-tenancy (Sprint 10: gebouwd)
 
 - Gedeelde database, gedeeld schema, `organization_id` op elke functionele tabel.
 - Elke repository-query filtert verplicht op de tenant uit de geauthenticeerde context
   (centraal afgedwongen, getest met tests die cross-tenant-toegang proberen).
 - Unieke sleutels altijd inclusief `organization_id`.
+- Sprint 10: `tests/Integration/TenantIsolationTest.php` overloopt **elke route** als organisatie B
+  met de id's, uuid's en vestiging van A: geen naam van A in een antwoord, geen 2xx op een GET met
+  een id van A, en een vingerafdruk van alle rijen van A blijft gelijk. Nieuwe routes worden
+  automatisch meegetest.
+- Platformbeheer staat los van de organisaties (eigen tabel, sessiesleutel en middleware).
 
 ## 11. Bekende beperkingen
 

@@ -62,7 +62,7 @@ final class SimulatorProvider implements TerminalProvider
         return ['status' => 'succeeded', 'reason' => null, 'transaction_id' => 'sim-' . $payment['id'], 'reference' => 'OEFEN-' . $payment['id']];
     }
 
-    public function terminate(array $config, string $externalId): void
+    public function terminate(array $config, string $externalId, array $payment = []): void
     {
     }
 

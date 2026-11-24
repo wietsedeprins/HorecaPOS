@@ -51,11 +51,11 @@ final class CashRepository
         return (int) $this->db->pdo()->lastInsertId();
     }
 
-    public function insertMovement(int $org, int $sessionId, string $type, int $amountCents, ?int $ticketId, ?string $reason, int $userId): int
+    public function insertMovement(int $org, int $sessionId, string $type, int $amountCents, ?int $ticketId, ?string $reason, int $userId, ?int $categoryId = null, ?int $eventId = null): int
     {
         $this->db->query(
-            'INSERT INTO POS_cash_movements (organization_id, cash_session_id, type, amount_cents, ticket_id, reason, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$org, $sessionId, $type, $amountCents, $ticketId, $reason, $userId, $this->now()],
+            'INSERT INTO POS_cash_movements (organization_id, cash_session_id, type, amount_cents, ticket_id, reason, user_id, created_at, category_id, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$org, $sessionId, $type, $amountCents, $ticketId, $reason, $userId, $this->now(), $categoryId, $eventId],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
