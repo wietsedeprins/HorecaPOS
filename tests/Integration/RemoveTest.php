@@ -43,6 +43,8 @@ final class RemoveTest extends ApiTestCase
             $this->db->query('SELECT archived_at FROM POS_users WHERE id = ?', [$tom])->fetchColumn() !== null]);
         self::assertNotContains('Tom', $this->names('/api/v1/users', 'users'));
         self::assertContains('Tom', $this->names('/api/v1/users?archived=1', 'users'), 'Toon verwijderd');
+        $listed = array_column($this->owner->json('GET', '/api/v1/users?archived=1')['data']['users'], 'archived_at', 'display_name');
+        self::assertNotNull($listed['Tom'], 'Het scherm herkent verborgen personeel aan archived_at (knop Terughalen)');
         $l = $this->client('198.51.100.51');
         $l->json('POST', '/api/v1/auth/login', ['email' => 'tom@example.test', 'password' => self::PASSWORD]);
         self::assertSame(401, $l->status(), 'Kan zich niet meer aanmelden');
@@ -69,6 +71,7 @@ final class RemoveTest extends ApiTestCase
         self::assertSame('revoked', $this->db->query('SELECT status FROM POS_devices WHERE id = ?', [$used['device_id']])->fetchColumn(), 'Ingetrokken');
         self::assertSame([], $this->names('/api/v1/devices', 'devices', 'name'));
         self::assertSame(['Toog'], $this->names('/api/v1/devices?archived=1', 'devices', 'name'));
+        self::assertNotNull($this->owner->json('GET', '/api/v1/devices?archived=1')['data']['devices'][0]['archived_at']);
         $tablet->json('GET', '/api/v1/device');
         self::assertSame(401, $tablet->status(), 'Het toestel werkt niet meer');
         $this->owner->json('POST', '/api/v1/devices/' . $used['device_id'] . '/restore');

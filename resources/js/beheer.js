@@ -194,12 +194,35 @@
     // Sprint 11: "? Hulp" opent het artikel bij het actieve tabblad.
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
         devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
-        club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid' };
+        club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
+        settings: 'abonnement-gegevens' };
+
+    // Sprint 13 (R4): hoofdtabbladen met onderdelen. Een onderdeel = een paneel (data-tab/data-panel).
+    function groupOf(name) {
+        var b = $('[data-group] [data-tab="' + name + '"]');
+        return b ? b.closest('[data-group]').getAttribute('data-group') : null;
+    }
+
+    function firstVisible(group) {
+        var b = $$('[data-group="' + group + '"] [data-tab]').filter(function (t) { return !t.hidden; })[0];
+        return b ? b.getAttribute('data-tab') : null;
+    }
+
+    /** Een hoofdtabblad verbergen als geen enkel onderdeel ervan zichtbaar is. */
+    function refreshNav() {
+        $$('[data-main]').forEach(function (m) { m.hidden = firstVisible(m.getAttribute('data-main')) === null; });
+    }
 
     function selectTab(name) {
         var help = $('[data-bind="help-link"]');
         if (help) { help.href = api.base + '/help' + (HELP[name] ? '/' + HELP[name] : ''); }
+        var group = groupOf(name);
         $$('[data-tab]').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === name); });
+        $$('[data-main]').forEach(function (m) { m.classList.toggle('active', m.getAttribute('data-main') === group); });
+        // De rij onderdelen alleen tonen bij het actieve hoofdtabblad, en alleen bij meer dan één onderdeel.
+        $$('[data-group]').forEach(function (g) {
+            g.hidden = g.getAttribute('data-group') !== group || g.querySelectorAll('[data-tab]:not([hidden])').length < 2;
+        });
         $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
         api.message(msg, '');
         ({ users: loadUsers, devices: loadDevices, roles: loadRoles, audit: loadAudit, account: function () {},
@@ -213,7 +236,13 @@
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
+            settings: function () { if (window.HorecaSettings) { window.HorecaSettings.open(state.me, msg, reloadMe); } },
             billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
+    }
+
+    /** Na het wijzigen van de functies: rechten en functies opnieuw ophalen, op hetzelfde tabblad blijven. */
+    function reloadMe(done) {
+        api.get('/api/v1/auth/me').then(function (me) { start(me, 'settings', done); }, fail);
     }
 
     var afterCodes = null;
@@ -244,7 +273,7 @@
         $('[data-form="mfa-verify"] [name=code]').focus();
     }
 
-    function start(me) {
+    function start(me, tab, done) {
         state.me = me;
         $('[data-bind="mfa-left"]').textContent = me.mfa ? me.mfa.recovery_codes_left : '?';
         state.locations = me.locations;
@@ -258,7 +287,8 @@
         $('[data-tab="terminals"]').hidden = !can('terminals.manage');
         $('[data-tab="analytics"]').hidden = !can('reports.view');
         $('[data-tab="activity"]').hidden = !can('reports.view');
-        $('[data-tab="stock"]').hidden = !can('stock.manage') && !can('reports.view');
+        var features = me.features || {};
+        $('[data-tab="stock"]').hidden = (!can('stock.manage') && !can('reports.view')) || features.stock === false;
         $('[data-tab="roles"]').hidden = !can('users.view');
         $('[data-tab="audit"]').hidden = !can('audit.view');
         $('[data-tab="users"]').hidden = !can('users.view');
@@ -267,15 +297,22 @@
         $('[data-tab="billing"]').hidden = !can('organization.manage');
         if (window.HorecaBilling) { window.HorecaBilling.banner(can('organization.manage')); }
         $('[data-tab="start"]').hidden = !canStart;
+        $('[data-tab="settings"]').hidden = !can('organization.manage') && !can('reports.view');
+        refreshNav();
         // Btw-plichtig: de GKS-opmerking bij Kassa (X/Z) tonen; niet btw-plichtig: verbergen.
         api.get('/api/v1/organization/settings').then(function (o) { $('[data-bind="report-vat-note"]').hidden = o.vat_regime !== 'liable'; }, function () {});
         show('auth');
         // Terug van de betaalpagina van Mollie: meteen het tabblad Abonnement.
         var backFromMollie = can('organization.manage') && new URLSearchParams(window.location.search).get('abonnement') === 'terug';
-        loadRoles().then(function () { selectTab(backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account'))); });
+        var first = tab || (backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account')));
+        loadRoles().then(function () { selectTab(first); if (done) { done(); } });
     }
 
     $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.getAttribute('data-tab')); }); });
+    $$('[data-main]').forEach(function (m) {
+        m.addEventListener('click', function () { var t = firstVisible(m.getAttribute('data-main')); if (t) { selectTab(t); } });
+    });
+    $('[data-action="my-account"]').addEventListener('click', function () { selectTab('account'); });
 
     $('[data-form="login"]').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -311,7 +348,7 @@
         api.post('/api/v1/auth/mfa/recovery-codes', api.formData(ev.target)).then(function (r) {
             ev.target.reset();
             showCodes(r.recovery_codes, function () {
-                api.get('/api/v1/auth/me').then(function (me) { start(me); selectTab('account'); ok('Nieuwe herstelcodes actief; de oude werken niet meer.'); });
+                api.get('/api/v1/auth/me').then(function (me) { start(me, 'account', function () { ok('Nieuwe herstelcodes actief; de oude werken niet meer.'); }); });
             });
         }, function (err) { ev.target.reset(); fail(err); });
     });

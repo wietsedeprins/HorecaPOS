@@ -72,6 +72,7 @@ final class UserRepository
             'has_password' => (bool) $u['has_password'],
             'has_pin' => (bool) $u['has_pin'],
             'last_login_at' => $u['last_login_at'],
+            'archived_at' => $u['archived_at'],
             'roles' => $byUser[(int) $u['id']] ?? [],
         ], $users);
     }

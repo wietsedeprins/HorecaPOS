@@ -39,7 +39,7 @@ final class RequireBackofficeUserMiddleware implements MiddlewareInterface
         }
 
         if (!in_array($request->method(), ['GET', 'HEAD'], true) && !$this->allowed($request->path()) && !$this->subscriptions->canWrite($ctx->organizationId)) {
-            throw new HttpException(402, 'subscription_inactive', 'Het abonnement is niet actief: je kunt alles bekijken en exporteren, maar niets wijzigen. Breng het in orde in Beheer → Abonnement.');
+            throw new HttpException(402, 'subscription_inactive', 'Het abonnement is niet actief: je kunt alles bekijken en exporteren, maar niets wijzigen. Breng het in orde in Beheer → Instellingen → Abonnement.');
         }
 
         return $next($request->withAttribute('auth', $ctx));

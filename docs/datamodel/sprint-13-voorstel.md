@@ -1,6 +1,6 @@
 # Sprint 13: Beheer opruimen (functies aan/uit, verwijderen, tabbladen): voorstel
 
-Status: **goedgekeurd (2026-11-24)**: R1–R4, met deze antwoorden:
+Status: **goedgekeurd (2026-11-24) en uitgevoerd**: R1–R4, met deze antwoorden:
 - "Gang" blijft altijd zichtbaar; er komt geen schakelaar voor gangen.
 - Ledenbeheer en drankkaart staan standaard **uit**; ledenprijzen, evenementen en voorraad **aan**.
 - "Verwijderen" van iemand of iets met historiek = **verbergen**; echt wissen alleen zonder

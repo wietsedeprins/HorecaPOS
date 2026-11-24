@@ -326,7 +326,7 @@
         f.tables.filter(function (t) { return t.area_id === state.zone; }).forEach(function (t) {
             grid.appendChild(orderTile(t.name, t.order, function () { openTable(t); }));
         });
-        if (!f.tables.length) { grid.appendChild(el('p', 'Nog geen tafels. Een beheerder voegt ze toe in Beheer → Zaalplan.', 'muted')); }
+        if (!f.tables.length) { grid.appendChild(el('p', 'Nog geen tafels. Een beheerder voegt ze toe in Beheer → Verkoop → Zaalplan.', 'muted')); }
         var counter = $('[data-bind="counter-orders"]');
         counter.textContent = '';
         $('[data-bind="counter-box"]').hidden = f.counter_orders.length === 0;
@@ -430,7 +430,7 @@
         var products = $('[data-bind="products"]');
         products.textContent = '';
         if (!state.catalog || !state.catalog.products.length) {
-            products.appendChild(el('p', 'De catalogus is leeg. Voeg producten toe in Beheer → Catalogus.', 'muted'));
+            products.appendChild(el('p', 'De catalogus is leeg. Voeg producten toe in Beheer → Verkoop → Catalogus.', 'muted'));
             return;
         }
         var searchingText = state.searching && state.search.trim() !== '';
@@ -1490,7 +1490,7 @@
         box.hidden = list.length === 0;
         box.textContent = list.length ? '💳 ' + list.length + ' kaartbetaling(en) betaald op de terminal maar nog niet afgerekend: '
             + list.map(function (p) { return api.euro(p.amount_cents + p.tip_cents) + ' (' + clock(p.created_at) + ')'; }).join(', ')
-            + '. Gebruik ze bij Afrekenen, of laat een manager ze afhandelen in Beheer → Betaalterminal.' : '';
+            + '. Gebruik ze bij Afrekenen, of laat een manager ze afhandelen in Beheer → Toestellen → Betaalterminal.' : '';
     }
 
     function toggleTerminal() {

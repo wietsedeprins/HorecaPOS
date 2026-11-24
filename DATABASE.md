@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 12)
+## Huidig schema (Sprint 1 t/m 13)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -142,7 +142,18 @@ Belangrijkste garanties (afgedwongen door de database, getest):
 - samengestelde foreign keys `(organization_id, x_id)`: koppelingen tussen organisaties zijn onmogelijk;
 - CHECK-constraints op statussen, types, rolcodes en de auto-lock-tijd;
 - e-mailadres globaal uniek (meerdere gebruikers zonder e-mail toegestaan);
-- geen harde deletes van gebruikers (anonimiseren), vestigingen of toestellen.
+- geen harde deletes van vestigingen; personeel, toestellen en catalogusonderdelen alleen als ze
+  nooit gebruikt werden (Sprint 13), anders `archived_at` (verborgen). Een harde delete die toch
+  op een foreign key botst, valt terug op verbergen.
+
+### Sprint 13: functies en verbergen
+
+| Kolom | Tabel | Betekenis |
+|---|---|---|
+| `feature_tokens`, `feature_members`, `feature_events`, `feature_stock` | `POS_organizations` | Functie aan (1) of uit (0). Standaard 1; bij de migratie krijgen bestaande verenigingen drankkaart en ledenbeheer 0. Ledenprijzen: het bestaande `member_prices_enabled`. |
+| `archived_at` | `POS_users`, `POS_devices`, `POS_categories`, `POS_modifier_groups`, `POS_production_areas` | Verborgen (verwijderd met geschiedenis). Producten gebruiken het bestaande `status = 'archived'`. |
+
+Een uitgezette functie wist niets: de gegevens komen terug als ze weer aan gaat.
 
 Eerste organisatie aanmaken: `php scripts/bootstrap-organization.php` (zie `DEPLOYMENT.md`).
 Wachtwoord vergeten zonder SSH: `php scripts/reset-password.php` → SQL voor phpMyAdmin.

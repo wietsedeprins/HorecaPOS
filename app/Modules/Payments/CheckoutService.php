@@ -268,7 +268,7 @@ final class CheckoutService
             $this->memberCheckout->prepareRefund($org, $original, $payments);
             if ($terminalRefund !== null) {
                 if ($terminalRefund['amount_cents'] !== $amount) {
-                    throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Betaalterminal.');
+                    throw HttpException::conflict('refund_changed', 'Het terug te betalen bedrag veranderde tijdens het terugbetalen. Bekijk de betaling in Beheer → Toestellen → Betaalterminal.');
                 }
                 $payments[0]['terminal_payment_id'] = $terminalRefund['id'];
                 $payments[0]['reference'] = $terminalRefund['provider_reference'];

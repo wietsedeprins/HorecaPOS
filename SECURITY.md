@@ -186,6 +186,16 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - **Bewaartermijn**: 2 jaar na het einde van het lidmaatschap automatisch geanonimiseerd.
 - Camera: `Permissions-Policy: camera=(self)` (alleen de eigen site, voor het scannen).
 
+## Beheer opruimen (Sprint 13)
+
+- Functies aan/uit: alleen met `organization.manage` (eigenaar), in de audit-log. Een uitgezette
+  functie wordt **op de server** geweigerd (409), niet alleen verborgen in het scherm.
+- Verwijderen van personeel: niet jezelf, niet de laatste eigenaar; verbergen schakelt de
+  gebruiker uit en verhoogt `session_version` (alle sessies ongeldig). Een verborgen toestel wordt
+  eerst ingetrokken. Terughalen zet personeel terug als **uitgeschakeld**.
+- Echt wissen alleen zonder geschiedenis, in een transactie; botst het toch op een foreign key,
+  dan wordt verborgen. Audit-log, tickets en rapporten blijven altijd intact.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

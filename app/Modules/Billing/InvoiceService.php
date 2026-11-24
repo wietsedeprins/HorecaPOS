@@ -149,7 +149,7 @@ final class InvoiceService
         return implode("\r\n", $lines) . "\r\n";
     }
 
-    /** Facturatiegegevens van de klant (Beheer → Abonnement). @param array<string, mixed> $data */
+    /** Facturatiegegevens van de klant (Beheer → Instellingen → Abonnement). @param array<string, mixed> $data */
     public function updateCustomer(int $org, array $data): array
     {
         $in = new Input($data);
@@ -248,7 +248,7 @@ final class InvoiceService
             $this->mail->enqueue((int) $inv['organization_id'], (string) $email, "HorecaPOS: $what {$inv['number']}",
                 "Hallo,\n\nJe " . $what . ' ' . $inv['number'] . ' van € ' . ($inv['kind'] === 'credit_note' ? '-' : '') . $amount . " staat klaar.\n"
                 . ($inv['kind'] === 'invoice' ? "Dit bedrag is al betaald via Mollie; je hoeft niets te doen.\n" : '')
-                . "\nBekijken, afdrukken of als PDF bewaren:\n" . $this->links->link('/factuur?id=' . $id) . "\n(Beheer → Abonnement → Facturen)\n");
+                . "\nBekijken, afdrukken of als PDF bewaren:\n" . $this->links->link('/factuur?id=' . $id) . "\n(Beheer → Instellingen → Abonnement → Facturen)\n");
         }
         $this->db->query('UPDATE POS_invoices SET emailed_at = ? WHERE id = ?', [SystemClock::toDb($this->clock->now()), $id]);
     }

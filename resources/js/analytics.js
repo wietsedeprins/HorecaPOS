@@ -187,7 +187,7 @@
             return [METHODS[m.method] || m.method, m.count, api.euro(m.amount_cents), api.euro(m.tips_cents), api.euro(-m.refunds_cents)];
         }), [1, 2, 3, 4]));
         if (d.terminal_unattached.count) {
-            body.appendChild(el('p', '⚠ ' + d.terminal_unattached.count + ' terminalbetaling(en) zonder ticket (' + api.euro(d.terminal_unattached.amount_cents) + '): zie Beheer → Betaalterminal.', 'alert printer-alert'));
+            body.appendChild(el('p', '⚠ ' + d.terminal_unattached.count + ' terminalbetaling(en) zonder ticket (' + api.euro(d.terminal_unattached.amount_cents) + '): zie Beheer → Toestellen → Betaalterminal.', 'alert printer-alert'));
         }
     }
 

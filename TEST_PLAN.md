@@ -78,6 +78,48 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 13 (Beheer opruimen)
+
+**PHPUnit**: 264 tests, 18 312 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:
+- `FeaturesTest` (3 tests):
+  - alleen de eigenaar zet functies aan of uit;
+  - audit-log;
+  - drankkaart en ledenbeheer uit: drankkaart- en lidgeld-producten verdwijnen uit de catalogus
+    van de kassa, betalen met vakjes geweigerd (422), leden zoeken, een lid op een bestelling en
+    de ledenlijst geweigerd (409 `feature_off`);
+  - evenementen uit: geen evenementprijs meer; voorraad uit: geen voorraadbewegingen en geen
+    waarschuwingen;
+  - weer aan: de gegevens (lid, evenement, waarde van een vakje) zijn er nog.
+  - Niet apart getest: lidgeld afrekenen met ledenbeheer uit (de server weigert het, maar het
+    product staat dan ook niet meer op de kassa).
+- `RemoveTest` (3 tests):
+  - personeel: zonder geschiedenis gewist, met geschiedenis verborgen en uitgeschakeld;
+  - niet jezelf en niet de laatste eigenaar; terughalen;
+  - toestellen: ongebruikt gewist, gebruikt ingetrokken en verborgen;
+  - catalogus: product, categorie, keuzegroep en productiezone gewist of verborgen;
+  - "Toon verwijderd" geeft `archived_at` mee.
+- `UpgradePathTest` uitgebreid tot 30 migraties; `TenantIsolationTest` dekt de nieuwe routes.
+
+**Browsertest** (Playwright, desktop en gsm-breedte), 21 controles geslaagd:
+- de zeven hoofdtabbladen en hun onderdelen, de hulp-link per onderdeel, en Mijn account via de
+  naam bovenaan;
+- btw en naam op het ticket bewaren in Instellingen;
+- functies uitzetten: Voorraad verdwijnt uit Verkoop, Leden uit Vereniging; na het bewaren
+  blijft Instellingen open; terug aanzetten;
+- personeel wissen, verbergen en terughalen; toestel en product wissen;
+- geen horizontale overloop op gsm-breedte.
+
+De browsertest vond een fout die PHPUnit miste: de personeelslijst gaf `archived_at` niet mee,
+waardoor de knop **Terughalen** ontbrak. Verbeterd, en `RemoveTest` controleert het nu.
+
+**Niet getest**:
+- op de echte server (one.com);
+- de kassa in de browser met drankkaart en ledenbeheer uit (alleen via PHPUnit op de API);
+- de oudere browsertests (Sprint 9–12) zijn niet opnieuw gedraaid: ze klikken nog op de oude
+  tabbladen;
+- de migratie op een kopie van de echte database (wel op een database die de weg van de vorige
+  kits volgde, zie de kit).
+
 ## Resultaten Sprint 12b (eerste platformbeheerder zonder PHP)
 
 **PHPUnit** (`PlatformSetupTest`, 4 tests), geslaagd:

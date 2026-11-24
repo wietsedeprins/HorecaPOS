@@ -2,7 +2,7 @@
 
 - **Tweestapsverificatie** is verplicht voor Beheer. Toestel kwijt? Gebruik een herstelcode, of
   laat een andere eigenaar je tweestapsverificatie opnieuw instellen.
-- Elke medewerker heeft een **eigen PIN**: zo weet je wie wat deed (Beheer → Activiteit en
+- Elke medewerker heeft een **eigen PIN**: zo weet je wie wat deed (Beheer → Cijfers → Activiteit en
   Audit-log).
 - Ontkoppel een verloren gsm of tablet meteen: Beheer → **Toestellen** → intrekken.
 - Je gegevens staan in de **Europese Unie** en zijn strikt gescheiden van die van andere

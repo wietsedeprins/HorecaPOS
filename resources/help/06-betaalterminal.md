@@ -14,7 +14,7 @@ kan altijd **Kaart (manueel)**: je rekent af op een los toestel en bevestigt op 
 
 ## SumUp
 
-Beheer → Betaalterminal → soort *SumUp (Solo)*, vul de gegevens van je SumUp-account in en koppel
+Beheer → Toestellen → Betaalterminal → soort *SumUp (Solo)*, vul de gegevens van je SumUp-account in en koppel
 de Solo met de code die ze toont.
 
 ## Als de terminal niet werkt

@@ -311,7 +311,7 @@ final class TerminalService
         }
         $terminal = $this->repo->deviceTerminal($org, $device['id']);
         if ($terminal === null) {
-            throw HttpException::conflict('no_terminal', 'Aan dit toestel hangt geen betaalterminal (Beheer → Betaalterminal).');
+            throw HttpException::conflict('no_terminal', 'Aan dit toestel hangt geen betaalterminal (Beheer → Toestellen → Betaalterminal).');
         }
         $busy = $this->repo->pendingOnTerminal($org, $terminal['id']);
         if ($busy !== null) {
@@ -561,7 +561,7 @@ final class TerminalService
     {
         $p = $this->repo->activeProvider($org);
         if ($p === null) {
-            throw HttpException::conflict('provider_not_configured', 'Er is nog geen betaalaanbieder ingesteld (Beheer → Betaalterminal).');
+            throw HttpException::conflict('provider_not_configured', 'Er is nog geen betaalaanbieder ingesteld (Beheer → Toestellen → Betaalterminal).');
         }
         if ($p['provider'] === 'simulator') {
             return [$p, new SimulatorProvider($this->clock), []];

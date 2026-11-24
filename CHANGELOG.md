@@ -5,6 +5,29 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 13: Beheer opruimen
+- Voorstel R1–R4 goedgekeurd: "Gang" blijft altijd zichtbaar; drankkaart en ledenbeheer staan
+  standaard uit; verwijderen met geschiedenis = verbergen; nieuwe indeling van de tabbladen.
+- Migratie `2026_11_27_000001`: functies per vereniging (`feature_tokens`, `feature_members`,
+  `feature_events`, `feature_stock`; ledenprijzen blijft `member_prices_enabled`); bestaande
+  verenigingen krijgen drankkaart en ledenbeheer **uit**. `archived_at` op personeel,
+  toestellen, categorieën, keuzegroepen en productiezones.
+- **Functies aan/uit** (R1): Beheer → Instellingen → Organisatie en functies (alleen de
+  eigenaar). Uitgezet verdwijnt uit Beheer en van de kassa, en de server weigert het ook (409
+  `feature_off`): drankkaart-producten en -betalingen, ledenbeheer (lid kiezen, lidgeld, saldo),
+  evenementprijzen, voorraadbewegingen. Gegevens blijven bewaard. Audit `organization.features_changed`.
+- **Verwijderen** (R2, R3): personeel, toestellen, producten, categorieën, keuzegroepen en
+  productiezones. Nooit gebruikt: echt gewist. Met geschiedenis (tickets, bestellingen,
+  kassalades, audit-log, ooit aangemeld of gekoppeld): verborgen en uitgeschakeld (personeel:
+  sessies ongeldig; toestel: ingetrokken). "Toon verwijderd" en "Terughalen". Jezelf en de
+  laatste eigenaar kun je niet verwijderen.
+- **Tabbladen** (R4): zeven hoofdtabbladen met onderdelen: Start · Verkoop (Catalogus, Zaalplan,
+  Voorraad) · Cijfers (Dagafsluiting (X/Z), Rapporten, Activiteit) · Vereniging · Team
+  (Personeel, Rollen) · Toestellen (Kassa's en schermen, Printers, Betaalterminal) · Instellingen
+  (Organisatie en functies, Abonnement, Audit-log). Btw-regime en naam op het ticket verhuisden van
+  Start naar Instellingen. **Mijn account** via je naam bovenaan. Verwijzingen "Beheer → …" in
+  meldingen, mails en hulp aangepast.
+
 ### Sprint 12b: eerste platformbeheerder zonder PHP
 - `/platform/setup`: de eerste platformbeheerder aanmaken in de browser, met een eenmalig token
   `PLATFORM_SETUP_TOKEN` in `.env` (min. 32 tekens). Werkt alleen zolang er geen
