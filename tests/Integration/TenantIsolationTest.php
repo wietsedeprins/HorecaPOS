@@ -114,6 +114,7 @@ final class TenantIsolationTest extends ApiTestCase
 
     private function fill(string $path): string
     {
+        $path = (string) preg_replace('#\{kind:[^}]+\}#', 'products', $path); // Sprint 13: /catalog/{kind}/{id}/delete
         return (string) preg_replace_callback('#\{(\w+)(?::[^}]+)?\}#', function (array $m) use ($path): string {
             $name = $m[1];
             if ($name === 'kind') {
