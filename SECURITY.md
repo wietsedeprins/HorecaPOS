@@ -233,6 +233,25 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   gegevens meer zichtbaar zijn. De tijden komen van de server (relatief, los van de klok van het
   toestel); het scherm meldt een minuut vroeger af.
 
+## Hardware en printen zonder pc (Sprint 16)
+
+- **Printen zonder pc**: de printer gebruikt een adres met een geheime sleutel van 192 bits; in de
+  databank staat alleen de SHA-256. Onbekende sleutels tellen als foute poging per IP-adres (20 per
+  10 minuten, daarna 15 minuten geblokkeerd). Een printer kan alleen zijn eigen bonnen bevestigen.
+  Het antwoord van de printer (XML) wordt gelezen zonder netwerktoegang en zonder externe
+  entiteiten; groter dan 100 kB wordt genegeerd. Nieuwe sleutel = oude meteen ongeldig.
+- **Aanvragen via de website**: geen account, geen cookies; verborgen veld tegen robots; 5 per uur
+  per IP-adres; alleen een ingekort IP-adres bewaard; na een jaar gewist.
+- **Partnerlinks**: alleen `https://`-links (geen `javascript:`), getoond met
+  `rel="sponsored noopener"` en een uitleg voor de bezoeker.
+- **Foto's**: alleen JPEG, PNG of WebP tot 500 kB, gecontroleerd op de inhoud (niet de naam);
+  geserveerd met `nosniff` en een eigen strikte CSP. SVG wordt geweigerd.
+- **Betalingen**: zoals het abonnement: de webhook wordt niet vertrouwd, de status wordt bij Mollie
+  opgevraagd; twee keer dezelfde melding = één factuur. Kopen en huren kan alleen de eigenaar.
+- **Huurprinters**: worden bij het afsluiten uitgeschakeld en hun sleutel gewist.
+- **Raspberry Pi** (`scripts/pi-setup.sh`): eigen gebruiker zonder aanmelden, alleen de eigen map
+  schrijfbaar (systemd `ProtectSystem=strict`), geen wachtwoorden in het script.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

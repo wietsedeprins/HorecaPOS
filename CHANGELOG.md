@@ -5,6 +5,41 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 16: hardware en printen zonder pc
+- Keuze uitbater: aanraden (A), kopen (B) en huren (C) samen; geen vaste webwinkel (algemeen
+  linkveld); huren van **donderdag tot maandag**; via de website alleen een **aanvraag**; alleen
+  **Epson** Server Direct Print (geen Star); de echte printertest doet de uitbater zelf.
+- Migratie `2026_12_04_000001`: `POS_hw_products` (met startcatalogus van 15 toestellen, allemaal
+  "compatibel" tot ze echt getest zijn), `POS_hw_bundles`, `POS_hw_bundle_items`, `POS_hw_units`,
+  `POS_hw_orders`, `POS_hw_order_lines`, `POS_hw_rentals`, `POS_hw_rental_units`,
+  `POS_hw_requests`, `POS_invoice_lines`; `POS_printers.driver` krijgt `epson_sdp`, `address` mag
+  leeg zijn, nieuwe kolom `sdp_token_hash`.
+- **Printen zonder pc** (Epson Server Direct Print, bv. TM-m30III): de printer haalt de bonnen zelf
+  op via een geheim adres (alleen de SHA-256 bewaard); zelfde wachtrij, opnieuw proberen en
+  reserveprinter als de print-bridge. Beheer → Printers: keuze "via pc" of "zonder pc", het adres
+  één keer getoond, knop "Nieuwe sleutel".
+- **Beheer → Toestellen → Hardware**: advies op maat (uit de huidige instellingen: geen printer,
+  printer via pc, afdeling zonder printer of scherm, geen betaalterminal, leden, QR-bestellen,
+  evenement binnen 30 dagen), catalogus met labels getest/compatibel/niet ondersteund en
+  partnerlinks (`rel="sponsored"`, met uitleg), kopen en huren, "Mijn bestellingen en huur".
+- **Kopen** (`HARDWARE_SALES_ENABLED`, standaard uit): pakketten, afhalen of verzenden, betalen via
+  Mollie, factuur met regels, e-mails; platformbeheer zet "verzonden/klaar" en "geleverd";
+  annuleren vóór verzending met terugbetaling en creditnota.
+- **Huren** (`HARDWARE_RENTAL_ENABLED`, standaard uit): donderdag tot maandag, beschikbaarheid per
+  stuk (serienummer, nooit dubbel verhuurd), reservering vervalt na een uur zonder betaling, huur +
+  borg + verzending in één betaling (factuur zonder de borg), bij "meegegeven" worden de printers
+  zonder pc klaargezet bij de vereniging, herinnering de dag voor het terugbrengen, afsluiten met
+  borg terug min schade (aparte schadefactuur) en de huurprinters uitgeschakeld.
+- **Website `/hardware`** (ook `/fr/hardware`, `/en/hardware`): catalogus, pakketten, keuzehulp
+  "Welke hardware heb ik nodig?" en een aanvraagformulier zonder account (honeypot, 5 per uur per
+  IP, ingekort IP-adres, na een jaar gewist, e-mail naar platformbeheer).
+- **Platformbeheer → Hardware**: aanvragen, bestellingen, verhuur, catalogus (met foto tot 500 kB,
+  in de databank), pakketten en voorraad.
+- `scripts/pi-setup.sh`: print-bridge als dienst op een Raspberry Pi.
+- Help: nieuw artikel "Hardware"; "Printer" uitgebreid met "zonder pc" en de Raspberry Pi.
+- Test hersteld: `QrOrderingTest`/`QrPointTest` controleerden "niet leesbaar bewaard" met
+  `LIKE 'T%'`, wat soms toevallig faalde (versleutelde base64 kan met T beginnen); nu exact.
+
 ### Verbeterd: verlopen sessie in Beheer en platformbeheer
 - Gemeld door de uitbater: na het verlopen van de sessie kon je in Beheer nog door de menu's en
   oude gegevens bladeren (de server weigerde wel elke aanvraag).

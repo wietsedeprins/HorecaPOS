@@ -89,6 +89,26 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 16 (hardware en printen zonder pc)
+
+Uitgevoerd op 2026-12-02.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **279 tests, 18 761 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **279 tests, 18 761 controles: OK** |
+| `DirectPrintTest` (2): nagebootste Epson haalt bonnen op (ePOS-Print-XML met hex), fout → opnieuw met wachttijd, gelukt; andere printer kan niet bevestigen; XXE genegeerd; nieuwe sleutel; terug naar bridge; raden geblokkeerd; andere vereniging | OK |
+| `HardwareTest` (3): catalogus + foto (SVG/`javascript:` geweigerd), publieke pagina NL/FR, advies op maat, aanvraag (honeypot, 429, e-mail, wissen na een jaar); kopen → Mollie → factuur met regels → verzonden/geleverd; annuleren met terugbetaling en creditnota; huren do–ma, bezet/vrij, reservering vervalt, borg en schade, huurprinter klaargezet en weer uit, herinnering | OK |
+| `TenantIsolationTest`: ook de nieuwe routes (`/api/v1/hardware/orders/{id}`, `/rentals/{id}`, printersleutel) | OK |
+| Upgrade: alle kit-SQL na elkaar op een lege databank (zonder `04c`) | zie de kit (`00-LEES-MIJ-UPDATE.md`) |
+| Playwright e2e (`s16-e2e.js`): website (keuzehulp, aanvraag, FR, geen cookies), platform (pakketten, voorraad via de schermen), Beheer → Hardware (advies, kopen en huren via nep-Mollie), printer zonder pc met nagebootste Epson, platform: meegegeven → terug → afsluiten (borg − schade) | **OK** (alle controles, "Alles in orde") |
+| `scripts/pi-setup.sh` in een Debian-container (php:8.5-cli): gebruiker, map, dienstbestand, twee keer na elkaar | OK; **stap 1 (apt-get install) niet getest**: de pakketbron van Debian is vanuit deze omgeving geblokkeerd |
+
+Niet getest (kan hier niet):
+- **Een echte Epson TM-m30III** met Server Direct Print (de uitbater test zelf). Het berichtformaat
+  volgt de documentatie van Epson; getest is alleen met een nagebootste printer.
+- Een echte Raspberry Pi; echte Mollie-betalingen en -terugbetalingen (alleen nep-Mollie).
+
 ## Resultaten Sprint 15, deel B (startpagina en demo)
 
 **PHPUnit**: 274 tests, 18 559 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw of uitgebreid:

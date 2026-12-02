@@ -166,6 +166,8 @@
     function loadAll() {
         api.get('/api/v1/platform/launch').then(renderLaunch, function () {});
         loadInvoices();
+        // Sprint 16: hardware (aanvragen, bestellingen, verhuur, catalogus).
+        if (window.HorecaPlatformHardware) { window.HorecaPlatformHardware.load(msg); }
         api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);
         api.get('/api/v1/platform/audit').then(function (d) {
             var box = $('[data-bind="audit"]');

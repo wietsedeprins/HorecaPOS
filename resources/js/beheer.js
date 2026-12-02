@@ -195,7 +195,7 @@
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
         devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
         club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
-        settings: 'abonnement-gegevens', qr: 'qr-bestellen' };
+        settings: 'abonnement-gegevens', qr: 'qr-bestellen', hardware: 'hardware' };
 
     // Sprint 13 (R4): hoofdtabbladen met onderdelen. Een onderdeel = een paneel (data-tab/data-panel).
     function groupOf(name) {
@@ -237,6 +237,7 @@
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
             qr: function () { if (window.HorecaQrAdmin) { window.HorecaQrAdmin.open(state.me, msg); } },
+            hardware: function () { if (window.HorecaHardware) { window.HorecaHardware.open(state.me, msg); } },
             settings: function () { if (window.HorecaSettings) { window.HorecaSettings.open(state.me, msg, reloadMe); } },
             billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
     }
@@ -296,6 +297,7 @@
         $('[data-tab="reports"]').hidden = !can('reports.view');
         $('[data-tab="printers"]').hidden = !can('printers.manage');
         $('[data-tab="terminals"]').hidden = !can('terminals.manage');
+        $('[data-tab="hardware"]').hidden = !can('devices.manage') && !can('organization.manage');
         $('[data-tab="analytics"]').hidden = !can('reports.view');
         $('[data-tab="activity"]').hidden = !can('reports.view');
         var features = me.features || {};
@@ -315,7 +317,9 @@
         show('auth');
         // Terug van de betaalpagina van Mollie: meteen het tabblad Abonnement.
         var backFromMollie = can('organization.manage') && new URLSearchParams(window.location.search).get('abonnement') === 'terug';
-        var first = tab || (backFromMollie ? 'billing' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account')));
+        // Sprint 16: terug van het betalen van hardware.
+        var backFromHardware = can('organization.manage') && new URLSearchParams(window.location.search).get('hardware') === 'terug';
+        var first = tab || (backFromMollie ? 'billing' : backFromHardware ? 'hardware' : (canStart ? 'start' : (can('users.view') ? 'users' : 'account')));
         loadRoles().then(function () { selectTab(first); if (done) { done(); } });
     }
 

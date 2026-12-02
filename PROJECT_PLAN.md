@@ -37,7 +37,7 @@ product (SaaS) voor meerdere organisaties.
 | 13 *(afgerond; update-kit klaar, nog niet live)* | Beheer opruimen: functies aan/uit, personeel/toestellen/catalogus verwijderen of verbergen, nieuwe indeling van de tabbladen | Overzichtelijker Beheer |
 | 14 *(afgerond; update-kit klaar, nog niet live)* | Bestellen via QR-code op de tafel (betalende module); tafels splitsen (5A/5B) en een naam per rekening | Gasten bestellen zelf; aparte rekeningen aan één tafel |
 | 15 *(afgerond; update-kit klaar, nog niet live)* | QR-bestellen zonder tafel (toog, feesttent, evenement); nieuwe startpagina in NL/FR/EN met mini-demo en "Scan mij" (demovereniging) | Bestellen op evenementen; aantrekkelijke website |
-| 16 *(voorstel, wacht op goedkeuring: `docs/datamodel/sprint-16-voorstel.md`)* | Hardware: aanraden met links, verkopen (pakketten), verhuren (evenementenkoffer), advies op maat, publieke pagina /hardware (NL/FR/EN); printen via pc of zonder pc (Epson Server Direct Print, Star CloudPRNT) | Hardware die meteen werkt; geen pc meer nodig om te printen |
+| 16 *(afgerond; update-kit klaar, nog niet live; echte printertest door de uitbater)* | Hardware: aanraden met links, verkopen (pakketten), verhuren (evenementenkoffer, do–ma), advies op maat, publieke pagina /hardware (NL/FR/EN) met aanvraag; printen via pc of zonder pc (Epson Server Direct Print); Raspberry Pi als print-bridge | Hardware die meteen werkt; geen pc meer nodig om te printen |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;

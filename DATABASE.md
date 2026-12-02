@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 14)
+## Huidig schema (Sprint 1 t/m 16)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -187,6 +187,22 @@ Ontwerpprincipes voor volgende sprints:
 - Financiële records zijn **append-only**; correcties via tegenboekingen (creditticket); hashketen in
   het financiële journaal (`POS_fiscal_journal`, Sprint 4).
 - Indexen op elke foreign key en op polling-cursors.
+
+### Sprint 16: hardware en printen zonder pc
+
+- Platformbreed (geen `organization_id`): `POS_hw_products` (catalogus, label, partnerlink, foto
+  als MEDIUMBLOB), `POS_hw_bundles` (`kind` sale/rental, prijs, borg, verzending),
+  `POS_hw_bundle_items`, `POS_hw_units` (stuk per serienummer, staat), `POS_hw_requests`
+  (aanvragen via de website; ingekort IP-adres; na een jaar gewist).
+- Per organisatie (samengestelde FK `(organization_id, id)`): `POS_hw_orders` +
+  `POS_hw_order_lines` (momentopname van naam en prijs), `POS_hw_rentals` (do → ma, status,
+  borg, schade, `checklist` en `prepared` als JSON) + `POS_hw_rental_units`. Mee in export en
+  verwijderen; een organisatie met een lopende bestelling of huur kan niet verwijderd worden.
+- `POS_invoice_lines`: echte factuurregels (hardware). Abonnementsfacturen blijven één omschrijving.
+- `POS_printers`: `driver` `bridge` of `epson_sdp`; `address` mag leeg zijn (zonder pc);
+  `sdp_token_hash` (uniek, nooit in de export).
+- Beschikbaarheid bij huren: de stuks worden met `SELECT … FOR UPDATE` vergrendeld, zodat twee
+  gelijktijdige boekingen nooit hetzelfde stuk krijgen.
 
 ## Nulstelling na het proefdraaien (eenmalig)
 

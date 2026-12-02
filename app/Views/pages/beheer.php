@@ -100,6 +100,7 @@
             <button type="button" class="tab" data-tab="devices">Kassa's en schermen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
+            <button type="button" class="tab" data-tab="hardware">Hardware</button>
         </nav>
         <nav class="tabs subtabs" aria-label="Instellingen" data-group="instellingen" hidden>
             <button type="button" class="tab" data-tab="settings">Organisatie en functies</button>
@@ -371,8 +372,9 @@
 
         <section class="panel" data-panel="printers" hidden>
             <h2>Printers</h2>
-            <p class="muted small">Bonprinters in je zaak krijgen hun opdrachten via de <strong>print-bridge</strong> op een pc die altijd aan staat.
-                Maak eerst bij <em>Toestellen</em> een toestel van type <em>Print-bridge</em> aan en koppel het (zie <code>docs/UPDATE-SPRINT-5.md</code>).</p>
+            <p class="muted small">Twee manieren: <strong>via een pc of Raspberry Pi</strong> (print-bridge, voor elke netwerkbonprinter) of
+                <strong>zonder pc</strong> met een Epson die Server Direct Print kent (bv. TM-m30III): die haalt de bonnen zelf op via internet.
+                Meer uitleg in de help (Printer).</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="printer-location"></select></label></div>
             <div data-printers-body></div>
         </section>
@@ -383,6 +385,12 @@
                 "betaald" meldt. Zie <code>docs/UPDATE-SPRINT-7.md</code>.</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="terminal-location"></select></label></div>
             <div data-terminals-body></div>
+        </section>
+
+        <section class="panel" data-panel="hardware" hidden>
+            <h2>Hardware</h2>
+            <p class="muted small">Welke toestellen passen bij HorecaPOS, wat ontbreekt er bij jullie, en (als dat aan staat) kopen of huren voor een evenement.</p>
+            <div data-hardware-body></div>
         </section>
 
         <section class="panel" data-panel="audit" hidden>
