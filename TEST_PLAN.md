@@ -78,6 +78,42 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 14 (bestellen via QR, tafels splitsen)
+
+**PHPUnit**: 271 tests, 18 484 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:
+- `TableSplitTest` (3 tests):
+  - splitsen met regels en een naam, opnieuw dezelfde vraag (niets dubbel), regels terugzetten;
+  - een deel dat al bestaat (409), deel E (422), tafel met 2 stoelen;
+  - afrekenen per deel ("5" zodra er één rekening over is), afgerekende regels verhuizen niet;
+  - verplaatsen naar een vrije tafel (deel A), samenvoegen, max. 4 delen;
+  - naam niet in het logboek, na 30 dagen gewist; tafelnaam tot 40 tekens.
+- `QrOrderingTest` (4 tests):
+  - kaartjes en codes (alleen versleuteld bewaard), menu zonder drankkaart, niet-aangevinkte
+    producten of verplichte keuzes, geen cookies voor de gast;
+  - gesloten zonder open kassa, grenzen (30 s per tafel, 20 stuks, maximumbedrag);
+  - aanvaarden (regels op de tafel, naar de bar), "klaar" voor de gast, weigeren met reden,
+    status van een andere tafel niet zichtbaar, gesplitste tafel (kiezen), vervallen na 30 min;
+  - zonder bevestiging aanvaardt de kassa zelf;
+  - nieuwe code, tafel uit, raden geblokkeerd, andere vereniging kan niets;
+  - module: proef, abonnement zonder module (niet beschikbaar), nemen (Mollie € 30), factuur
+    met twee regels, opzeggen (tot einde periode, Mollie € 20), gratis.
+- `TenantIsolationTest` dekt de nieuwe routes; `UpgradePathTest` tot 31 migraties.
+
+**Browsertest** (Playwright: Beheer op desktop, kassa op iPad, gast op iPhone 13), 25 controles
+geslaagd: QR aanzetten, 4 kaartjes (ook als PDF), gast bestelt (mandje, opmerking, geen cookies),
+kassa krijgt de melding en aanvaardt, gast ziet "bevestigd" en de rekening, naam "Jan", splitsen
+naar "1B · Els", zaalplan met 2 rekeningen en kiezen, geen horizontale overloop op de gsm.
+
+De browsertest vond een fout: het venster met de QR-bestellingen overschreef het keuzevenster
+van de kassa, waarna Naam en Splitsen niet meer openden. Verbeterd.
+
+**Niet getest**:
+- op de echte server (one.com) en met echte gsm's die de QR-code scannen (de camera opent de
+  link; hier werd de link rechtstreeks geopend);
+- met een echte Mollie-account (alleen met de nagebootste Mollie);
+- de keukenbon op een echte printer met "5B · Jan" (alleen de opmaak in code);
+- het keukenscherm (KDS) met deel en naam in de browser (alleen via de API).
+
 ## Resultaten Sprint 13 (Beheer opruimen)
 
 **PHPUnit**: 264 tests, 18 312 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:

@@ -5,6 +5,26 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 14: bestellen via QR en tafels splitsen
+- Voorstel S1–S10 goedgekeurd: module € 10/maand, Café De Hoek gratis, personeel bevestigt,
+  geen online betalen in deze sprint, naam per rekening, max. 4 delen per tafel.
+- Migratie `2026_12_02_000001`: `table_part` en `label` op `POS_orders` (max. 1 open
+  bestelling per tafel **en deel**), tafelnaam tot 40 tekens, QR-code per tafel, instellingen per
+  vestiging, `on_qr_menu` per product, `POS_guest_orders` en `POS_guest_order_lines`, de module
+  in `POS_subscriptions` (gratis voor wie al gratis was).
+- **Tafels splitsen** (S8): aan de kassa **Splitsen** → gekozen regels naar een nieuwe rekening
+  (5B, 5C, 5D) of naar een bestaand deel; afgerekende regels blijven staan. "5B" zolang de tafel
+  gesplitst is, ook op de keukenbon en het keukenscherm.
+- **Naam per rekening** (S9): knop **Naam** (bv. "Jan"), met aantal gasten; op tegel, keukenbon
+  en keukenscherm, niet op het ticket; 30 dagen na afrekenen gewist.
+- **Bestellen via QR** (S1–S5): QR-kaartjes per tafel (Beheer → Verkoop → QR-bestellen), een
+  bestelpagina voor de gast zonder account of cookies (menu, allergenen, mandje, status, rekening
+  van de tafel), aan de kassa een knop **QR** met teller: aanvaarden (naar keuken en bar) of
+  weigeren met reden; vervalt na 30 minuten; grenzen tegen misbruik.
+- **Module** (S6): Instellingen → Abonnement → **Module nemen/opzeggen**; Mollie-bedrag
+  aangepast; factuur met twee regels; platformbeheer "QR gratis aan/uit".
+- Hulpartikel "Bestellen via QR en tafels splitsen".
+
 ### Sprint 13: Beheer opruimen
 - Voorstel R1–R4 goedgekeurd: "Gang" blijft altijd zichtbaar; drankkaart en ledenbeheer staan
   standaard uit; verwijderen met geschiedenis = verbergen; nieuwe indeling van de tabbladen.

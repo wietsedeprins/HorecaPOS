@@ -196,6 +196,22 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - Echt wissen alleen zonder geschiedenis, in een transactie; botst het toch op een foreign key,
   dan wordt verborgen. Audit-log, tickets en rapporten blijven altijd intact.
 
+## Bestellen via QR (Sprint 14)
+
+- De gast heeft geen account en krijgt **geen sessie of cookie**. De QR-code is een willekeurige
+  code van 128 bits; in de database staat alleen de SHA-256 (opzoeken) en een versleutelde kopie
+  (opnieuw afdrukken). Een nieuwe code maakt de oude ongeldig.
+- Raden: na 20 onbekende codes per IP-adres 15 minuten geblokkeerd. Misbruik: max. 20 stuks per
+  bestelling, een maximumbedrag, één bestelling per 30 s per tafel, 10 per uur per IP-adres, een
+  honeypot-veld.
+- Niets gaat zonder bevestiging naar de keuken, tenzij de vestiging dat uitzet; ook dan alleen
+  via een aangemelde kassa. Standaard alleen zolang er een kassa open is.
+- De gast ziet alleen de status van de eigen bestelling (willekeurige id van 128 bits, gebonden aan
+  de tafel) en de open rekening van zijn tafel.
+- Bewaard: geen persoonsgegevens; ingekort IP-adres en opmerkingen 30 dagen; namen van rekeningen
+  30 dagen na afrekenen. `Referrer-Policy: no-referrer` en `noindex` op de bestelpagina.
+- APP_URL moet met `https://` beginnen, anders staat er een onveilige link in de QR-code.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 13)
+## Huidig schema (Sprint 1 t/m 14)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -154,6 +154,17 @@ Belangrijkste garanties (afgedwongen door de database, getest):
 | `archived_at` | `POS_users`, `POS_devices`, `POS_categories`, `POS_modifier_groups`, `POS_production_areas` | Verborgen (verwijderd met geschiedenis). Producten gebruiken het bestaande `status = 'archived'`. |
 
 Een uitgezette functie wist niets: de gegevens komen terug als ze weer aan gaat.
+
+### Sprint 14: delen van een tafel en bestellen via QR
+
+| Tabel / kolom | Betekenis |
+|---|---|
+| `POS_orders.table_part` (A–D), `label` | Deel van een gesplitste tafel en naam van de rekening (na 30 dagen gewist). Unieke sleutel `(open_table_id, table_part)`: max. 1 open bestelling per tafel en deel. |
+| `POS_tables.qr_token_hash`, `qr_token_encrypted`, `qr_enabled` | QR-code: SHA-256 om op te zoeken, versleuteld (app-sleutel) om opnieuw af te drukken; nooit in de export. |
+| `POS_locations.qr_*` | QR aan, bevestigen verplicht, alleen met open kassa, maximumbedrag. |
+| `POS_products.on_qr_menu` | Op het QR-menu (drankkaart en lidgeld nooit). |
+| `POS_guest_orders`, `POS_guest_order_lines` | QR-bestelling: status `pending`/`accepted`/`rejected`/`expired`, verwijzing naar bestelling en verzending, ingekort IP-adres (30 dagen). |
+| `POS_subscriptions.module_qr*` | Module genomen, bruikbaar tot (na opzeggen), prijs, gratis. |
 
 Eerste organisatie aanmaken: `php scripts/bootstrap-organization.php` (zie `DEPLOYMENT.md`).
 Wachtwoord vergeten zonder SSH: `php scripts/reset-password.php` → SQL voor phpMyAdmin.

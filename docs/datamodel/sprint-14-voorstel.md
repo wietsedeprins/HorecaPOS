@@ -1,6 +1,6 @@
 # Sprint 14: bestellen via QR-code op de tafel, tafels splitsen en een naam geven: voorstel
 
-Status: **goedgekeurd (2026-12-02)**: vragen 1–6 zoals voorgesteld:
+Status: **goedgekeurd (2026-12-02) en uitgevoerd**: vragen 1–6 zoals voorgesteld:
 - module € 10/maand per vereniging, Café De Hoek gratis;
 - personeel bevestigt standaard elke QR-bestelling;
 - in deze sprint geen online betalen;
@@ -183,3 +183,16 @@ Bestaande open bestellingen krijgen deel A. Niets verandert voor wie niet splits
    vooral de vaste naam van de tafel kunnen wijzigen? Dat kan nu al in Beheer → Verkoop →
    Zaalplan.
 6. **Splitsen** (S8): max. 4 delen (A–D) per tafel, goed?
+
+## Uitvoering: afwijkingen en keuzes
+
+- **Module aan/uit**: niet bij Organisatie en functies maar bij **Instellingen → Abonnement**
+  (nemen en opzeggen hangt aan de betaling). QR aan- of uitzetten per vestiging staat bij
+  **Verkoop → QR-bestellen**.
+- **Meteen doorsturen zonder bevestiging**: de kassa stuurt de QR-bestellingen zelf door bij het
+  volgende ophalen (binnen ± 8 s), zolang er een kassa aangemeld is. Zo staat er altijd een
+  medewerker en een toestel bij de bestelling.
+- **Factuur**: één factuur met twee regels in de omschrijving (abonnement en module).
+- **Naam op het ticket**: niet gebouwd (de naam staat nooit op het ticket).
+- **Prijs**: de gast ziet de prijs van de vestiging of het evenement; bij het aanvaarden rekent de
+  kassa zoals altijd (ook ledenprijs als de rekening van een lid is).
