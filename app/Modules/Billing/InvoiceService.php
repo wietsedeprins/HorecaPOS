@@ -57,13 +57,19 @@ final class InvoiceService
         }
         $period = $from !== null && $to !== null ? ' (' . $from->format('d/m/Y') . ' – ' . $to->modify('-1 day')->format('d/m/Y') . ')' : '';
         $description = 'Abonnement HorecaPOS, 1 maand' . $period;
-        if (count($parts) > 1) {
-            // Eén regel per onderdeel (bedragen incl. btw).
-            $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.');
-            $description = implode("\n", array_map(static fn (array $p): string => $p['description'] . ', 1 maand' . $period . ': ' . $eur($p['amount_cents']), $parts));
-        }
-        $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, $description,
-            $from?->format('Y-m-d'), $to?->modify('-1 day')->format('Y-m-d'), $this->customer($org), null);
+        $id = $this->db->transaction(function () use ($org, $molliePaymentId, $totalCents, $description, $from, $to, $parts, $period): int {
+            $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, $description,
+                $from?->format('Y-m-d'), $to?->modify('-1 day')->format('Y-m-d'), $this->customer($org), null);
+            // Meerdere onderdelen (extra vestigingen, QR-module): één factuurregel per onderdeel (incl. btw).
+            if (count($parts) > 1) {
+                foreach ($parts as $p) {
+                    $this->db->query('INSERT INTO POS_invoice_lines (invoice_id, description, quantity, unit_price_cents, total_cents) VALUES (?, ?, 1, ?, ?)',
+                        [$id, mb_substr($p['description'] . ', 1 maand' . $period, 0, 200), $p['amount_cents'], $p['amount_cents']]);
+                }
+            }
+
+            return $id;
+        });
         $this->audit->record($org, 'billing.invoiced', null, null, null, 'invoice', $id);
         $this->send($id);
 

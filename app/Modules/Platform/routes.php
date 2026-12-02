@@ -23,7 +23,7 @@ return static function (Router $router): void {
     $router->post('/api/v1/platform/logout', [P::class, 'logout'], $write);
     $router->get('/api/v1/platform/me', [P::class, 'me'], [WriteSession::class, PlatformUser::class]);
     $router->get('/api/v1/platform/organizations', [P::class, 'organizations'], [WriteSession::class, PlatformUser::class]);
-    $router->post('/api/v1/platform/organizations/{id:\d+}/{action:complimentary|module-qr-free|extend-trial|block|unblock}', [P::class, 'act'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
+    $router->post('/api/v1/platform/organizations/{id:\d+}/{action:complimentary|module-qr-free|extend-trial|block|unblock|locations}', [P::class, 'act'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
     $router->post('/api/v1/platform/demo', [P::class, 'demo'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
     $router->post('/api/v1/platform/organizations/{id:\d+}/delete', [P::class, 'delete'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
     $router->get('/api/v1/platform/organizations/{id:\d+}/support', [P::class, 'support'], [WriteSession::class, PlatformUser::class]);

@@ -37,6 +37,7 @@ final class TenantIsolationTest extends ApiTestCase
         'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
         'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points',
         'hardware/orders' => 'POS_hw_orders', 'hardware/rentals' => 'POS_hw_rentals',
+        'organization/locations' => 'POS_locations',
     ];
 
     /** @var array<string, int|string> */
@@ -132,6 +133,9 @@ final class TenantIsolationTest extends ApiTestCase
         $path = (string) preg_replace('#\{kind:[^}]+\}#', 'products', $path); // Sprint 13: /catalog/{kind}/{id}/delete
         return (string) preg_replace_callback('#\{(\w+)(?::[^}]+)?\}#', function (array $m) use ($path): string {
             $name = $m[1];
+            if ($name === 'action') {
+                return 'reopen'; // Sprint 17: /organization/locations/{id}/{action}
+            }
             if ($name === 'kind') {
                 return 'sales';
             }

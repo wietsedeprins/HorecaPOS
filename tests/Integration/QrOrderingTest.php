@@ -284,10 +284,11 @@ final class QrOrderingTest extends ApiTestCase
         // Maandbetaling van € 30: factuur met twee regels.
         $rec = $this->mollie->recurring($sub['id']);
         $this->client('203.0.113.20')->json('POST', '/api/v1/webhooks/billing', ['id' => $rec], false);
-        $desc = (string) $this->db->query('SELECT description FROM POS_invoices ORDER BY id DESC LIMIT 1')->fetchColumn();
-        self::assertStringContainsString("Abonnement HorecaPOS, 1 maand", $desc);
-        self::assertStringContainsString("\nModule QR-bestellen, 1 maand", $desc);
-        self::assertStringContainsString('€ 10,00', $desc);
+        // Sprint 17: de onderdelen als echte factuurregels.
+        $lines = $this->db->query('SELECT description, total_cents FROM POS_invoice_lines WHERE invoice_id = (SELECT MAX(id) FROM POS_invoices) ORDER BY id')->fetchAll(\PDO::FETCH_NUM);
+        self::assertStringStartsWith('Abonnement HorecaPOS, 1 maand', $lines[0][0]);
+        self::assertStringStartsWith('Module QR-bestellen, 1 maand', $lines[1][0]);
+        self::assertSame([2000, 1000], [(int) $lines[0][1], (int) $lines[1][1]]);
 
         // Opzeggen: tot het einde van de betaalde periode bruikbaar, daarna niet meer; € 20 vanaf de volgende betaling.
         $v = $this->owner->json('POST', '/api/v1/billing/modules/qr', ['on' => false])['data'];

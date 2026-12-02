@@ -142,6 +142,7 @@ final class AuthController
                 'name' => $location['name'],
                 'role' => ['id' => $access['role_id'], 'code' => $access['role_code'], 'name' => $access['role_name']],
                 'permissions' => $access['permissions'],
+                'closed' => $access['closed'] ?? false,
             ];
         }
 

@@ -35,6 +35,8 @@ final class PlatformService
     {
         $rows = $this->db->query(
             "SELECT o.id, o.name, o.status, o.created_at, s.trial_ends_at, s.paid_until, s.complimentary, s.cancelled_at, s.delete_after, s.blocked_at, s.module_qr, s.module_qr_complimentary, o.is_demo,
+                    s.location_price_cents, s.locations_complimentary, s.max_locations,
+                    (SELECT COUNT(*) FROM POS_locations l WHERE l.organization_id = o.id AND l.status = 'active') AS locations,
                     (SELECT COUNT(*) FROM POS_devices d WHERE d.organization_id = o.id AND d.status = 'active') AS devices,
                     (SELECT COUNT(*) FROM POS_users u WHERE u.organization_id = o.id AND u.status = 'active') AS users,
                     (SELECT MAX(a.occurred_at) FROM POS_audit_log a WHERE a.organization_id = o.id) AS last_activity
@@ -47,6 +49,8 @@ final class PlatformService
             'trial_ends_at' => $r['trial_ends_at'], 'paid_until' => $r['paid_until'], 'complimentary' => (bool) $r['complimentary'],
             'demo' => (bool) $r['is_demo'],
             'module_qr' => (bool) $r['module_qr'], 'module_qr_complimentary' => (bool) $r['module_qr_complimentary'],
+            'locations' => (int) $r['locations'], 'location_price_cents' => $r['location_price_cents'] !== null ? (int) $r['location_price_cents'] : null,
+            'locations_complimentary' => (bool) $r['locations_complimentary'], 'max_locations' => $r['max_locations'] !== null ? (int) $r['max_locations'] : null,
             'cancelled_at' => $r['cancelled_at'], 'delete_after' => $r['delete_after'], 'blocked' => $r['blocked_at'] !== null,
             'devices' => (int) $r['devices'], 'users' => (int) $r['users'], 'last_activity' => $r['last_activity'],
             'support_until' => $this->grants->active((int) $r['id'])['expires_at'] ?? null,
@@ -87,6 +91,20 @@ final class PlatformService
                 $in->validate();
                 $this->subscriptions->adminUpdate($org, ['blocked_at' => SystemClock::toDb($now), 'blocked_reason' => $reason]);
                 $details = ['reason' => $reason];
+                break;
+            case 'locations':
+                // Sprint 17: toeslag per extra vestiging, extra vestigingen gratis, maximum.
+                $price = $in->int('price_cents', false, 0, 100000);
+                $max = $in->int('max', false, 1, 200);
+                $in->validate();
+                $changes = ['locations_complimentary' => (int) (($data['complimentary'] ?? false) === true), 'max_locations' => $max];
+                if ($price !== null) {
+                    $changes['location_price_cents'] = $price;
+                }
+                $old = $this->subscriptions->monthlyNow($org);
+                $this->subscriptions->adminUpdate($org, $changes);
+                $this->subscriptions->priceChanged($org, null, 'aangepast door platformbeheer', null, $old);
+                $details = $changes;
                 break;
             case 'unblock':
                 $this->subscriptions->adminUpdate($org, ['blocked_at' => null, 'blocked_reason' => null]);

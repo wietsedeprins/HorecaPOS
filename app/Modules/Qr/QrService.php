@@ -606,7 +606,12 @@ final class QrService
         if ($new['enabled'] && !$current['enabled'] && !$this->subscriptions->qrModuleActive($org)) {
             throw HttpException::conflict('module_inactive', 'De module QR-bestellen zit niet in je abonnement. Neem ze in Beheer → Instellingen → Abonnement.');
         }
+        $countsBefore = $this->subscriptions->locationCounts($org);
         $this->repo->saveSettings($org, $locationId, $new);
+        // Sprint 17: de QR-module wordt per vestiging aangerekend.
+        if ($new['enabled'] !== $current['enabled']) {
+            $this->subscriptions->priceChanged($org, $ctx->userId, 'QR-bestellen ' . ($new['enabled'] ? 'aan' : 'uit') . ' in een vestiging', $countsBefore);
+        }
         $this->audit->record($org, 'qr.settings_changed', $locationId, $ctx->userId, null, 'location', $locationId, ['before' => $current, 'after' => $new]);
 
         return $new;
