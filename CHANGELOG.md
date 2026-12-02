@@ -5,6 +5,16 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 15 (deel A): QR-bestellen zonder tafel
+- Migratie `2026_12_03_000001`: `POS_qr_points` (naam, vestiging, code, aan/uit, eventueel
+  evenement); `POS_guest_orders` hoort bij een tafel óf een QR-punt, met de voornaam van de gast.
+- Beheer → Verkoop → QR-bestellen → **QR-punten zonder tafel**: bv. "Toog" of "Feesttent", altijd
+  of alleen tijdens een evenement; aan/uit, nieuwe code; afdrukken als affiche.
+- Gast: geeft een voornaam, krijgt na bevestiging een bestelnummer en ziet "Klaar om af te
+  halen". Aan de kassa wordt het een toogbestelling met die naam.
+- Grenzen per toestel (één bestelling per 30 s per IP-adres aan een punt) in plaats van per tafel.
+- Deel B (nieuwe startpagina): drie richtingen voorgesteld, wacht op een keuze.
+
 ### Sprint 14: bestellen via QR en tafels splitsen
 - Voorstel S1–S10 goedgekeurd: module € 10/maand, Café De Hoek gratis, personeel bevestigt,
   geen online betalen in deze sprint, naam per rekening, max. 4 delen per tafel.

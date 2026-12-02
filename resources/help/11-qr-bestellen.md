@@ -23,6 +23,16 @@ Wat gasten zien: de producten met een vinkje **Op het QR-menu** (Verkoop → Cat
 product). Drankkaarten, lidgeld en producten met een verplichte keuze (bv. de bakwijze) staan er
 nooit op. Een opmerking kan de gast wel meegeven ("zonder ijs").
 
+### QR-punten zonder tafel (toog, feesttent, evenement)
+
+Op een evenement zonder tafels: Verkoop → QR-bestellen → **QR-punten zonder tafel** → geef een
+naam (bv. "Feesttent") en eventueel **Alleen tijdens** een evenement → **+ QR-punt**. Druk de
+**affiche** af via *QR-kaartjes afdrukken* en hang ze op.
+
+De gast geeft zijn voornaam, krijgt na bevestiging een **bestelnummer** en ziet op zijn gsm
+wanneer het **klaar om af te halen** is. Aan de kassa wordt het een toogbestelling met zijn naam;
+hij betaalt bij het afhalen.
+
 ### Aan de kassa
 
 - Komt er een QR-bestelling binnen, dan kleurt de knop **QR** rood en staat er "QR" op de tafel.

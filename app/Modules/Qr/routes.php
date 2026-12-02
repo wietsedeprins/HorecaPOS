@@ -31,4 +31,8 @@ return static function (Router $router): void {
     $router->post('/api/v1/qr/tables/{id:\d+}/new-code', [Q::class, 'newCode'], $write);
     $router->post('/api/v1/qr/new-codes', [Q::class, 'newCodes'], $write);
     $router->post('/api/v1/qr/cards', [Q::class, 'cards'], $write);
+    // Sprint 15: QR-punten zonder tafel.
+    $router->post('/api/v1/qr/points', [Q::class, 'createPoint'], $write);
+    $router->put('/api/v1/qr/points/{id:\d+}', [Q::class, 'updatePoint'], $write);
+    $router->post('/api/v1/qr/points/{id:\d+}/new-code', [Q::class, 'newPointCode'], $write);
 };

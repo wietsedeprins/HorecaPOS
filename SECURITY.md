@@ -211,6 +211,9 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - Bewaard: geen persoonsgegevens; ingekort IP-adres en opmerkingen 30 dagen; namen van rekeningen
   30 dagen na afrekenen. `Referrer-Policy: no-referrer` en `noindex` op de bestelpagina.
 - APP_URL moet met `https://` beginnen, anders staat er een onveilige link in de QR-code.
+- Sprint 15, QR-punten zonder tafel: zelfde geheime code (voorvoegsel P), grens per IP-adres per
+  punt (veel gasten delen één code), voornaam verplicht en na 30 dagen gewist; een punt bij een
+  evenement werkt alleen zolang dat evenement actief is.
 
 ## Checklist productie
 

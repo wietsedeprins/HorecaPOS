@@ -31,6 +31,73 @@ final class QrRepository
         return $row === false ? null : $row;
     }
 
+    /** Sprint 15: QR-punt (zonder tafel) bij een code. @return array<string, mixed>|null */
+    public function pointByTokenHash(string $hash): ?array
+    {
+        $row = $this->db->query(
+            "SELECT p.id AS point_id, p.organization_id, p.location_id, p.name AS point_name, p.is_active, p.event_id, e.name AS event_name,
+                    l.name AS location_name, l.qr_ordering_enabled, l.qr_requires_confirmation, l.qr_only_when_open, l.qr_max_amount_cents,
+                    o.name AS organization_name, o.receipt_name
+               FROM POS_qr_points p
+               JOIN POS_locations l ON l.organization_id = p.organization_id AND l.id = p.location_id
+               JOIN POS_organizations o ON o.id = p.organization_id
+               LEFT JOIN POS_events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+              WHERE p.qr_token_hash = ?",
+            [$hash],
+        )->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function points(int $org, int $locationId): array
+    {
+        return $this->db->query(
+            'SELECT p.id, p.name, p.is_active, p.event_id, e.name AS event_name, p.qr_token_encrypted
+               FROM POS_qr_points p LEFT JOIN POS_events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+              WHERE p.organization_id = ? AND p.location_id = ? ORDER BY p.name',
+            [$org, $locationId],
+        )->fetchAll();
+    }
+
+    /** @return array<string, mixed>|null */
+    public function point(int $org, int $id): ?array
+    {
+        $r = $this->db->query('SELECT * FROM POS_qr_points WHERE organization_id = ? AND id = ?', [$org, $id])->fetch();
+
+        return $r === false ? null : $r;
+    }
+
+    public function insertPoint(int $org, int $locationId, string $name, ?int $eventId): int
+    {
+        $this->db->query('INSERT INTO POS_qr_points (organization_id, location_id, name, event_id) VALUES (?, ?, ?, ?)', [$org, $locationId, $name, $eventId]);
+
+        return (int) $this->db->pdo()->lastInsertId();
+    }
+
+    public function updatePoint(int $org, int $id, string $name, ?int $eventId, bool $active): void
+    {
+        $this->db->query('UPDATE POS_qr_points SET name = ?, event_id = ?, is_active = ? WHERE organization_id = ? AND id = ?', [$name, $eventId, (int) $active, $org, $id]);
+    }
+
+    public function setPointToken(int $org, int $id, string $hash, string $encrypted): void
+    {
+        $this->db->query('UPDATE POS_qr_points SET qr_token_hash = ?, qr_token_encrypted = ? WHERE organization_id = ? AND id = ?', [$hash, $encrypted, $org, $id]);
+    }
+
+    /** Evenement van deze organisatie (voor een QR-punt). */
+    public function eventExists(int $org, int $eventId): bool
+    {
+        return $this->db->query('SELECT 1 FROM POS_events WHERE organization_id = ? AND id = ?', [$org, $eventId])->fetchColumn() !== false;
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    public function events(int $org): array
+    {
+        return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'name' => (string) $r['name']],
+            $this->db->query('SELECT id, name FROM POS_events WHERE organization_id = ? ORDER BY starts_on DESC, id DESC LIMIT 50', [$org])->fetchAll());
+    }
+
     /** @return list<array<string, mixed>> */
     public function tables(int $org, int $locationId): array
     {
@@ -96,8 +163,8 @@ final class QrRepository
     public function insertGuestOrder(array $g, array $lines): int
     {
         $this->db->query(
-            'INSERT INTO POS_guest_orders (public_id, organization_id, location_id, table_id, status, note, total_cents, ip_prefix, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$g['public_id'], $g['organization_id'], $g['location_id'], $g['table_id'], 'pending', $g['note'], $g['total_cents'], $g['ip_prefix'], $g['created_at']],
+            'INSERT INTO POS_guest_orders (public_id, organization_id, location_id, table_id, point_id, guest_name, status, note, total_cents, ip_prefix, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$g['public_id'], $g['organization_id'], $g['location_id'], $g['table_id'] ?? null, $g['point_id'] ?? null, $g['guest_name'] ?? null, 'pending', $g['note'], $g['total_cents'], $g['ip_prefix'], $g['created_at']],
         );
         $id = (int) $this->db->pdo()->lastInsertId();
         foreach ($lines as $l) {
@@ -119,9 +186,11 @@ final class QrRepository
     }
 
     /** @return array<string, mixed>|null */
-    public function guestOrderByPublicId(int $org, int $tableId, string $publicId): ?array
+    public function guestOrderByPublicId(int $org, string $kind, int $targetId, string $publicId): ?array
     {
-        $r = $this->db->query('SELECT * FROM POS_guest_orders WHERE organization_id = ? AND table_id = ? AND public_id = ?', [$org, $tableId, $publicId])->fetch();
+        $col = $kind === 'point' ? 'point_id' : 'table_id';
+        $r = $this->db->query("SELECT g.*, o.order_number FROM POS_guest_orders g LEFT JOIN POS_orders o ON o.organization_id = g.organization_id AND o.id = g.order_id
+            WHERE g.organization_id = ? AND g.$col = ? AND g.public_id = ?", [$org, $targetId, $publicId])->fetch();
 
         return $r === false ? null : $r;
     }
@@ -139,8 +208,10 @@ final class QrRepository
     public function forPos(int $org, int $locationId, string $recentSince): array
     {
         return $this->db->query(
-            "SELECT g.*, t.name AS table_name, u.display_name AS handled_by
-               FROM POS_guest_orders g JOIN POS_tables t ON t.organization_id = g.organization_id AND t.id = g.table_id
+            "SELECT g.*, t.name AS table_name, p.name AS point_name, u.display_name AS handled_by
+               FROM POS_guest_orders g
+               LEFT JOIN POS_tables t ON t.organization_id = g.organization_id AND t.id = g.table_id
+               LEFT JOIN POS_qr_points p ON p.organization_id = g.organization_id AND p.id = g.point_id
                LEFT JOIN POS_users u ON u.organization_id = g.organization_id AND u.id = g.handled_by_user_id
               WHERE g.organization_id = ? AND g.location_id = ? AND (g.status = 'pending' OR g.handled_at >= ?)
               ORDER BY g.status = 'pending' DESC, g.created_at",

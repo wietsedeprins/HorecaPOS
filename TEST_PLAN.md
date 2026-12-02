@@ -78,6 +78,20 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 15, deel A (QR zonder tafel)
+
+**PHPUnit**: 273 tests, 18 525 controles, geslaagd op PHP 8.3.6. Nieuw: `QrPointTest` (2 tests):
+punt aanmaken (dubbele naam geweigerd), code alleen versleuteld, voornaam verplicht, grens per
+toestel (een tweede toestel mag wel), toogbestelling met de naam, bestelnummer en "klaar" voor de
+gast, punt alleen tijdens een evenement, uitzetten, nieuwe code, andere vereniging heeft geen
+toegang. `TenantIsolationTest` en `UpgradePathTest` (32 migraties) uitgebreid.
+
+**Browsertest** (Beheer, kassa op iPad, gast op iPhone), 8 controles geslaagd: punt aanmaken,
+affiche, gast geeft voornaam, kassa ziet "Feesttent · Jan" en aanvaardt, toogbestelling met de
+naam, bestelnummer en "Klaar om af te halen" bij de gast.
+
+**Niet getest**: PHP 8.5 (volgt bij de kit), op de echte server, met echte gsm's die scannen.
+
 ## Resultaten Sprint 14 (bestellen via QR, tafels splitsen)
 
 **PHPUnit**: 271 tests, 18 484 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:

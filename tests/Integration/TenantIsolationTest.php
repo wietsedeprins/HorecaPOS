@@ -33,7 +33,7 @@ final class TenantIsolationTest extends ApiTestCase
         'terminal-payments' => 'POS_terminal_payments', 'cash-categories' => 'POS_cash_categories', 'events' => 'POS_events',
         'costs' => 'POS_event_costs', 'tables' => 'POS_tables', 'catalog/areas' => 'POS_production_areas', 'floor/areas' => 'POS_floor_areas',
         'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
-        'guest-orders' => 'POS_guest_orders',
+        'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points',
     ];
 
     /** @var array<string, int|string> */
@@ -86,6 +86,8 @@ final class TenantIsolationTest extends ApiTestCase
         self::assertSame(201, $d->status(), $d->last->content());
 
         $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Billing\InvoiceService::class)->forPayment($org, 'tr_alfa1234', 2000, null, null);
+        // Sprint 15: een QR-punt van Alfa.
+        $owner->json('POST', '/api/v1/qr/points?location_id=' . $o['location'], ['name' => 'Feesttent Alfa']);
         // Sprint 14: een wachtende QR-bestelling van Alfa.
         $this->db->query("INSERT INTO POS_guest_orders (public_id, organization_id, location_id, table_id, status, total_cents, created_at) VALUES ('alfaalfaalfaalfaalfaal', ?, ?, ?, 'pending', 200, '2026-11-11 11:59:00')", [$org, $o['location'], $table]);
         $this->a = ['org' => $org, 'location' => $o['location'], 'uuid' => $open, 'variant' => $variant, 'table' => $table];

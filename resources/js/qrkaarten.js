@@ -13,15 +13,16 @@
     api.post('/api/v1/qr/cards?location_id=' + location, {}).then(function (d) {
         if (!d.secure) { api.message(msg, 'Let op: APP_URL begint niet met https://. Gasten krijgen dan een waarschuwing van hun browser. Pas APP_URL aan voor je afdrukt.'); }
         d.cards.forEach(function (c) {
-            var card = el('div', null, 'qr-card');
+            var point = c.kind === 'point';
+            var card = el('div', null, 'qr-card' + (point ? ' qr-card-point' : ''));
             card.appendChild(el('div', d.organization, 'qr-card-org'));
-            card.appendChild(el('div', 'Tafel ' + c.table, 'qr-card-table'));
+            card.appendChild(el('div', point ? c.table : 'Tafel ' + c.table, 'qr-card-table'));
             var img = document.createElement('img');
             img.src = c.qr;
-            img.alt = 'QR-code tafel ' + c.table;
+            img.alt = 'QR-code ' + (point ? c.table : 'tafel ' + c.table);
             card.appendChild(img);
-            card.appendChild(el('div', 'Scan om te bestellen', 'qr-card-cta'));
-            card.appendChild(el('div', 'Betalen aan de toog of aan tafel', 'muted small'));
+            card.appendChild(el('div', point ? 'Scan, bestel en haal af aan de toog' : 'Scan om te bestellen', 'qr-card-cta'));
+            card.appendChild(el('div', point ? 'Je krijgt een bestelnummer · betalen bij het afhalen' : 'Betalen aan de toog of aan tafel', 'muted small'));
             box.appendChild(card);
         });
         if (!d.cards.length) { api.message(msg, 'Geen tafels met QR-bestellen. Zet QR aan bij de tafels.'); }

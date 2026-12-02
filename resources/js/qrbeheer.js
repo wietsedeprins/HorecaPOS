@@ -55,6 +55,47 @@
             body.appendChild(tr);
         });
         if (!d.tables.length) { body.appendChild(el('tr')).appendChild(el('td', 'Nog geen tafels: maak ze aan in Verkoop → Zaalplan.', 'muted')); }
+        renderPoints(d);
+    }
+
+    /** Sprint 15: QR-punten zonder tafel. */
+    function renderPoints(d) {
+        var sel = $('[data-bind="qr-point-events"]');
+        sel.textContent = '';
+        var any = el('option', 'altijd');
+        any.value = '';
+        sel.appendChild(any);
+        d.events.forEach(function (e) { var o = el('option', e.name); o.value = e.id; sel.appendChild(o); });
+        var body = $('[data-bind="qr-points"]');
+        body.textContent = '';
+        d.points.forEach(function (p) {
+            var tr = document.createElement('tr');
+            tr.appendChild(el('td', p.name));
+            tr.appendChild(el('td', p.event_name ? 'tijdens ' + p.event_name : 'altijd'));
+            tr.appendChild(el('td', p.active ? 'aan' : 'uit'));
+            var a = el('td');
+            a.appendChild(button(p.active ? 'QR uit' : 'QR aan', 'btn-secondary', function () {
+                api.put('/api/v1/qr/points/' + p.id, { name: p.name, event_id: p.event_id, active: !p.active }).then(load, fail);
+            }));
+            a.appendChild(button('Nieuwe code', 'btn-secondary', function () {
+                if (!window.confirm('Nieuwe QR-code voor ' + p.name + '? De oude affiche werkt dan niet meer: druk een nieuwe af.')) { return; }
+                api.post('/api/v1/qr/points/' + p.id + '/new-code', {}).then(function () { ok('Nieuwe code voor ' + p.name + '. Druk de affiche opnieuw af.'); return load(); }, fail);
+            }));
+            tr.appendChild(a);
+            body.appendChild(tr);
+        });
+        if (!d.points.length) { body.appendChild(el('tr')).appendChild(el('td', 'Nog geen QR-punten.', 'muted')); }
+    }
+
+    function addPoint(ev) {
+        ev.preventDefault();
+        var f = ev.target;
+        var e = parseInt(f.event_id.value, 10);
+        api.post('/api/v1/qr/points?location_id=' + state.location, { name: f.name.value, event_id: e > 0 ? e : null }).then(function () {
+            ok('QR-punt "' + f.name.value + '" aangemaakt. Druk de affiche af via QR-kaartjes afdrukken.');
+            f.reset();
+            return load();
+        }, fail);
     }
 
     function load() {
@@ -85,6 +126,7 @@
                 state.bound = true;
                 s.addEventListener('change', function () { state.location = parseInt(s.value, 10); load(); });
                 $('[data-form="qr-settings"]').addEventListener('submit', save);
+                $('[data-form="qr-point"]').addEventListener('submit', addPoint);
                 $('[data-action="qr-new-codes"]').addEventListener('click', function () {
                     if (!window.confirm('Nieuwe QR-codes voor ALLE tafels? Alle oude kaartjes werken dan niet meer: druk ze opnieuw af.')) { return; }
                     api.post('/api/v1/qr/new-codes?location_id=' + state.location, {}).then(function (r) { ok(r.replaced + ' nieuwe codes. Druk de kaartjes opnieuw af.'); return load(); }, fail);

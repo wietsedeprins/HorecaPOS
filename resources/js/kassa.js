@@ -334,7 +334,7 @@
         counter.textContent = '';
         $('[data-bind="counter-box"]').hidden = f.counter_orders.length === 0;
         f.counter_orders.forEach(function (o) {
-            counter.appendChild(orderTile((o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, o, function () { openExisting(o.uuid); }));
+            counter.appendChild(orderTile((o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number + (o.label ? ' · ' + o.label : ''), o, function () { openExisting(o.uuid); }));
         });
     }
 
@@ -1019,7 +1019,7 @@
         return api.get('/api/v1/pos/guest-orders').then(function (d) {
             var before = state.qr ? state.qr.pending : 0;
             var byTable = {};
-            d.orders.forEach(function (o) { if (o.status === 'pending') { byTable[o.table.id] = (byTable[o.table.id] || 0) + 1; } });
+            d.orders.forEach(function (o) { if (o.status === 'pending' && o.table) { byTable[o.table.id] = (byTable[o.table.id] || 0) + 1; } });
             state.qr = { enabled: d.enabled, pending: d.pending, orders: d.orders, byTable: byTable };
             var b = $('[data-action="qr"]');
             b.hidden = !d.enabled && !d.pending;
@@ -1054,7 +1054,8 @@
         if (!state.qr.orders.length) { body.appendChild(el('p', 'Geen QR-bestellingen in het laatste kwartier.', 'muted')); }
         state.qr.orders.forEach(function (o) {
             var card = el('div', null, 'qr-order qr-' + o.status);
-            card.appendChild(el('strong', 'Tafel ' + o.table.name + ' · ' + api.euro(o.total_cents) + ' · ' + label[o.status] + (o.handled_by ? ' (' + o.handled_by + ')' : '')));
+            var whereQr = o.table ? 'Tafel ' + o.table.name : (o.point ? o.point.name : 'QR') + (o.guest_name ? ' · ' + o.guest_name : '');
+            card.appendChild(el('strong', whereQr + ' · ' + api.euro(o.total_cents) + ' · ' + label[o.status] + (o.handled_by ? ' (' + o.handled_by + ')' : '')));
             var ul = el('ul');
             o.lines.forEach(function (l) { ul.appendChild(el('li', l.quantity + ' × ' + l.name + (l.note ? ' — ' + l.note : ''))); });
             card.appendChild(ul);
@@ -1062,12 +1063,12 @@
             if (o.status === 'rejected' && o.reason) { card.appendChild(el('p', 'Reden: ' + o.reason, 'muted small')); }
             if (o.status === 'pending' && can('orders.create')) {
                 var bar = el('div', null, 'toolbar');
-                var parts = o.table.open_parts || [];
+                var parts = o.table ? (o.table.open_parts || []) : [];
                 var targets = parts.length > 1 ? parts : [null];
                 targets.forEach(function (part) {
                     bar.appendChild(button(part ? 'Aanvaarden op ' + o.table.name + part : 'Aanvaarden', 'btn btn-small', function () {
-                        api.post('/api/v1/pos/guest-orders/' + o.id + '/accept', part ? { table_part: part } : {}).then(function () {
-                            ok('Doorgestuurd naar keuken en bar (tafel ' + o.table.name + (part || '') + ').');
+                        api.post('/api/v1/pos/guest-orders/' + o.id + '/accept', part ? { table_part: part } : {}).then(function (v) {
+                            ok(o.table ? 'Doorgestuurd naar keuken en bar (tafel ' + o.table.name + (part || '') + ').' : 'Doorgestuurd: toog #' + v.number + (o.guest_name ? ' voor ' + o.guest_name : '') + '.');
                             refreshFloor(true);
                             loadQr();
                         }, function (e) { modalError(api.errorText(e)); });

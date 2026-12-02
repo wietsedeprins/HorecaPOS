@@ -27,6 +27,9 @@
         <form method="dialog" class="form" data-form="cart">
             <h2 id="guest-cart-title">Je bestelling</h2>
             <ul class="guest-cart-lines" data-bind="cart-lines"></ul>
+            <label data-bind="name-box" hidden>Je voornaam (zo roepen we je af)
+                <input name="guest_name" maxlength="30" autocomplete="given-name" placeholder="bv. Jan">
+            </label>
             <label>Opmerking voor de bediening (niet verplicht)
                 <input name="note" maxlength="200" autocomplete="off" placeholder="bv. aan het raam">
             </label>

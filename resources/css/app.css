@@ -862,3 +862,10 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .qr-order.qr-rejected, .qr-order.qr-expired { opacity: .6; }
 .checks-column { flex-direction: column; align-items: flex-start; margin-bottom: .75rem; }
 .guest-qty .btn-light { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+/* Sprint 15: QR-punt als affiche (A5, half A4) */
+.qr-card-point { grid-column: 1 / -1; padding: 1cm; }
+.qr-card-point img { width: 9cm; height: 9cm; }
+.qr-card-point .qr-card-table { font-size: 2.4rem; }
+.qr-card-cta { font-weight: 600; margin-top: .2cm; }
+@media print { .qr-card-point { break-before: page; } }
+.guest-number { float: right; font-size: 1.8rem; font-weight: 800; line-height: 1; }

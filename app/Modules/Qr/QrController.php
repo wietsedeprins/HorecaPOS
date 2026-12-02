@@ -97,6 +97,23 @@ final class QrController
         return JsonResponse::data($this->qr->cards($request->attribute('auth'), $this->location($request)));
     }
 
+    public function createPoint(Request $request): JsonResponse
+    {
+        return JsonResponse::data(['id' => $this->qr->savePoint($request->attribute('auth'), $this->location($request), null, $request->all())], 201);
+    }
+
+    public function updatePoint(Request $request, string $id): JsonResponse
+    {
+        return JsonResponse::data(['id' => $this->qr->savePoint($request->attribute('auth'), 0, (int) $id, $request->all())]);
+    }
+
+    public function newPointCode(Request $request, string $id): JsonResponse
+    {
+        $this->qr->newPointCode($request->attribute('auth'), (int) $id);
+
+        return JsonResponse::data(['replaced' => 1]);
+    }
+
     private function location(Request $request): int
     {
         $in = new Input(['location_id' => $request->query('location_id')]);

@@ -173,6 +173,17 @@
                 <thead><tr><th>Tafel</th><th>Zone</th><th>QR</th><th></th></tr></thead>
                 <tbody data-bind="qr-tables"></tbody>
             </table></div>
+            <h3 class="small-title">QR-punten zonder tafel</h3>
+            <p class="muted small">Eén QR-code voor een plek: de toog, een feesttent, een evenement. Gasten geven hun voornaam, krijgen een bestelnummer en halen af aan de toog.</p>
+            <form class="toolbar" data-form="qr-point">
+                <label class="inline">Naam <input name="name" maxlength="40" required placeholder="bv. Feesttent"></label>
+                <label class="inline">Alleen tijdens <select name="event_id" data-bind="qr-point-events"></select></label>
+                <button type="submit" class="btn btn-secondary">+ QR-punt</button>
+            </form>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>QR-punt</th><th>Wanneer</th><th>QR</th><th></th></tr></thead>
+                <tbody data-bind="qr-points"></tbody>
+            </table></div>
         </section>
 
         <section class="panel" data-panel="billing" hidden>

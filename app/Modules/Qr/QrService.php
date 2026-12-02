@@ -35,6 +35,8 @@ use App\Services\Security\SecretBox;
 final class QrService
 {
     public const TOKEN_PREFIX = 'T';
+    /** Sprint 15: QR-punt zonder tafel (toog, feesttent, evenement). */
+    public const POINT_PREFIX = 'P';
     private const TOKEN_PURPOSE = 'qr-table';
     private const EXPIRE_MINUTES = 30;
     private const MAX_ITEMS = 20;
@@ -53,6 +55,7 @@ final class QrService
         private RateLimiter $limiter,
         private EmailTokens $links,
         private ClockInterface $clock,
+        private \App\Modules\Club\ClubRepository $club,
     ) {
     }
 
@@ -68,7 +71,20 @@ final class QrService
         if ($this->limiter->lockedFor('qr:bad:' . $ip) > 0) {
             throw new HttpException(429, 'too_many_requests', 'Te veel pogingen. Probeer later opnieuw.');
         }
-        $t = preg_match('/^' . self::TOKEN_PREFIX . '[A-Za-z0-9_-]{20,30}$/', $token) === 1 ? $this->repo->tableByTokenHash(hash('sha256', $token)) : null;
+        $t = null;
+        if (preg_match('/^([' . self::TOKEN_PREFIX . self::POINT_PREFIX . '])[A-Za-z0-9_-]{20,30}$/', $token, $m) === 1) {
+            if ($m[1] === self::TOKEN_PREFIX) {
+                $t = $this->repo->tableByTokenHash(hash('sha256', $token));
+                if ($t !== null) {
+                    $t += ['kind' => 'table', 'target_id' => (int) $t['table_id'], 'target_name' => (string) $t['table_name']];
+                }
+            } else {
+                $t = $this->repo->pointByTokenHash(hash('sha256', $token));
+                if ($t !== null) {
+                    $t += ['kind' => 'point', 'target_id' => (int) $t['point_id'], 'target_name' => (string) $t['point_name'], 'qr_enabled' => 1, 'table_active' => $t['is_active']];
+                }
+            }
+        }
         if ($t === null) {
             $this->limiter->hit('qr:bad:' . $ip, 20, 600, 900);
             throw new HttpException(404, 'not_found', 'Deze QR-code is niet (meer) geldig. Vraag de bediening om hulp.');
@@ -83,6 +99,9 @@ final class QrService
         $org = (int) $t['organization_id'];
         if (!(bool) $t['qr_ordering_enabled'] || !(bool) $t['qr_enabled'] || !(bool) $t['table_active'] || !$this->subscriptions->qrModuleActive($org)) {
             return self::UNAVAILABLE;
+        }
+        if ($t['kind'] === 'point' && $t['event_id'] !== null && ($this->club->activeEvent($org, (int) $t['location_id'])['id'] ?? null) !== (int) $t['event_id']) {
+            return 'Bestellen via deze QR-code kan alleen tijdens ' . ($t['event_name'] ?? 'het evenement') . '. Bestel aan de toog.';
         }
         if ((bool) $t['qr_only_when_open'] && !$this->repo->hasOpenCashSession($org, (int) $t['location_id'])) {
             return 'De zaak is nu gesloten: bestellen via QR kan niet. Bestel aan de toog.';
@@ -100,7 +119,10 @@ final class QrService
         $reason = $this->unavailableReason($t);
         $out = [
             'organization' => (string) (($t['receipt_name'] ?? '') !== '' ? $t['receipt_name'] : $t['organization_name']),
-            'table' => (string) $t['table_name'],
+            'table' => (string) $t['target_name'],
+            'kind' => $t['kind'],
+            'needs_name' => $t['kind'] === 'point',
+            'pickup' => $t['kind'] === 'point' ? (string) $t['target_name'] : null,
             'available' => $reason === null,
             'message' => $reason,
             'max_items' => self::MAX_ITEMS,
@@ -117,6 +139,9 @@ final class QrService
         $out['categories'] = $menu['categories'];
         $out['products'] = array_values($menu['products']);
         $out['allergens'] = $menu['allergens'];
+        if ($t['kind'] === 'point') {
+            return $out; // geen tafel, dus geen rekening van de tafel
+        }
         $bill = $this->repo->tableBill($org, (int) $t['table_id']);
         $out['bill'] = [
             'lines' => array_map(static fn (array $l): array => ['name' => trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')), 'quantity' => (int) $l['quantity'], 'total_cents' => (int) $l['total_cents']], $bill),
@@ -178,9 +203,11 @@ final class QrService
             throw HttpException::conflict('unavailable', self::UNAVAILABLE); // honeypot
         }
         $org = (int) $t['organization_id'];
-        $tableId = (int) $t['table_id'];
-        if ($this->limiter->lockedFor('qr:table:' . $tableId) > 0) {
-            throw new HttpException(429, 'too_fast', 'Aan deze tafel werd net besteld. Wacht een halve minuut en probeer opnieuw.');
+        $isPoint = $t['kind'] === 'point';
+        // Tafel: één bestelling per halve minuut per tafel. Punt (veel gasten, één code): per toestel.
+        $throttle = $isPoint ? 'qr:point:' . $t['target_id'] . ':' . $ip : 'qr:table:' . $t['target_id'];
+        if ($this->limiter->lockedFor($throttle) > 0) {
+            throw new HttpException(429, 'too_fast', $isPoint ? 'Je bestelde net. Wacht een halve minuut en probeer opnieuw.' : 'Aan deze tafel werd net besteld. Wacht een halve minuut en probeer opnieuw.');
         }
         if ($this->limiter->lockedFor('qr:ip:' . $ip) > 0) {
             throw new HttpException(429, 'too_many_requests', 'Te veel bestellingen na elkaar. Bestel even aan de toog.');
@@ -188,7 +215,12 @@ final class QrService
         $in = new Input($data);
         $raw = $in->list('lines', true, self::MAX_ITEMS) ?? [];
         $note = $in->string('note', false, 200);
+        $guestName = $in->string('guest_name', $isPoint, 30);
         $in->validate();
+        $guestName = $guestName !== null && trim($guestName) !== '' ? trim($guestName) : null;
+        if ($isPoint && $guestName === null) {
+            throw ValidationException::field('guest_name', 'Geef je voornaam: zo roepen we je af als je bestelling klaar is.');
+        }
         $menu = $this->menuItems($org, (int) $t['location_id'])['variants'];
         $lines = [];
         $errors = [];
@@ -233,15 +265,16 @@ final class QrService
 
         $publicId = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
         $id = $this->db->transaction(fn (): int => $this->repo->insertGuestOrder([
-            'public_id' => $publicId, 'organization_id' => $org, 'location_id' => (int) $t['location_id'], 'table_id' => $tableId,
+            'public_id' => $publicId, 'organization_id' => $org, 'location_id' => (int) $t['location_id'],
+            'table_id' => $isPoint ? null : $t['target_id'], 'point_id' => $isPoint ? $t['target_id'] : null, 'guest_name' => $isPoint ? $guestName : null,
             'note' => $note !== null && trim($note) !== '' ? trim($note) : null, 'total_cents' => $total,
             'ip_prefix' => self::ipPrefix($ip), 'created_at' => SystemClock::toDb($this->clock->now()),
         ], $lines));
-        $this->limiter->hit('qr:table:' . $tableId, 1, 30, 30);
+        $this->limiter->hit($throttle, 1, 30, 30);
         $this->limiter->hit('qr:ip:' . $ip, 10, 3600, 3600);
-        $this->audit->record($org, 'qr.order_placed', (int) $t['location_id'], null, null, 'guest_order', $id, ['table' => $tableId, 'total_cents' => $total]);
+        $this->audit->record($org, 'qr.order_placed', (int) $t['location_id'], null, null, 'guest_order', $id, [$isPoint ? 'point' : 'table' => $t['target_id'], 'total_cents' => $total]);
 
-        return $this->guestView($org, (array) $this->repo->guestOrder($org, $id));
+        return $this->guestView($org, (array) $this->repo->guestOrderByPublicId($org, $t['kind'], (int) $t['target_id'], $publicId));
     }
 
     /** Status van een QR-bestelling voor de gast. @return array<string, mixed> */
@@ -250,7 +283,7 @@ final class QrService
         $t = $this->resolve($token, $ip);
         $org = (int) $t['organization_id'];
         $this->repo->expire($org, (int) $t['location_id'], $this->expireBefore(), SystemClock::toDb($this->clock->now()));
-        $g = preg_match('/^[A-Za-z0-9_-]{22}$/', $publicId) === 1 ? $this->repo->guestOrderByPublicId($org, (int) $t['table_id'], $publicId) : null;
+        $g = preg_match('/^[A-Za-z0-9_-]{22}$/', $publicId) === 1 ? $this->repo->guestOrderByPublicId($org, $t['kind'], (int) $t['target_id'], $publicId) : null;
         if ($g === null) {
             throw HttpException::notFound();
         }
@@ -270,6 +303,9 @@ final class QrService
             'id' => (string) $g['public_id'],
             'status' => $status,
             'reason' => $g['reject_reason'],
+            // Sprint 15: bestelnummer om af te halen (QR-punt).
+            'number' => $g['point_id'] !== null && isset($g['order_number']) ? (int) $g['order_number'] : null,
+            'guest_name' => $g['guest_name'] ?? null,
             'total_cents' => (int) $g['total_cents'],
             'created_at' => $g['created_at'],
             'lines' => array_map(static fn (array $l): array => ['name' => trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')), 'quantity' => (int) $l['quantity'],
@@ -317,7 +353,9 @@ final class QrService
             'auto_accepted' => $auto,
             'orders' => array_map(fn (array $g): array => [
                 'id' => (int) $g['id'],
-                'table' => ['id' => (int) $g['table_id'], 'name' => $g['table_name'], 'open_parts' => $this->orderRepo->openParts($org, (int) $g['table_id'])],
+                'table' => $g['table_id'] !== null ? ['id' => (int) $g['table_id'], 'name' => $g['table_name'], 'open_parts' => $this->orderRepo->openParts($org, (int) $g['table_id'])] : null,
+                'point' => $g['point_id'] !== null ? ['id' => (int) $g['point_id'], 'name' => $g['point_name']] : null,
+                'guest_name' => $g['guest_name'],
                 'status' => $g['status'],
                 'reason' => $g['reject_reason'],
                 'note' => $g['note'],
@@ -365,6 +403,9 @@ final class QrService
             if ($g['created_at'] < $this->expireBefore()) {
                 throw HttpException::conflict('expired', 'Deze QR-bestelling is vervallen (niet bevestigd binnen ' . self::EXPIRE_MINUTES . ' minuten).');
             }
+            if ($g['point_id'] !== null) {
+                return $this->acceptAtPoint($device, $staff, $g);
+            }
             $tableId = (int) $g['table_id'];
             $parts = $this->orderRepo->openParts($org, $tableId);
             if ($part === null) {
@@ -390,6 +431,32 @@ final class QrService
 
             return $view;
         });
+    }
+
+    /**
+     * Sprint 15: QR-punt: een nieuwe toogbestelling met de naam van de gast (afhalen aan de toog).
+     *
+     * @param array<string, mixed> $g
+     * @return array<string, mixed>
+     */
+    private function acceptAtPoint(array $device, array $staff, array $g): array
+    {
+        $org = $device['organization_id'];
+        $id = (int) $g['id'];
+        $batch = Uuid::v7();
+        $lines = array_map(static fn (array $l): array => ['variant_id' => (int) $l['variant_id'], 'quantity' => (int) $l['quantity']]
+            + ($l['note'] !== null ? ['note' => (string) $l['note']] : []), $this->repo->lines($org, $id));
+        $view = $this->orders->send($device, $staff, Uuid::v7(), [
+            'batch_uuid' => $batch,
+            'order' => ['order_type' => 'counter', 'label' => (string) $g['guest_name']] + ($g['note'] !== null ? ['note' => (string) $g['note']] : []),
+            'lines' => $lines,
+        ]);
+        $order = $this->orderRepo->findOrderByUuid($org, Uuid::toBinary($view['uuid']));
+        $batchRow = $this->orderRepo->findBatchByUuid(Uuid::toBinary($batch));
+        $this->repo->markHandled($org, $id, 'accepted', null, $order['id'] ?? null, $batchRow['id'] ?? null, $staff['id'], $device['id'], SystemClock::toDb($this->clock->now()));
+        $this->audit->record($org, 'qr.order_accepted', $device['location_id'], $staff['id'], $device['id'], 'guest_order', $id, ['order' => $view['number'], 'point' => (int) $g['point_id']]);
+
+        return $view;
     }
 
     /** @param array<string, mixed> $data reason */
@@ -432,7 +499,74 @@ final class QrService
             'settings' => $settings,
             'tables' => array_map(static fn (array $t): array => ['id' => (int) $t['id'], 'name' => $t['name'], 'area' => $t['area_name'],
                 'qr_enabled' => (bool) $t['qr_enabled'], 'has_code' => $t['qr_token_encrypted'] !== null, 'active' => (bool) $t['active']], $this->repo->tables($org, $locationId)),
+            'points' => array_map(static fn (array $p): array => ['id' => (int) $p['id'], 'name' => $p['name'], 'active' => (bool) $p['is_active'],
+                'event_id' => $p['event_id'] !== null ? (int) $p['event_id'] : null, 'event_name' => $p['event_name'], 'has_code' => $p['qr_token_encrypted'] !== null], $this->repo->points($org, $locationId)),
+            'events' => $this->repo->events($org),
         ];
+    }
+
+    /**
+     * Sprint 15: QR-punt aanmaken of wijzigen (naam, evenement, aan/uit).
+     *
+     * @param array<string, mixed> $data
+     */
+    public function savePoint(AuthContext $ctx, int $locationId, ?int $id, array $data): int
+    {
+        $org = $ctx->organizationId;
+        if ($id !== null) {
+            $p = $this->repo->point($org, $id);
+            if ($p === null) {
+                throw HttpException::notFound();
+            }
+            $locationId = (int) $p['location_id'];
+        }
+        $this->authz->require($ctx, Permission::FLOOR_MANAGE, $locationId);
+        if ($this->repo->settings($org, $locationId) === null) {
+            throw HttpException::notFound();
+        }
+        $in = new Input($data);
+        $name = trim((string) $in->string('name', true, 40, 1));
+        $eventId = $in->int('event_id', false, 1);
+        $active = array_key_exists('active', $data) ? $data['active'] === true : true;
+        $in->validate();
+        if ($eventId !== null && !$this->repo->eventExists($org, $eventId)) {
+            throw ValidationException::field('event_id', 'Onbekend evenement.');
+        }
+        try {
+            if ($id === null) {
+                $id = $this->repo->insertPoint($org, $locationId, $name, $eventId);
+                $this->issuePointCode($org, $id);
+            } else {
+                $this->repo->updatePoint($org, $id, $name, $eventId, $active);
+            }
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '23000') {
+                throw ValidationException::field('name', 'Er is al een QR-punt met die naam.');
+            }
+            throw $e;
+        }
+        $this->audit->record($org, 'qr.point_saved', $locationId, $ctx->userId, null, 'qr_point', $id, ['name' => $name, 'event_id' => $eventId, 'active' => $active]);
+
+        return $id;
+    }
+
+    public function newPointCode(AuthContext $ctx, int $id): void
+    {
+        $p = $this->repo->point($ctx->organizationId, $id);
+        if ($p === null) {
+            throw HttpException::notFound();
+        }
+        $this->authz->require($ctx, Permission::FLOOR_MANAGE, (int) $p['location_id']);
+        $this->issuePointCode($ctx->organizationId, $id);
+        $this->audit->record($ctx->organizationId, 'qr.code_replaced', (int) $p['location_id'], $ctx->userId, null, 'qr_point', $id);
+    }
+
+    private function issuePointCode(int $org, int $id): string
+    {
+        $code = self::POINT_PREFIX . rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
+        $this->repo->setPointToken($org, $id, hash('sha256', $code), base64_encode($this->secrets->encrypt($code, self::TOKEN_PURPOSE)));
+
+        return $code;
     }
 
     /** @param array<string, mixed> $data @return array<string, mixed> */
@@ -493,6 +627,10 @@ final class QrService
             $this->issueCode($ctx->organizationId, (int) $t['id']);
             $n++;
         }
+        foreach ($this->repo->points($ctx->organizationId, $locationId) as $p) {
+            $this->issuePointCode($ctx->organizationId, (int) $p['id']);
+            $n++;
+        }
         $this->audit->record($ctx->organizationId, 'qr.codes_replaced', $locationId, $ctx->userId, null, 'location', $locationId, ['tables' => $n]);
 
         return $n;
@@ -517,12 +655,27 @@ final class QrService
                 ? $this->secrets->decrypt((string) base64_decode((string) $t['qr_token_encrypted'], true), self::TOKEN_PURPOSE)
                 : $this->issueCode($org, (int) $t['id']);
             $url = $this->links->link('/t/' . $code);
-            $cards[] = ['table' => $t['name'], 'area' => $t['area_name'], 'url' => $url,
-                'qr' => (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions(['outputBase64' => true, 'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M])))->render($url)];
+            $cards[] = ['kind' => 'table', 'table' => $t['name'], 'area' => $t['area_name'], 'url' => $url, 'qr' => $this->qrImage($url)];
+        }
+        // Sprint 15: QR-punten zonder tafel (als affiche).
+        foreach ($this->repo->points($org, $locationId) as $p) {
+            if (!(bool) $p['is_active']) {
+                continue;
+            }
+            $code = $p['qr_token_encrypted'] !== null
+                ? $this->secrets->decrypt((string) base64_decode((string) $p['qr_token_encrypted'], true), self::TOKEN_PURPOSE)
+                : $this->issuePointCode($org, (int) $p['id']);
+            $url = $this->links->link('/t/' . $code);
+            $cards[] = ['kind' => 'point', 'table' => $p['name'], 'area' => $p['event_name'], 'url' => $url, 'qr' => $this->qrImage($url)];
         }
         $name = $this->db->query('SELECT COALESCE(NULLIF(receipt_name, \'\'), name) FROM POS_organizations WHERE id = ?', [$org])->fetchColumn();
 
         return ['organization' => (string) $name, 'cards' => $cards, 'secure' => str_starts_with($this->links->link('/'), 'https://')];
+    }
+
+    private function qrImage(string $url): string
+    {
+        return (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions(['outputBase64' => true, 'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M])))->render($url);
     }
 
     private function issueCode(int $org, int $tableId): string

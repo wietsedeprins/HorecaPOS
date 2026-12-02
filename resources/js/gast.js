@@ -14,6 +14,9 @@
         pending: ['Wacht op bevestiging', 'De bediening bekijkt je bestelling.'],
         accepted: ['Bevestigd', 'Je bestelling is doorgegeven aan de keuken en de bar.'],
         ready: ['Klaar', 'Je bestelling is klaar en wordt gebracht.'],
+        // Sprint 15: QR-punt zonder tafel (afhalen).
+        pointAccepted: ['Bevestigd', 'Je bestelling wordt klaargemaakt. Hou je bestelnummer bij de hand.'],
+        pointReady: ['Klaar om af te halen', 'Haal je bestelling af aan de toog.'],
         rejected: ['Niet aanvaard', ''],
         expired: ['Niet bevestigd', 'Niemand bevestigde je bestelling op tijd. Bestel opnieuw of vraag het aan de bediening.']
     };
@@ -71,9 +74,13 @@
         var box = $('[data-bind="orders"]');
         box.textContent = '';
         list.forEach(function (o) {
-            var s = STATUS[o.status] || [o.status, ''];
+            var point = menu && menu.kind === 'point';
+            var key = point && o.status === 'accepted' ? 'pointAccepted' : (point && o.status === 'ready' ? 'pointReady' : o.status);
+            var s = STATUS[key] || [o.status, ''];
             var card = el('article', null, 'guest-order guest-order-' + o.status);
-            card.appendChild(el('h2', s[0]));
+            if (o.number) { card.appendChild(el('div', '#' + o.number, 'guest-number')); }
+            card.appendChild(el('h2', s[0] + (point && o.guest_name ? ' · ' + o.guest_name : '')));
+            if (point && o.status === 'ready' && menu.pickup) { s = [s[0], 'Haal je bestelling af aan de toog (' + menu.pickup + '). Zeg je naam of je nummer.']; }
             card.appendChild(el('p', o.status === 'rejected' ? (o.reason || 'Vraag het aan de bediening.') : s[1]));
             var ul = el('ul');
             o.lines.forEach(function (l) { ul.appendChild(el('li', l.quantity + ' × ' + l.name + (l.note ? ' (' + l.note + ')' : ''))); });
@@ -98,8 +105,11 @@
     function renderMenu(m) {
         menu = m;
         $('[data-bind="org"]').textContent = m.organization;
-        $('[data-bind="table"]').textContent = 'Tafel ' + m.table;
-        document.title = 'Tafel ' + m.table + ' · ' + m.organization;
+        var where = m.kind === 'point' ? m.table : 'Tafel ' + m.table;
+        $('[data-bind="table"]').textContent = where;
+        document.title = where + ' · ' + m.organization;
+        $('[data-bind="name-box"]').hidden = !m.needs_name;
+        $('[data-form="cart"]').guest_name.required = !!m.needs_name;
         $('[data-bind="loading"]').hidden = true;
         if (!m.available) {
             message(m.message);
@@ -109,7 +119,8 @@
             message('');
             $('[data-bind="menu"]').hidden = false;
         }
-        $('[data-bind="confirm-note"]').textContent = m.requires_confirmation ? 'De bediening bevestigt je bestelling.' : 'Je bestelling gaat meteen naar de keuken en de bar.';
+        $('[data-bind="confirm-note"]').textContent = (m.requires_confirmation ? 'De bediening bevestigt je bestelling.' : 'Je bestelling gaat meteen naar de keuken en de bar.')
+            + (m.kind === 'point' ? ' Je krijgt een bestelnummer en haalt af aan de toog; daar betaal je ook.' : '');
         var cats = $('[data-bind="cats"]');
         var box = $('[data-bind="products"]');
         cats.textContent = '';
@@ -219,8 +230,11 @@
             return l;
         });
         if (!lines.length) { return; }
+        if (menu.needs_name && !form.guest_name.value.trim()) { form.guest_name.focus(); return; }
         btn.disabled = true;
-        call('POST', '/orders', { lines: lines, note: form.note.value, website: form.website.value }).then(function (o) {
+        var body = { lines: lines, note: form.note.value, website: form.website.value };
+        if (menu.needs_name) { body.guest_name = form.guest_name.value.trim(); }
+        call('POST', '/orders', body).then(function (o) {
             cart = {};
             form.note.value = '';
             $('[data-bind="cart"]').close();
