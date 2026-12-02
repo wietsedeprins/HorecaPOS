@@ -804,3 +804,4 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 /* ---- Sprint 13: hoofdtabbladen met onderdelen ---- */
 .tabs.subtabs { margin-top: calc(var(--space) * -0.5); padding-left: .5rem; border-left: 3px solid var(--color-primary); }
 .topbar-actions .btn { white-space: nowrap; }
+.invoice td { white-space: pre-line; }

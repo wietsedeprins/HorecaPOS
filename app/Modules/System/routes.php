@@ -22,6 +22,9 @@ return static function (Router $router): void {
     $router->get('/juridisch/{doc:[a-z]+}', [PagesController::class, 'juridisch']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
     $router->get('/kds', [PagesController::class, 'kds']);
+    // Sprint 14: bestellen via de QR-code op de tafel (gast, geen account).
+    $router->get('/t/{token:[A-Za-z0-9_-]+}', [PagesController::class, 'gast']);
+    $router->get('/qr-kaarten', [PagesController::class, 'qrKaarten']);
 
     // Healthcheck staat bewust buiten /api/v1: stabiel adres voor monitoring.
     $router->get('/api/health', [HealthController::class, '__invoke']);

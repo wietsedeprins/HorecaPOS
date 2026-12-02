@@ -115,7 +115,7 @@ final class CatalogRepository
     public function findProduct(int $organizationId, int $id): ?array
     {
         $row = $this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership, on_qr_menu
                FROM POS_products WHERE organization_id = ? AND id = ?',
             [$organizationId, $id],
         )->fetch();
@@ -132,10 +132,10 @@ final class CatalogRepository
     public function createProduct(int $organizationId, array $p): int
     {
         $this->db->query(
-            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, is_token_card, only_in_events, is_membership)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_products (organization_id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, is_token_card, only_in_events, is_membership, on_qr_menu)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$organizationId, $p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
-                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false)],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false), (int) ($p['on_qr_menu'] ?? true)],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
@@ -146,10 +146,10 @@ final class CatalogRepository
     {
         $this->db->query(
             'UPDATE POS_products SET category_id = ?, production_area_id = ?, name = ?, button_label = ?, description = ?, tax_label_eat_in = ?, tax_label_take_away = ?, color = ?, sort_order = ?,
-                    is_token_card = ?, only_in_events = ?, is_membership = ?
+                    is_token_card = ?, only_in_events = ?, is_membership = ?, on_qr_menu = ?
               WHERE organization_id = ? AND id = ?',
             [$p['category_id'], $p['production_area_id'], $p['name'], $p['button_label'], $p['description'], $p['tax_label_eat_in'], $p['tax_label_take_away'], $p['color'], $p['sort_order'],
-                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false), $organizationId, $id],
+                (int) ($p['is_token_card'] ?? false), (int) ($p['only_in_events'] ?? false), (int) ($p['is_membership'] ?? false), (int) ($p['on_qr_menu'] ?? true), $organizationId, $id],
         );
     }
 
@@ -336,10 +336,10 @@ final class CatalogRepository
     public function full(int $organizationId): array
     {
         $products = $this->ints($this->db->query(
-            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership
+            'SELECT id, category_id, production_area_id, name, button_label, description, tax_label_eat_in, tax_label_take_away, color, sort_order, status, is_token_card, only_in_events, is_membership, on_qr_menu
                FROM POS_products WHERE organization_id = ? ORDER BY sort_order, name, id',
             [$organizationId],
-        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order'], ['is_token_card', 'only_in_events', 'is_membership']);
+        )->fetchAll(), ['id', 'category_id', 'production_area_id', 'sort_order'], ['is_token_card', 'only_in_events', 'is_membership', 'on_qr_menu']);
         $variants = $this->ints($this->db->query(
             'SELECT id, product_id, name, price_cents, take_away_price_cents, plu, sort_order, status, token_count, member_price_cents
                FROM POS_product_variants WHERE organization_id = ? ORDER BY sort_order, id',

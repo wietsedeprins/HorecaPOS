@@ -84,6 +84,8 @@ final class SubscriptionService
             'status' => $status,
             'can_write' => in_array($status, self::WRITABLE, true),
             'price_cents' => (int) $r['price_cents'],
+            'monthly_cents' => $this->monthly($r),
+            'modules' => ['qr' => $this->qrModuleView($org)],
             'trial_ends_at' => $r['trial_ends_at'],
             'paid_until' => $r['paid_until'],
             'grace_until' => $status === 'past_due' ? SystemClock::toDb($periodEnd->modify('+' . $this->graceDays() . ' days')) : null,
@@ -91,7 +93,7 @@ final class SubscriptionService
             'cancelled_at' => $r['cancelled_at'],
             'delete_after' => $r['delete_after'],
             'next_payment' => $r['mollie_subscription_id'] !== null && $r['cancelled_at'] === null && $r['blocked_at'] === null
-                ? ['date' => SystemClock::toDb($periodEnd), 'amount_cents' => (int) $r['price_cents']] : null,
+                ? ['date' => SystemClock::toDb($periodEnd), 'amount_cents' => $this->monthly($r)] : null,
             'invoicing' => $this->invoices->enabled(),
             'configured' => $this->apiKey() !== '',
             'test_mode' => str_starts_with($this->apiKey(), 'test_'),
@@ -135,7 +137,7 @@ final class SubscriptionService
                 $this->db->query('UPDATE POS_subscriptions SET mollie_customer_id = ? WHERE organization_id = ?', [$customer, $org]);
             }
             $body = [
-                'amount' => MollieClient::amount((int) $r['price_cents']),
+                'amount' => MollieClient::amount($this->monthly($r)),
                 'description' => 'HorecaPOS abonnement ' . ($o['name'] ?? ''),
                 'customerId' => $customer,
                 'sequenceType' => 'first',
@@ -216,7 +218,7 @@ final class SubscriptionService
             });
             // Factuur (Sprint 11) na de betaling: een fout hier maakt de betaling niet ongedaan.
             try {
-                $this->invoices->forPayment($org, (string) $p['id'], MollieClient::cents($p['amount'] ?? null), $from, $until);
+                $this->invoices->forPayment($org, (string) $p['id'], MollieClient::cents($p['amount'] ?? null), $from, $until, $this->invoiceParts($org, MollieClient::cents($p['amount'] ?? null)));
             } catch (\Throwable $e) {
                 $this->logger?->error('Factuur niet aangemaakt', ['organization_id' => $org, 'payment' => (string) $p['id'], 'error' => $e::class]);
             }
@@ -290,11 +292,101 @@ final class SubscriptionService
     {
         $this->row($org);
         foreach ($changes as $col => $value) {
-            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents'], true)) {
+            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents', 'module_qr_complimentary', 'module_qr_price_cents'], true)) {
                 throw new \InvalidArgumentException($col);
             }
             $this->db->query("UPDATE POS_subscriptions SET $col = ? WHERE organization_id = ?", [$value, $org]);
         }
+    }
+
+    // ---------------------------------------------------------------- Sprint 14: module QR-bestellen
+
+    /**
+     * Mag deze organisatie QR-bestellen gebruiken? Gratis (platformbeheer), tijdens de proef, of
+     * met de module in een lopend abonnement (na opzeggen van de module tot het einde van de maand).
+     */
+    public function qrModuleActive(int $org): bool
+    {
+        $r = $this->row($org);
+        $status = $this->compute($r);
+        if (!in_array($status, self::WRITABLE, true)) {
+            return false;
+        }
+        if ((bool) $r['module_qr_complimentary'] || $status === 'trial' || (bool) $r['module_qr']) {
+            return true;
+        }
+
+        return $r['module_qr_until'] !== null && $this->now() < new DateTimeImmutable((string) $r['module_qr_until'], new DateTimeZone('UTC'));
+    }
+
+    /** @return array<string, mixed> */
+    public function qrModuleView(int $org): array
+    {
+        $r = $this->row($org);
+
+        return [
+            'active' => $this->qrModuleActive($org),
+            'subscribed' => (bool) $r['module_qr'],
+            'complimentary' => (bool) $r['module_qr_complimentary'],
+            'in_trial' => $this->compute($r) === 'trial',
+            'until' => $r['module_qr_until'],
+            'price_cents' => (int) $r['module_qr_price_cents'],
+        ];
+    }
+
+    /**
+     * Module QR-bestellen nemen of opzeggen (de eigenaar). Loopt er een Mollie-abonnement, dan wordt
+     * het maandbedrag aangepast vanaf de volgende betaling. Opzeggen: bruikbaar tot het einde van de
+     * betaalde periode.
+     */
+    public function setQrModule(int $org, int $userId, bool $on): array
+    {
+        $r = $this->row($org);
+        if ((bool) $r['module_qr_complimentary']) {
+            throw HttpException::conflict('complimentary', 'De module QR-bestellen is voor deze vereniging gratis.');
+        }
+        if ((bool) $r['module_qr'] === $on) {
+            return $this->qrModuleView($org);
+        }
+        $until = $on ? null : SystemClock::toDb(max($this->periodEnd($r), $this->now()));
+        $after = $r;
+        $after['module_qr'] = $on ? 1 : 0;
+        if ($r['mollie_subscription_id'] !== null && $r['mollie_customer_id'] !== null && $r['cancelled_at'] === null) {
+            try {
+                $this->call('PATCH', 'customers/' . $r['mollie_customer_id'] . '/subscriptions/' . $r['mollie_subscription_id'],
+                    ['amount' => MollieClient::amount($this->monthly($after)), 'description' => 'HorecaPOS abonnement (vereniging ' . $org . ')' . ($on ? ' + QR-bestellen' : '')]);
+            } catch (MollieException $e) {
+                throw new HttpException(502, $e->errorCode(), $e->getMessage());
+            }
+        }
+        $this->db->query('UPDATE POS_subscriptions SET module_qr = ?, module_qr_until = ? WHERE organization_id = ?', [(int) $on, $until, $org]);
+        $this->audit->record($org, $on ? 'billing.module_qr_on' : 'billing.module_qr_off', null, $userId, null, 'organization', $org, ['monthly_cents' => $this->monthly($after)]);
+
+        return $this->qrModuleView($org);
+    }
+
+    /** Maandbedrag: abonnement + genomen modules (een gratis module telt niet). @param array<string, mixed> $r */
+    private function monthly(array $r): int
+    {
+        $qr = (bool) ($r['module_qr'] ?? false) && !(bool) ($r['module_qr_complimentary'] ?? false) ? (int) ($r['module_qr_price_cents'] ?? 0) : 0;
+
+        return (int) $r['price_cents'] + $qr;
+    }
+
+    /**
+     * Onderdelen voor de factuur (twee regels als de module meebetaald werd).
+     *
+     * @return list<array{description: string, amount_cents: int}>
+     */
+    private function invoiceParts(int $org, int $total): array
+    {
+        $r = $this->row($org);
+        $module = (bool) $r['module_qr'] && !(bool) $r['module_qr_complimentary'] ? (int) $r['module_qr_price_cents'] : 0;
+        if ($module <= 0 || $module >= $total) {
+            return [['description' => 'Abonnement HorecaPOS', 'amount_cents' => $total]];
+        }
+
+        return [['description' => 'Abonnement HorecaPOS', 'amount_cents' => $total - $module], ['description' => 'Module QR-bestellen', 'amount_cents' => $module]];
     }
 
     /** @param array<string, mixed> $r */
@@ -334,7 +426,7 @@ final class SubscriptionService
     {
         $r = $this->row($org);
         $body = [
-            'amount' => MollieClient::amount((int) $r['price_cents']),
+            'amount' => MollieClient::amount($this->monthly($r)),
             'interval' => '1 month',
             'startDate' => $start->format('Y-m-d'),
             'description' => 'HorecaPOS abonnement (vereniging ' . $org . ')',

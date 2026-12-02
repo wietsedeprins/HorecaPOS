@@ -45,6 +45,7 @@ CREATE TABLE POS_guest_orders (
     total_cents       INT UNSIGNED    NOT NULL,
     reject_reason     VARCHAR(120)    NULL,
     order_id          BIGINT UNSIGNED NULL COMMENT 'Bestelling waarop de regels kwamen',
+    batch_id          BIGINT UNSIGNED NULL COMMENT 'Verzending naar keuken en bar (status klaar voor de gast)',
     handled_by_user_id   BIGINT UNSIGNED NULL,
     handled_by_device_id BIGINT UNSIGNED NULL,
     ip_prefix         VARCHAR(45)     NULL COMMENT 'Ingekort IP-adres (misbruik); na 30 dagen gewist',
@@ -61,6 +62,8 @@ CREATE TABLE POS_guest_orders (
         REFERENCES POS_tables (organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_pos_guest_orders_order FOREIGN KEY (organization_id, order_id)
         REFERENCES POS_orders (organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_pos_guest_orders_batch FOREIGN KEY (organization_id, batch_id)
+        REFERENCES POS_order_batches (organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_pos_guest_orders_user FOREIGN KEY (organization_id, handled_by_user_id)
         REFERENCES POS_users (organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT chk_pos_guest_orders_status CHECK (status IN ('pending', 'accepted', 'rejected', 'expired'))

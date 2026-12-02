@@ -63,6 +63,22 @@ final class PagesController
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);
     }
 
+    /** Sprint 14: bestelpagina voor de gast (QR-code op de tafel). */
+    public function gast(Request $request): Response
+    {
+        $r = $this->page('pages/gast', ['api.js', 'gast.js'], 'guest-app');
+        $r->setHeader('X-Robots-Tag', 'noindex, nofollow');
+        $r->setHeader('Referrer-Policy', 'no-referrer'); // de code in de link niet doorgeven
+
+        return $r;
+    }
+
+    /** Sprint 14: QR-kaartjes per tafel afdrukken. */
+    public function qrKaarten(Request $request): Response
+    {
+        return $this->page('pages/qrkaarten', ['api.js', 'qrkaarten.js']);
+    }
+
     public function kds(Request $request): Response
     {
         return $this->page('pages/kds', ['api.js', 'kds.js'], 'kds-app');

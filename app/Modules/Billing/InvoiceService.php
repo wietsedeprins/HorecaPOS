@@ -45,7 +45,8 @@ final class InvoiceService
     }
 
     /** Factuur voor een betaalde Mollie-betaling; null als facturen uit staan. Twee keer = dezelfde factuur. */
-    public function forPayment(int $org, string $molliePaymentId, int $totalCents, ?DateTimeImmutable $from, ?DateTimeImmutable $to): ?int
+    /** @param list<array{description: string, amount_cents: int}> $parts onderdelen (Sprint 14: abonnement en module) */
+    public function forPayment(int $org, string $molliePaymentId, int $totalCents, ?DateTimeImmutable $from, ?DateTimeImmutable $to, array $parts = []): ?int
     {
         if (!$this->enabled() || $totalCents <= 0) {
             return null;
@@ -55,7 +56,13 @@ final class InvoiceService
             return (int) $existing;
         }
         $period = $from !== null && $to !== null ? ' (' . $from->format('d/m/Y') . ' – ' . $to->modify('-1 day')->format('d/m/Y') . ')' : '';
-        $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, 'Abonnement HorecaPOS, 1 maand' . $period,
+        $description = 'Abonnement HorecaPOS, 1 maand' . $period;
+        if (count($parts) > 1) {
+            // Eén regel per onderdeel (bedragen incl. btw).
+            $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.');
+            $description = implode("\n", array_map(static fn (array $p): string => $p['description'] . ', 1 maand' . $period . ': ' . $eur($p['amount_cents']), $parts));
+        }
+        $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, $description,
             $from?->format('Y-m-d'), $to?->modify('-1 day')->format('Y-m-d'), $this->customer($org), null);
         $this->audit->record($org, 'billing.invoiced', null, null, null, 'invoice', $id);
         $this->send($id);
@@ -137,7 +144,7 @@ final class InvoiceService
         $lines = ["\xEF\xBB\xBF" . 'Nummer;Soort;Datum;Klant;Ondernemingsnummer;Btw-nummer;Omschrijving;Maatstaf;Btw;Totaal;Btw-regeling;Krediteert'];
         foreach ($this->forQuarter($year, $quarter) as $i) {
             $cells = [$i['number'], $i['kind'] === 'invoice' ? 'factuur' : 'creditnota', substr((string) $i['issued_at'], 0, 10), $i['customer']['name'] ?? '',
-                $i['customer']['company_number'] ?? '', $i['customer']['vat_number'] ?? '', $i['description'], $eur($i['net_cents']), $eur($i['vat_cents']),
+                $i['customer']['company_number'] ?? '', $i['customer']['vat_number'] ?? '', str_replace("\n", ' + ', (string) $i['description']), $eur($i['net_cents']), $eur($i['vat_cents']),
                 $eur($i['total_cents']), $i['vat_mode'] === 'liable' ? '21%' : 'vrijgesteld', $i['credits'] ?? ''];
             $lines[] = implode(';', array_map(static function (string $v): string {
                 $v = preg_match('/^[=+\-@]/', $v) === 1 && !is_numeric(str_replace(',', '.', $v)) ? "'" . $v : $v; // geen formules in Excel

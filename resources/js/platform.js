@@ -51,6 +51,7 @@
         box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
             var a = el('span', null, 'actions');
             a.appendChild(button(o.complimentary ? 'Gratis uit' : 'Gratis aan', 'btn-secondary', function () { act(o.id, 'complimentary', { on: !o.complimentary }); }));
+            a.appendChild(button(o.module_qr_complimentary ? 'QR gratis uit' : 'QR gratis aan', 'btn-secondary', function () { act(o.id, 'module-qr-free', { on: !o.module_qr_complimentary }); }));
             a.appendChild(button('Proef +', 'btn-secondary', function () {
                 var d = parseInt(window.prompt('Proef verlengen met hoeveel dagen (1–90)?', '15') || '', 10);
                 if (d) { act(o.id, 'extend-trial', { days: d }); }
@@ -68,7 +69,7 @@
                 }));
             }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
-            return [o.id, o.name, LABEL[o.subscription] || o.subscription, o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+            return [o.id, o.name, (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));
     }
 
