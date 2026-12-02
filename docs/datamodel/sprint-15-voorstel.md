@@ -2,8 +2,12 @@
 
 Status:
 - **Deel A (QR zonder tafel): goedgekeurd (2026-12-02)**, "mag je zeker al toepassen".
-- **Deel B (startpagina)**: voorstel, wacht op een keuze. De drie richtingen staan uitgewerkt in
-  een voorbeeldpagina (link in het gesprek).
+- **Deel B (startpagina): goedgekeurd (2026-12-02) en uitgevoerd**: richting C, ideeën 1, 2, 4, 6,
+  7, 8, 9, 10, Frans en Engels; demovereniging: ja.
+
+Uitvoering deel B: de getuigenis (7) verschijnt alleen als ze in `.env` staat
+(`SITE_TESTIMONIAL_QUOTE`, `_NAME`, `_ORG`); er wordt niets verzonnen. De hulp- en juridische
+pagina's en de bestelpagina van de demo blijven Nederlandstalig.
 
 ---
 

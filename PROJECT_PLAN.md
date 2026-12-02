@@ -36,17 +36,17 @@ product (SaaS) voor meerdere organisaties.
 | 12 *(afgerond; update-kit klaar, nog niet live)* | Ledenbeheer: ledenlijst, lidkaart met QR, lidgeld, digitale drankkaart, rapport | Leden bij naam |
 | 13 *(afgerond; update-kit klaar, nog niet live)* | Beheer opruimen: functies aan/uit, personeel/toestellen/catalogus verwijderen of verbergen, nieuwe indeling van de tabbladen | Overzichtelijker Beheer |
 | 14 *(afgerond; update-kit klaar, nog niet live)* | Bestellen via QR-code op de tafel (betalende module); tafels splitsen (5A/5B) en een naam per rekening | Gasten bestellen zelf; aparte rekeningen aan één tafel |
-| 15 *(deel A afgerond: QR zonder tafel; deel B wacht op een keuze: `docs/datamodel/sprint-15-voorstel.md`)* | QR-bestellen zonder tafel (toog, feesttent, evenement); nieuwe publieke startpagina | Bestellen op evenementen; aantrekkelijke website |
+| 15 *(afgerond; update-kit klaar, nog niet live)* | QR-bestellen zonder tafel (toog, feesttent, evenement); nieuwe startpagina in NL/FR/EN met mini-demo en "Scan mij" (demovereniging) | Bestellen op evenementen; aantrekkelijke website |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
 de GKS-voorbereiding in de code blijft bestaan voor later (zie `COMPLIANCE.md`). Wie btw-plichtig
 is, moet zelf nagaan of een GKS verplicht is; HorecaPOS is daar nu niet voor bedoeld.
 
-### Na Sprint 14
+### Na Sprint 15
 
-- Sprint 10, 11, 12 (of 12b), 13 en 14 online zetten, in die volgorde (`docs/UPDATE-SPRINT-10.md`,
-  `…-11.md`, `…-12.md`, `…-12B.md`, `…-13.md`, `…-14.md`) en
+- Sprint 10, 11, 12 (of 12b), 13, 14 en 15 online zetten, in die volgorde (`docs/UPDATE-SPRINT-10.md`,
+  `…-11.md`, `…-12.md`, `…-12B.md`, `…-13.md`, `…-14.md`, `…-15.md`) en
   Mollie met de eigen testsleutel proberen.
 - Vóór de marktintroductie: onderneming oprichten, juridische teksten laten nakijken en invullen
   (`docs/juridisch/README.md`), verkopersgegevens voor de facturen, hostingkeuze en verhuis

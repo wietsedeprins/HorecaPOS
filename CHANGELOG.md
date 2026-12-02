@@ -13,7 +13,21 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 - Gast: geeft een voornaam, krijgt na bevestiging een bestelnummer en ziet "Klaar om af te
   halen". Aan de kassa wordt het een toogbestelling met die naam.
 - Grenzen per toestel (één bestelling per 30 s per IP-adres aan een punt) in plaats van per tafel.
-- Deel B (nieuwe startpagina): drie richtingen voorgesteld, wacht op een keuze.
+
+### Sprint 15 (deel B): nieuwe startpagina
+- Keuze uitbater: richting C (rustig en modern) met ideeën 1, 2, 4, 6, 7, 8, 9, 10, Frans en
+  Engels, en een demovereniging.
+- Startpagina (`/`, `/fr`, `/en`, met hreflang): mini-demo van de kassa (tikken, ticket rekent
+  mee), "Scan mij" (QR-code naar de demotafel), in 3 stappen aan de slag (met tekeningen),
+  functies, prijs met de QR-module, veelgestelde vragen, getuigenis (alleen als
+  `SITE_TESTIMONIAL_QUOTE` ingevuld is), feestmodus (kerst, carnaval, zomer, nieuw clubjaar;
+  bekijken met `?seizoen=…`), donker thema volgens het toestel.
+- Lettertype Manrope zelf gehost (`resources/fonts`, OFL-licentie); de pagina laadt niets van
+  andere diensten.
+- **Demovereniging** (Platformbeheer → *Demovereniging aanmaken*): "Café De Proef (demo)", zonder
+  gebruikers; QR-bestellingen worden meteen bevestigd en na 20 seconden "klaar", zonder echte
+  bestelling; elke dag gewist (periodieke taak `demo.reset`).
+- Eerste installatie (gratis vereniging) krijgt ook de QR-module gratis.
 
 ### Sprint 14: bestellen via QR en tafels splitsen
 - Voorstel S1–S10 goedgekeurd: module € 10/maand, Café De Hoek gratis, personeel bevestigt,

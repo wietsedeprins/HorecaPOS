@@ -78,6 +78,22 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Resultaten Sprint 15, deel B (startpagina en demo)
+
+**PHPUnit**: 274 tests, 18 559 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw of uitgebreid:
+- `DemoTest`: demo aanmaken via platformbeheer (twee keer = één demo), geen gebruikers, "Scan mij"
+  op de startpagina pas met een demo, menu zonder open kassa, bestelling meteen bevestigd en na
+  20 s klaar, grens per toestel, geen echte bestellingen, dagelijkse opruiming raakt alleen de demo.
+- `SiteTest`: alleen een eigen script en geen externe bronnen, taal per pagina (nl-BE, fr-BE, en),
+  hreflang, getuigenis alleen uit de instellingen, feestmodus (en geen vreemde waarden).
+
+**Browser** (Playwright): desktop, gsm (iPhone 13), donker thema in het Engels, Frans met
+kerstaccent: lettertype geladen, geen horizontale overloop, mini-demo rekent mee; "Scan mij" van de
+startpagina naar de demotafel, bestellen, "bevestigd" en na ± 20 s "klaar", geen cookies.
+
+**Niet getest**: op de echte server, een echte gsm die de QR-code op een scherm scant, de Franse
+en Engelse teksten door een moedertaalspreker.
+
 ## Resultaten Sprint 15, deel A (QR zonder tafel)
 
 **PHPUnit**: 273 tests, 18 525 controles, geslaagd op PHP 8.3.6. Nieuw: `QrPointTest` (2 tests):
@@ -90,7 +106,7 @@ toegang. `TenantIsolationTest` en `UpgradePathTest` (32 migraties) uitgebreid.
 affiche, gast geeft voornaam, kassa ziet "Feesttent · Jan" en aanvaardt, toogbestelling met de
 naam, bestelnummer en "Klaar om af te halen" bij de gast.
 
-**Niet getest**: PHP 8.5 (volgt bij de kit), op de echte server, met echte gsm's die scannen.
+**Niet getest**: op de echte server, met echte gsm's die scannen.
 
 ## Resultaten Sprint 14 (bestellen via QR, tafels splitsen)
 

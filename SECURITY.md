@@ -215,6 +215,16 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   punt (veel gasten delen één code), voornaam verplicht en na 30 dagen gewist; een punt bij een
   evenement werkt alleen zolang dat evenement actief is.
 
+## Startpagina en demo (Sprint 15)
+
+- De startpagina laadt alleen eigen bestanden (CSP ongewijzigd); het lettertype staat op de eigen
+  server, dus geen IP-adressen naar Google.
+- De demovereniging heeft **geen gebruikers** (niemand kan aanmelden), geen kassa en geen echte
+  bestellingen. Ze is gratis, staat los van andere verenigingen en wordt dagelijks gewist. Een
+  demo-QR-code geeft alleen toegang tot het menu van de demotafel; de grenzen tegen misbruik
+  gelden (per IP-adres).
+- Een getuigenis komt alleen uit `.env` (de uitbater vult ze zelf in, met toestemming).
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

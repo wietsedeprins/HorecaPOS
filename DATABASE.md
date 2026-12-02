@@ -166,6 +166,7 @@ Een uitgezette functie wist niets: de gegevens komen terug als ze weer aan gaat.
 | `POS_guest_orders`, `POS_guest_order_lines` | QR-bestelling: status `pending`/`accepted`/`rejected`/`expired`, verwijzing naar bestelling en verzending, ingekort IP-adres (30 dagen). |
 | `POS_subscriptions.module_qr*` | Module genomen, bruikbaar tot (na opzeggen), prijs, gratis. |
 | `POS_qr_points` (Sprint 15) | QR-punt zonder tafel: naam, vestiging, code (hash + versleuteld), aan/uit, eventueel evenement. |
+| `POS_organizations.is_demo` (Sprint 15) | Demovereniging van de startpagina: geen gebruikers, QR-bestellingen gesimuleerd, dagelijks gewist. |
 | `POS_guest_orders.point_id`, `guest_name` (Sprint 15) | Een QR-bestelling hoort bij een tafel óf een punt (CHECK); voornaam om af te roepen, na 30 dagen gewist. |
 
 Eerste organisatie aanmaken: `php scripts/bootstrap-organization.php` (zie `DEPLOYMENT.md`).
