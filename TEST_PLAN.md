@@ -78,6 +78,17 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Verbetering: verlopen sessie in Beheer
+
+**PHPUnit**: 274 tests geslaagd (PHP 8.3); `AuthApiTest` controleert de sessietijden in
+`/api/v1/auth/me` en de code `unauthenticated` na 30 minuten.
+
+**Browsertest**: (a) sessie op de server weg → bij de volgende klik het aanmeldscherm met "Je
+sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
+`SESSION_IDLE_TIMEOUT=90`) → na 45 s vanzelf afgemeld, ook op de server.
+
+**Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
+
 ## Resultaten Sprint 15, deel B (startpagina en demo)
 
 **PHPUnit**: 274 tests, 18 559 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw of uitgebreid:

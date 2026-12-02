@@ -16,6 +16,8 @@ Duur: ongeveer 15 minuten. Je gegevens blijven behouden. Aan de kassa verandert 
   - een accent per seizoen (kerst, carnaval, zomer, nieuw clubjaar) en een donker thema;
   - een eigen lettertype, van je eigen server (niets naar Google).
 - Zoekmachines zien de pagina pas als `SITE_PUBLIC=true` (zoals vroeger).
+- **Verlopen sessie**: is je sessie in Beheer verlopen (30 minuten niets gedaan of 12 uur
+  aangemeld), dan kom je meteen op het aanmeldscherm, in plaats van verder te kunnen bladeren.
 
 ## Voorwaarde
 

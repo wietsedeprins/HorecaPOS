@@ -274,8 +274,17 @@
         $('[data-form="mfa-verify"] [name=code]').focus();
     }
 
+    /** Sessie verlopen: alles van het scherm weg (pagina opnieuw laden) en terug naar aanmelden. */
+    function sessionExpired() {
+        state.me = null;
+        var go = function () { window.location.replace(api.base + '/beheer?sessie=verlopen'); };
+        // Ook op de server afmelden: de browser meldt af met een kleine marge vóór de server.
+        api.post('/api/v1/auth/logout').then(go, go);
+    }
+
     function start(me, tab, done) {
         state.me = me;
+        api.watchSession(me.session, sessionExpired);
         $('[data-bind="mfa-left"]').textContent = me.mfa ? me.mfa.recovery_codes_left : '?';
         state.locations = me.locations;
         $('[data-bind="user-name"]').textContent = me.user.display_name + ' · ' + me.organization.name;
@@ -356,6 +365,7 @@
     });
 
     $('[data-action="logout"]').addEventListener('click', function () {
+        api.stopSessionWatch();
         api.post('/api/v1/auth/logout').then(function () { state.me = null; show('guest'); }, fail);
     });
 
@@ -414,6 +424,11 @@
             fail({ message: 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan met "Wachtwoord vergeten?".' });
         }, function (err) { show('guest'); fail(err); });
     } else {
+        // Na een verlopen sessie: melding op het aanmeldscherm, en het adres weer gewoon /beheer.
+        if (new URLSearchParams(window.location.search).get('sessie') === 'verlopen') {
+            api.message(msg, 'Je sessie is verlopen. Meld je opnieuw aan.');
+            window.history.replaceState(null, '', api.base + '/beheer');
+        }
         api.get('/api/v1/auth/me').then(start, function (err) {
             if (err.code === 'mfa_required' || err.code === 'mfa_enrollment_required') { nextStep(err.code); return; }
             if (err.status !== 401) { fail(err); }

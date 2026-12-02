@@ -5,6 +5,14 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Verbeterd: verlopen sessie in Beheer en platformbeheer
+- Gemeld door de uitbater: na het verlopen van de sessie kon je in Beheer nog door de menu's en
+  oude gegevens bladeren (de server weigerde wel elke aanvraag).
+- Nu: krijgt het scherm "niet aangemeld" (401) terug, dan wordt de pagina meteen leeggemaakt en
+  verschijnt het aanmeldscherm met "Je sessie is verlopen". Daarnaast meldt Beheer zich zelf af
+  na 30 minuten zonder activiteit of na 12 uur (tijden van de server, via `/api/v1/auth/me`),
+  ook op de server. Hetzelfde voor platformbeheer.
+
 ### Sprint 15 (deel A): QR-bestellen zonder tafel
 - Migratie `2026_12_03_000001`: `POS_qr_points` (naam, vestiging, code, aan/uit, eventueel
   evenement); `POS_guest_orders` hoort bij een tafel óf een QR-punt, met de voornaam van de gast.

@@ -225,6 +225,14 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   gelden (per IP-adres).
 - Een getuigenis komt alleen uit `.env` (de uitbater vult ze zelf in, met toestemming).
 
+## Verlopen sessie in het scherm
+
+- De server weigert na 30 minuten zonder activiteit of na 12 uur (ongewijzigd). Het scherm volgt
+  dat nu ook: bij een 401 `unauthenticated` of als de tijd om is, meldt Beheer (en
+  platformbeheer) zich af op de server en laadt de pagina opnieuw, zodat er geen menu's of oude
+  gegevens meer zichtbaar zijn. De tijden komen van de server (relatief, los van de klok van het
+  toestel); het scherm meldt een minuut vroeger af.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

@@ -60,7 +60,7 @@ final class PlatformController
 
     public function me(Request $request): JsonResponse
     {
-        return JsonResponse::data(['user' => $request->attribute('platform_user')]);
+        return JsonResponse::data(['user' => $request->attribute('platform_user'), 'session' => $this->session->timeouts()]);
     }
 
     public function organizations(Request $request): JsonResponse

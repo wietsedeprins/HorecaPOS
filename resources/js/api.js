@@ -28,7 +28,51 @@
         return err && (err.status === 0 || err.code === 'server_busy');
     }
 
+    // ---------------------------------------------------------------- verlopen sessie (Beheer, platform)
+    var unauthorized = null;
+    var lastRequestAt = Date.now();
+    var sessionTimer = null;
+
+    /** Na een 401 "niet aangemeld": één keer de gekozen afhandeling (bv. terug naar aanmelden). */
+    function checkUnauthorized(status, body) {
+        if (status === 401 && body && body.error && body.error.code === 'unauthenticated' && unauthorized) {
+            var f = unauthorized;
+            unauthorized = null;
+            stopSessionWatch();
+            f();
+        }
+    }
+
+    /**
+     * Houdt bij wanneer de sessie op de server afloopt: na idle_seconds zonder aanvraag, of na
+     * expires_in seconden hoe dan ook. Dan meteen onExpire (geen oude gegevens op het scherm).
+     * Een minuut marge: de server werkt het tijdstip van de laatste activiteit per minuut bij.
+     */
+    function watchSession(timeouts, onExpire) {
+        stopSessionWatch();
+        unauthorized = onExpire;
+        var idle = Math.max(60, (timeouts && timeouts.idle_seconds) || 1800) * 1000;
+        var end = timeouts && typeof timeouts.expires_in === 'number' ? Date.now() + timeouts.expires_in * 1000 : Infinity;
+        lastRequestAt = Date.now();
+        function check() {
+            var now = Date.now();
+            if (now - lastRequestAt >= idle - 60000 || now >= end) {
+                var f = unauthorized;
+                unauthorized = null;
+                stopSessionWatch();
+                if (f) { f(); }
+            }
+        }
+        sessionTimer = setInterval(check, 15000);
+        document.addEventListener('visibilitychange', check); // na slaapstand meteen nakijken
+    }
+
+    function stopSessionWatch() {
+        if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+    }
+
     function request(method, path, data, retried) {
+        lastRequestAt = Date.now();
         var headers = { Accept: 'application/json' };
         var ready = Promise.resolve();
         if (method !== 'GET') {
@@ -53,6 +97,7 @@
                         csrf = null;
                         return request(method, path, data, true);
                     }
+                    checkUnauthorized(res.status, body);
                     throw new ApiError(res.status, body, retryAfterOf(res));
                 }
                 if (body && body.data && body.data.csrf_token) { csrf = body.data.csrf_token; }
@@ -68,6 +113,7 @@
 
     /** GET met ETag: {notModified: true} bij 304, anders {data, etag}. Bespaart de server bij polling. */
     function getConditional(path, etag) {
+        lastRequestAt = Date.now();
         var headers = { Accept: 'application/json' };
         if (etag) { headers['If-None-Match'] = etag; }
         return fetch(base + path, { headers: headers, credentials: 'same-origin', cache: 'no-store' }).then(function (res) {
@@ -75,7 +121,7 @@
             return res.text().then(function (text) {
                 var body = null;
                 try { body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
-                if (!res.ok) { throw new ApiError(res.status, body, retryAfterOf(res)); }
+                if (!res.ok) { checkUnauthorized(res.status, body); throw new ApiError(res.status, body, retryAfterOf(res)); }
                 return { notModified: false, data: body ? body.data : null, etag: res.headers.get('ETag') };
             });
         }, function () { throw new ApiError(0, null); });
@@ -180,6 +226,8 @@
         patch: function (p, d) { return request('PATCH', p, d || {}); },
         del: function (p) { return request('DELETE', p); },
         resetCsrf: function () { csrf = null; },
+        watchSession: watchSession,
+        stopSessionWatch: function () { unauthorized = null; stopSessionWatch(); },
         getConditional: getConditional,
         uuid: uuid,
         euro: euro,

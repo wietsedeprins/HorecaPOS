@@ -6,6 +6,7 @@
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
     var msg = $('[data-bind="message"]');
+    var state = { session: null };
     var LABEL = { free: 'gratis', trial: 'proef', active: 'actief', past_due: 'betaling uitgebleven', read_only: 'alleen lezen', cancelled: 'opgezegd', blocked: 'geblokkeerd' };
 
     function show(mode) {
@@ -174,6 +175,11 @@
     }
 
     function signedIn(user) {
+        // Verlopen sessie: meteen terug naar aanmelden (pagina opnieuw laden, niets blijft staan).
+        api.watchSession(state.session || { idle_seconds: 1800 }, function () {
+            var go = function () { window.location.replace(api.base + '/platform?sessie=verlopen'); };
+            api.post('/api/v1/platform/logout').then(go, go); // ook op de server afmelden
+        });
         $('[data-bind="user-name"]').textContent = user.display_name;
         show('auth');
         loadAll();
@@ -202,9 +208,13 @@
             });
         });
     });
-    $('[data-action="logout"]').addEventListener('click', function () { api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
+    $('[data-action="logout"]').addEventListener('click', function () { api.stopSessionWatch(); api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
 
-    api.get('/api/v1/platform/me').then(function (d) { signedIn(d.user); }, function () { show('guest'); });
+    if (new URLSearchParams(window.location.search).get('sessie') === 'verlopen') {
+        api.message(msg, 'Je sessie is verlopen. Meld je opnieuw aan.');
+        window.history.replaceState(null, '', api.base + '/platform');
+    }
+    api.get('/api/v1/platform/me').then(function (d) { state.session = d.session; signedIn(d.user); }, function () { show('guest'); });
     // Sprint 15: demovereniging voor de startpagina.
     var demoBtn = document.querySelector('[data-action="demo"]');
     if (demoBtn) {

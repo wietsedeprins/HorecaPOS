@@ -118,6 +118,23 @@ final class SessionManager
         return is_string($expected) && $expected !== '' && $token !== '' && hash_equals($expected, $token);
     }
 
+    /**
+     * Sessietijden voor het scherm (verlopen sessie meteen tonen): hoe lang zonder activiteit, en
+     * binnen hoeveel seconden de sessie hoe dan ook afloopt. Relatief, dus los van de klok van het toestel.
+     *
+     * @return array{idle_seconds: int, expires_in: int}
+     */
+    public function timeouts(): array
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $created = (int) ($this->store->all()[self::KEY_CREATED] ?? $now);
+
+        return [
+            'idle_seconds' => (int) $this->config->get('session.idle_timeout', 1800),
+            'expires_in' => max(0, $created + (int) $this->config->get('session.absolute_timeout', 43200) - $now),
+        ];
+    }
+
     private function enforceTimeouts(): void
     {
         $data = $this->store->all();
