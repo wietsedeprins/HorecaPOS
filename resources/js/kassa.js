@@ -1042,7 +1042,7 @@
 
     function showQr() {
         state.qrOpen = true;
-        openModal('QR-bestellingen', function (body) { body.setAttribute('data-bind', 'qr-body'); renderQr(); }, function () { state.qrOpen = false; return true; }, 'Sluiten');
+        openModal('QR-bestellingen', function (body) { var box = el('div'); box.setAttribute('data-bind', 'qr-body'); body.appendChild(box); renderQr(); }, function () { state.qrOpen = false; return true; }, 'Sluiten');
         modal.onCancel = function () { state.qrOpen = false; };
     }
 
