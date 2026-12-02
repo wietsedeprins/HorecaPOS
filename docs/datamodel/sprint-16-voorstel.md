@@ -1,6 +1,12 @@
 # Sprint 16: Hardware (aanraden, verkopen, verhuren) en printen zonder pc: voorstel
 
-Status: **voorstel, wacht op goedkeuring**. Er is nog niets gebouwd.
+Status: **goedgekeurd (2026-12-02)**, met deze antwoorden:
+1. 16A en 16B **samen** in één sprint;
+2. geen voorkeur voor een webwinkel: het veld blijft algemeen (elke link);
+3. verhuur standaard **van donderdag tot maandag**;
+4. via de website zonder account **alleen een aanvraag** (we nemen contact op);
+5. **alleen Epson** (Server Direct Print); Star CloudPRNT niet;
+6. de uitbater doet zelf de echte test met een TM-m30III.
 
 Gevraagd:
 - de drie manieren om hardware aan te bieden, allemaal: **A** aanraden met links,

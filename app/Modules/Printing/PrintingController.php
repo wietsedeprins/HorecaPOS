@@ -25,7 +25,46 @@ final class PrintingController
         private PrintRepository $repo,
         private Authorizer $authorizer,
         private AuditLogger $audit,
+        private DirectPrintService $direct,
+        private \App\Modules\Auth\EmailTokens $links,
+        private \App\Core\Config $config,
     ) {
+    }
+
+    // ---------------------------------------------------------------- Sprint 16: zonder pc (Epson Server Direct Print)
+
+    /** De printer zelf (geen sessie, geen cookies): de sleutel in het adres bepaalt de printer. */
+    public function directPrint(Request $request, string $token): \App\Core\Http\Response
+    {
+        $printer = $this->direct->printer($token, $request->ip((bool) $this->config->get('app.trust_proxy', false)));
+        $xml = $this->direct->handle($printer, $request->all());
+
+        return new \App\Core\Http\Response($xml, 200, ['Content-Type' => 'text/xml; charset=utf-8', 'Cache-Control' => 'no-store']);
+    }
+
+    /** Nieuwe sleutel voor een printer zonder pc: het adres wordt één keer getoond. */
+    public function directToken(Request $request, string $id): JsonResponse
+    {
+        $ctx = $request->attribute('auth');
+        $printer = $this->repo->printer($ctx->organizationId, (int) $id);
+        if ($printer === null) {
+            throw HttpException::notFound();
+        }
+        $this->authorizer->require($ctx, Permission::PRINTERS_MANAGE, (int) $printer['location_id']);
+        if ($printer['driver'] !== 'epson_sdp') {
+            throw HttpException::conflict('not_direct', 'Deze printer drukt af via een pc (print-bridge).');
+        }
+
+        return JsonResponse::data(['sdp_url' => $this->issueToken($ctx->organizationId, (int) $id, $ctx->userId, (int) $printer['location_id'])]);
+    }
+
+    private function issueToken(int $org, int $printerId, int $userId, int $locationId): string
+    {
+        $token = DirectPrintService::newToken();
+        $this->repo->setDirectToken($org, $printerId, hash('sha256', $token));
+        $this->audit->record($org, 'printer.direct_token', $locationId, $userId, null, 'printer', $printerId);
+
+        return $this->links->link('/api/v1/print/sdp/' . $token);
     }
 
     // ---------------------------------------------------------------- bridge
@@ -90,7 +129,7 @@ final class PrintingController
         $db = $this->repo;
 
         return JsonResponse::data([
-            'printers' => array_map(static fn (array $p): array => array_intersect_key($p, array_flip(['id', 'name', 'transport', 'address', 'bridge_device_id', 'paper_width_mm',
+            'printers' => array_map(static fn (array $p): array => array_intersect_key($p, array_flip(['id', 'name', 'driver', 'transport', 'address', 'bridge_device_id', 'paper_width_mm',
                 'has_cutter', 'has_drawer', 'fallback_printer_id', 'is_active', 'last_seen_at', 'last_status', 'last_error'])), $db->printers($org, $locationId)),
             'queue' => $this->printing->problems($org, $locationId),
             'routes' => $db->routes($org),
@@ -108,11 +147,15 @@ final class PrintingController
             throw HttpException::notFound();
         }
         $in = new Input($request->all());
+        // Sprint 16: via een pc (print-bridge) of rechtstreeks (Epson Server Direct Print, zonder pc).
+        $driver = $in->oneOf('driver', ['bridge', 'epson_sdp'], false) ?? ($existing['driver'] ?? 'bridge');
+        $direct = $driver === 'epson_sdp';
         $data = [
             'location_id' => $existing['location_id'] ?? $in->int('location_id', true, 1),
             'name' => $in->string('name', true, 60, 1),
-            'transport' => $in->oneOf('transport', ['raw', 'epos'], true),
-            'address' => $in->string('address', true, 100, 3),
+            'driver' => $driver,
+            'transport' => $direct ? 'epos' : $in->oneOf('transport', ['raw', 'epos'], true),
+            'address' => $direct ? null : $in->string('address', true, 100, 3),
             'bridge_device_id' => $in->int('bridge_device_id', false, 1),
             'paper_width_mm' => $in->int('paper_width_mm', true, 58, 80),
             'has_cutter' => (bool) ($request->all()['has_cutter'] ?? false),
@@ -125,7 +168,9 @@ final class PrintingController
         if (!in_array($data['paper_width_mm'], [58, 80], true)) {
             throw ValidationException::field('paper_width_mm', '58 of 80 mm.');
         }
-        if (!self::localAddress((string) $data['address'])) {
+        if ($direct) {
+            $data['bridge_device_id'] = null;
+        } elseif (!self::localAddress((string) $data['address'])) {
             throw ValidationException::field('address', 'Gebruik het IP-adres in je eigen netwerk (bv. 192.168.1.50 of 192.168.1.50:9100).');
         }
         if ($data['bridge_device_id'] !== null && !$this->isBridge($org, (int) $data['bridge_device_id'], (int) $data['location_id'])) {
@@ -138,9 +183,14 @@ final class PrintingController
             }
         }
         $printerId = $this->repo->savePrinter($org, $id !== null ? (int) $id : null, $data);
-        $this->audit->record($org, $id === null ? 'printer.created' : 'printer.updated', (int) $data['location_id'], $ctx->userId, null, 'printer', $printerId, ['name' => $data['name'], 'address' => $data['address']]);
+        $this->audit->record($org, $id === null ? 'printer.created' : 'printer.updated', (int) $data['location_id'], $ctx->userId, null, 'printer', $printerId, ['name' => $data['name'], 'address' => $data['address'], 'driver' => $driver]);
+        // Nieuw rechtstreeks of omgezet naar rechtstreeks: een sleutel en het adres om in de printer te zetten.
+        $url = $direct && ($existing === null || $existing['driver'] !== 'epson_sdp') ? $this->issueToken($org, $printerId, $ctx->userId, (int) $data['location_id']) : null;
+        if (!$direct && $existing !== null && $existing['driver'] === 'epson_sdp') {
+            $this->repo->setDirectToken($org, $printerId, null); // terug naar de print-bridge: oude sleutel ongeldig
+        }
 
-        return JsonResponse::data(['id' => $printerId], $id === null ? 201 : 200);
+        return JsonResponse::data(['id' => $printerId] + ($url !== null ? ['sdp_url' => $url] : []), $id === null ? 201 : 200);
     }
 
     public function route(Request $request): JsonResponse

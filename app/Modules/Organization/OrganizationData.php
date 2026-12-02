@@ -50,6 +50,7 @@ final class OrganizationData
         'POS_members' => ['card_token_hash', 'card_token_encrypted'],
         'POS_tables' => ['qr_token_hash', 'qr_token_encrypted'],
         'POS_qr_points' => ['qr_token_hash', 'qr_token_encrypted'],
+        'POS_printers' => ['sdp_token_hash'],
         'POS_payment_providers' => ['api_key_encrypted', 'affiliate_key_encrypted', 'webhook_token_encrypted', 'webhook_token_hash'],
         'POS_mail_outbox' => ['body'],
     ];
