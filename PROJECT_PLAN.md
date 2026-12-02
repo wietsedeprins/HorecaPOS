@@ -35,6 +35,7 @@ product (SaaS) voor meerdere organisaties.
 | 11 *(afgerond; update-kit klaar, nog niet live)* | Marktintroductie: startpagina, hulp, facturen, draaiboek verhuis, onderhoudsmodus, controlelijst lancering, welkomstmail | Klaar om te verkopen zodra de onderneming bestaat |
 | 12 *(afgerond; update-kit klaar, nog niet live)* | Ledenbeheer: ledenlijst, lidkaart met QR, lidgeld, digitale drankkaart, rapport | Leden bij naam |
 | 13 *(afgerond; update-kit klaar, nog niet live)* | Beheer opruimen: functies aan/uit, personeel/toestellen/catalogus verwijderen of verbergen, nieuwe indeling van de tabbladen | Overzichtelijker Beheer |
+| 14 *(voorstel, wacht op goedkeuring: `docs/datamodel/sprint-14-voorstel.md`)* | Bestellen via QR-code op de tafel (betalende module); tafels splitsen (5A/5B) en een naam per rekening | Gasten bestellen zelf; aparte rekeningen aan één tafel |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
