@@ -64,6 +64,7 @@
         <div class="floor-bar">
             <nav class="zone-tabs" data-bind="zones" aria-label="Zones"></nav>
             <span class="spacer"></span>
+            <button type="button" class="btn btn-outline" hidden data-action="qr">QR</button>
             <button type="button" class="btn" data-action="new-counter">+ Toog</button>
             <button type="button" class="btn btn-outline" data-action="new-takeaway">+ Meenemen</button>
         </div>
@@ -123,6 +124,8 @@
                 </div>
                 <div class="op-more" hidden data-bind="order-actions">
                     <button type="button" class="btn btn-small btn-outline" hidden data-action="proforma">Rekening</button>
+                    <button type="button" class="btn btn-small btn-outline" hidden data-action="label">Naam</button>
+                    <button type="button" class="btn btn-small btn-outline" hidden data-action="split">Splitsen</button>
                     <button type="button" class="btn btn-small btn-outline" data-action="move">Andere tafel</button>
                     <button type="button" class="btn btn-small btn-outline" data-action="merge">Samenvoegen</button>
                     <button type="button" class="btn btn-small btn-danger-outline" data-action="cancel-order">Annuleren</button>

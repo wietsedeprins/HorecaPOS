@@ -20,7 +20,7 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'club.js', 'members.js', 'billing.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'beheer.js']);
     }
 
     /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
@@ -66,7 +66,7 @@ final class PagesController
     /** Sprint 14: bestelpagina voor de gast (QR-code op de tafel). */
     public function gast(Request $request): Response
     {
-        $r = $this->page('pages/gast', ['api.js', 'gast.js'], 'guest-app');
+        $r = $this->page('pages/gast', ['gast.js'], 'guest-app'); // zonder api.js: geen sessie of cookie voor de gast
         $r->setHeader('X-Robots-Tag', 'noindex, nofollow');
         $r->setHeader('Referrer-Policy', 'no-referrer'); // de code in de link niet doorgeven
 

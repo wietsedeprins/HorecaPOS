@@ -82,6 +82,7 @@
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
             <button type="button" class="tab" data-tab="stock">Voorraad</button>
+            <button type="button" class="tab" data-tab="qr">QR-bestellen</button>
         </nav>
         <nav class="tabs subtabs" aria-label="Cijfers" data-group="cijfers" hidden>
             <button type="button" class="tab" data-tab="reports">Dagafsluiting (X/Z)</button>
@@ -147,6 +148,31 @@
                 <div><button type="submit" class="btn" data-bind="ft-save">Functies bewaren</button></div>
             </form>
             <p class="muted small" data-bind="ft-readonly" hidden>Alleen de eigenaar kan functies aan- of uitzetten.</p>
+        </section>
+
+        <section class="panel" data-panel="qr" hidden>
+            <h2>QR-bestellen</h2>
+            <p class="muted small">Gasten scannen de QR-code op hun tafel en bestellen met hun gsm. De bediening bevestigt de bestelling aan de kassa; daarna gaat ze naar keuken en bar. Betalen gebeurt zoals altijd aan de toog of aan tafel.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="qr-location"></select></label>
+            </div>
+            <p class="alert" data-bind="qr-module" hidden></p>
+            <form class="form narrow" data-form="qr-settings">
+                <label class="check"><input type="checkbox" name="enabled"> <span>QR-bestellen aan in deze vestiging</span></label>
+                <label class="check"><input type="checkbox" name="requires_confirmation"> <span>De bediening bevestigt elke QR-bestelling (aangeraden)</span></label>
+                <label class="check"><input type="checkbox" name="only_when_open"> <span>Alleen zolang er een kassa open is (kassalade geopend)</span></label>
+                <label>Maximumbedrag per QR-bestelling (€) <input name="max_amount" inputmode="decimal" maxlength="7"></label>
+                <div><button type="submit" class="btn">Bewaren</button></div>
+            </form>
+            <h3 class="small-title">Tafels</h3>
+            <div class="toolbar">
+                <a class="btn btn-secondary" data-bind="qr-print" target="_blank" rel="noopener" href="qr-kaarten">QR-kaartjes afdrukken</a>
+                <button type="button" class="btn btn-secondary" data-action="qr-new-codes">Nieuwe codes voor alle tafels</button>
+            </div>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Tafel</th><th>Zone</th><th>QR</th><th></th></tr></thead>
+                <tbody data-bind="qr-tables"></tbody>
+            </table></div>
         </section>
 
         <section class="panel" data-panel="billing" hidden>

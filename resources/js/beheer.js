@@ -195,7 +195,7 @@
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
         devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
         club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
-        settings: 'abonnement-gegevens' };
+        settings: 'abonnement-gegevens', qr: 'qr-bestellen' };
 
     // Sprint 13 (R4): hoofdtabbladen met onderdelen. Een onderdeel = een paneel (data-tab/data-panel).
     function groupOf(name) {
@@ -236,6 +236,7 @@
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
+            qr: function () { if (window.HorecaQrAdmin) { window.HorecaQrAdmin.open(state.me, msg); } },
             settings: function () { if (window.HorecaSettings) { window.HorecaSettings.open(state.me, msg, reloadMe); } },
             billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
     }
@@ -282,6 +283,7 @@
         $('[data-tab="devices"]').hidden = !can('devices.manage');
         $('[data-tab="catalog"]').hidden = !can('catalog.manage');
         $('[data-tab="floor"]').hidden = !can('floor.manage');
+        $('[data-tab="qr"]').hidden = !can('floor.manage');
         $('[data-tab="reports"]').hidden = !can('reports.view');
         $('[data-tab="printers"]').hidden = !can('printers.manage');
         $('[data-tab="terminals"]').hidden = !can('terminals.manage');
