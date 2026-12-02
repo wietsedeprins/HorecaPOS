@@ -48,8 +48,9 @@ final class OrganizationProvisioner
             );
             $ownerId = (int) $this->db->pdo()->lastInsertId();
             // Sprint 10: abonnement. Zelf aangemeld = proefperiode; eerste installatie (setup) = gratis.
-            $this->db->query('INSERT INTO POS_subscriptions (organization_id, trial_ends_at, complimentary) VALUES (?, ?, ?)',
-                [$orgId, SystemClock::toDb($this->clock->now()->modify('+' . ($trialDays ?? 0) . ' days')), $trialDays === null ? 1 : 0]);
+            // Sprint 14: wie gratis is, krijgt ook de module QR-bestellen gratis.
+            $this->db->query('INSERT INTO POS_subscriptions (organization_id, trial_ends_at, complimentary, module_qr_complimentary) VALUES (?, ?, ?, ?)',
+                [$orgId, SystemClock::toDb($this->clock->now()->modify('+' . ($trialDays ?? 0) . ' days')), $trialDays === null ? 1 : 0, $trialDays === null ? 1 : 0]);
             $this->access->replaceAssignments($orgId, $ownerId, [$locationId => $roleIds['owner']], null);
             $this->audit->record($orgId, 'organization.bootstrapped', $locationId, null, null, 'user', $ownerId, ['via' => $via]);
 

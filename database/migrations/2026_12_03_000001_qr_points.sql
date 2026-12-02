@@ -29,3 +29,8 @@ ALTER TABLE POS_guest_orders
     ADD CONSTRAINT fk_pos_guest_orders_point FOREIGN KEY (organization_id, point_id)
         REFERENCES POS_qr_points (organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     ADD CONSTRAINT chk_pos_guest_orders_target CHECK ((table_id IS NULL) <> (point_id IS NULL));
+
+-- Sprint 15 (deel B): demovereniging voor de startpagina ("Scan mij"). Geen gebruikers, geen
+-- echte bestellingen: QR-bestellingen worden meteen bevestigd en daarna "klaar"; elke nacht gewist.
+ALTER TABLE POS_organizations
+    ADD COLUMN is_demo TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = demovereniging van de startpagina';

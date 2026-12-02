@@ -34,7 +34,7 @@ final class PlatformService
     public function organizations(): array
     {
         $rows = $this->db->query(
-            "SELECT o.id, o.name, o.status, o.created_at, s.trial_ends_at, s.paid_until, s.complimentary, s.cancelled_at, s.delete_after, s.blocked_at, s.module_qr, s.module_qr_complimentary,
+            "SELECT o.id, o.name, o.status, o.created_at, s.trial_ends_at, s.paid_until, s.complimentary, s.cancelled_at, s.delete_after, s.blocked_at, s.module_qr, s.module_qr_complimentary, o.is_demo,
                     (SELECT COUNT(*) FROM POS_devices d WHERE d.organization_id = o.id AND d.status = 'active') AS devices,
                     (SELECT COUNT(*) FROM POS_users u WHERE u.organization_id = o.id AND u.status = 'active') AS users,
                     (SELECT MAX(a.occurred_at) FROM POS_audit_log a WHERE a.organization_id = o.id) AS last_activity
@@ -45,6 +45,7 @@ final class PlatformService
             'id' => (int) $r['id'], 'name' => $r['name'], 'created_at' => $r['created_at'],
             'subscription' => $this->subscriptions->status((int) $r['id']),
             'trial_ends_at' => $r['trial_ends_at'], 'paid_until' => $r['paid_until'], 'complimentary' => (bool) $r['complimentary'],
+            'demo' => (bool) $r['is_demo'],
             'module_qr' => (bool) $r['module_qr'], 'module_qr_complimentary' => (bool) $r['module_qr_complimentary'],
             'cancelled_at' => $r['cancelled_at'], 'delete_after' => $r['delete_after'], 'blocked' => $r['blocked_at'] !== null,
             'devices' => (int) $r['devices'], 'users' => (int) $r['users'], 'last_activity' => $r['last_activity'],

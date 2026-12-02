@@ -20,7 +20,7 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400];
     private const LOCK_SECONDS = 300;
 
     public function __construct(
@@ -30,6 +30,7 @@ final class TaskRunner
         private BillingReminders $reminders,
         private Logger $logger,
         private \App\Modules\Members\MemberService $members,
+        private ?\App\Modules\Qr\DemoService $demo = null,
     ) {
     }
 
@@ -46,6 +47,8 @@ final class TaskRunner
                     'mail.flush' => $this->mail->flush(20),
                     'billing.reminders' => $this->reminders->run(),
                     'cleanup' => $this->cleanup(),
+                    // Sprint 15: demovereniging van de startpagina elke dag leegmaken.
+                    'demo.reset' => $this->demo?->reset() ?? 0,
                 };
             } catch (\Throwable $e) {
                 $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);

@@ -21,6 +21,7 @@ final class PlatformController
         private PlatformAudit $audit,
         private \App\Core\Clock\ClockInterface $clock,
         private LaunchCheck $launch,
+        private \App\Modules\Qr\DemoService $demo,
     )
     {
     }
@@ -72,6 +73,15 @@ final class PlatformController
         $this->platform->act((int) $request->attribute('platform_user')['id'], (int) $id, $action, $request->all());
 
         return JsonResponse::data(['organizations' => $this->platform->organizations()]);
+    }
+
+    /** Sprint 15: demovereniging voor de startpagina ("Scan mij") aanmaken. */
+    public function demo(Request $request): JsonResponse
+    {
+        $r = $this->demo->create();
+        $this->audit->record((int) $request->attribute('platform_user')['id'], $r['organization_id'], 'platform.demo_created', ['created' => $r['created']]);
+
+        return JsonResponse::data($r + ['organizations' => $this->platform->organizations()]);
     }
 
     /** Definitief verwijderen: alleen na opzegging en bewaartermijn (of een lang verlopen, nooit betaalde proef). */

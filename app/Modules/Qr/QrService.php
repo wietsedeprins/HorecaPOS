@@ -204,8 +204,9 @@ final class QrService
         }
         $org = (int) $t['organization_id'];
         $isPoint = $t['kind'] === 'point';
-        // Tafel: één bestelling per halve minuut per tafel. Punt (veel gasten, één code): per toestel.
-        $throttle = $isPoint ? 'qr:point:' . $t['target_id'] . ':' . $ip : 'qr:table:' . $t['target_id'];
+        $isDemo = DemoService::isDemo($this->db, $org);
+        // Tafel: één bestelling per halve minuut per tafel. Punt of demo (veel gasten, één code): per toestel.
+        $throttle = $isPoint || $isDemo ? 'qr:' . $t['kind'] . ':' . $t['target_id'] . ':' . $ip : 'qr:table:' . $t['target_id'];
         if ($this->limiter->lockedFor($throttle) > 0) {
             throw new HttpException(429, 'too_fast', $isPoint ? 'Je bestelde net. Wacht een halve minuut en probeer opnieuw.' : 'Aan deze tafel werd net besteld. Wacht een halve minuut en probeer opnieuw.');
         }
@@ -270,6 +271,10 @@ final class QrService
             'note' => $note !== null && trim($note) !== '' ? trim($note) : null, 'total_cents' => $total,
             'ip_prefix' => self::ipPrefix($ip), 'created_at' => SystemClock::toDb($this->clock->now()),
         ], $lines));
+        if ($isDemo) {
+            // Sprint 15: demo van de startpagina: meteen bevestigd, geen echte bestelling.
+            $this->db->query("UPDATE POS_guest_orders SET status = 'accepted', handled_at = created_at WHERE organization_id = ? AND id = ?", [$org, $id]);
+        }
         $this->limiter->hit($throttle, 1, 30, 30);
         $this->limiter->hit('qr:ip:' . $ip, 10, 3600, 3600);
         $this->audit->record($org, 'qr.order_placed', (int) $t['location_id'], null, null, 'guest_order', $id, [$isPoint ? 'point' : 'table' => $t['target_id'], 'total_cents' => $total]);
@@ -295,8 +300,11 @@ final class QrService
     private function guestView(int $org, array $g): array
     {
         $status = (string) $g['status'];
+        $demo = $status === 'accepted' && $g['order_id'] === null && $g['handled_by_user_id'] === null && DemoService::isDemo($this->db, $org);
         if ($status === 'accepted' && $g['batch_id'] !== null && $this->repo->batchReady($org, (int) $g['batch_id'])) {
             $status = 'ready';
+        } elseif ($demo && strtotime($g['created_at'] . ' UTC') + DemoService::READY_AFTER_SECONDS <= $this->clock->now()->getTimestamp()) {
+            $status = 'ready'; // demo: "klaar" na 20 seconden
         }
 
         return [
@@ -305,6 +313,7 @@ final class QrService
             'reason' => $g['reject_reason'],
             // Sprint 15: bestelnummer om af te halen (QR-punt).
             'number' => $g['point_id'] !== null && isset($g['order_number']) ? (int) $g['order_number'] : null,
+            'demo' => $demo,
             'guest_name' => $g['guest_name'] ?? null,
             'total_cents' => (int) $g['total_cents'],
             'created_at' => $g['created_at'],

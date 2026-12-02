@@ -18,4 +18,10 @@ return [
     'grace_days' => 14,
     'retention_days' => 90,
     'mollie_api_key' => Env::get('MOLLIE_PLATFORM_API_KEY', ''),
+    // Sprint 15: getuigenis op de startpagina, alleen als ze ingevuld is (echt en met toestemming).
+    'testimonial' => [
+        'quote' => (string) Env::get('SITE_TESTIMONIAL_QUOTE', ''),
+        'name' => (string) Env::get('SITE_TESTIMONIAL_NAME', ''),
+        'org' => (string) Env::get('SITE_TESTIMONIAL_ORG', ''),
+    ],
 ];

@@ -11,6 +11,9 @@ use App\Modules\System\PagesController;
 return static function (Router $router): void {
     $router->get('/', [HomeController::class, '__invoke']);
     $router->get('/robots.txt', [HomeController::class, 'robots']);
+    // Sprint 15: startpagina in het Frans en Engels.
+    $router->get('/fr', [HomeController::class, 'fr']);
+    $router->get('/en', [HomeController::class, 'en']);
     $router->get('/help', [HelpController::class, 'index']);
     $router->get('/help/{slug:[a-z0-9-]+}', [HelpController::class, 'show']);
     $router->get('/beheer', [PagesController::class, 'beheer']);

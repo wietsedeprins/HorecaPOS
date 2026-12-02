@@ -19,6 +19,7 @@ $map = [
     'resources/js' => ['public/assets/js', '*.js'],
     'resources/app' => ['public/assets/app', '*.{png,svg,webmanifest}'],
     'resources/img' => ['public/assets/img', '*.{jpg,png,svg,webp}'],
+    'resources/fonts' => ['public/assets/fonts', '*.{woff2,txt}'], // Sprint 15: lettertypes zelf gehost
 ];
 $count = 0;
 

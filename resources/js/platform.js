@@ -69,7 +69,7 @@
                 }));
             }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
-            return [o.id, o.name, (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+            return [o.id, o.name + (o.demo ? ' (demo)' : ''), (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));
     }
 
@@ -205,4 +205,14 @@
     $('[data-action="logout"]').addEventListener('click', function () { api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
 
     api.get('/api/v1/platform/me').then(function (d) { signedIn(d.user); }, function () { show('guest'); });
+    // Sprint 15: demovereniging voor de startpagina.
+    var demoBtn = document.querySelector('[data-action="demo"]');
+    if (demoBtn) {
+        demoBtn.addEventListener('click', function () {
+            api.post('/api/v1/platform/demo', {}).then(function (d) {
+                ok(d.created ? 'Demovereniging aangemaakt. De startpagina toont nu "Scan mij".' : 'De demovereniging bestaat al.');
+                renderOrgs(d.organizations);
+            }, fail);
+        });
+    }
 })();
