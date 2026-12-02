@@ -1,6 +1,11 @@
 # Sprint 14: bestellen via QR-code op de tafel, tafels splitsen en een naam geven: voorstel
 
-Status: **voorstel, wacht op goedkeuring**. Er is nog niets gebouwd.
+Status: **goedgekeurd (2026-12-02)**: vragen 1–6 zoals voorgesteld:
+- module € 10/maand per vereniging, Café De Hoek gratis;
+- personeel bevestigt standaard elke QR-bestelling;
+- in deze sprint geen online betalen;
+- naam per rekening (de vaste tafelnaam kon al gewijzigd worden; max. 40 tekens);
+- max. 4 delen per tafel.
 
 Twee onderdelen:
 - **A. Bestellen via QR** (S1–S7): een gast scant de QR-code op de tafel en bestelt zelf met zijn

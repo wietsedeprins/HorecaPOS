@@ -78,7 +78,7 @@ final class FloorService
     {
         $in = new Input($data);
         $areaId = $in->int('floor_area_id', true, 1);
-        $name = (string) $in->string('name', true, 20);
+        $name = (string) $in->string('name', true, 40);
         $seats = $in->int('seats', false, 1, 99) ?? 4;
         $sort = $in->int('sort_order', false, 0, 65535) ?? 0;
         $active = !array_key_exists('is_active', $data) || $data['is_active'] === true;

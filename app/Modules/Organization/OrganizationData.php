@@ -31,7 +31,7 @@ final class OrganizationData
     /** Tabellen met organization_id, in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     public const TABLES = [
         'POS_member_token_movements', 'POS_member_fees', 'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
-        'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_order_line_modifiers',
+        'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_line_modifiers',
         'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_order_events', 'POS_orders', 'POS_z_reports',
         'POS_fiscal_journal', 'POS_journal_heads', 'POS_stock_items', 'POS_event_prices', 'POS_event_costs', 'POS_events',
         'POS_cash_categories', 'POS_print_routes', 'POS_printers', 'POS_payment_terminals', 'POS_payment_providers',
@@ -48,6 +48,7 @@ final class OrganizationData
         'POS_users' => ['password_hash', 'pin_hash'],
         'POS_devices' => ['token_hash', 'pairing_code_hash'],
         'POS_members' => ['card_token_hash', 'card_token_encrypted'],
+        'POS_tables' => ['qr_token_hash', 'qr_token_encrypted'],
         'POS_payment_providers' => ['api_key_encrypted', 'affiliate_key_encrypted', 'webhook_token_encrypted', 'webhook_token_hash'],
         'POS_mail_outbox' => ['body'],
     ];

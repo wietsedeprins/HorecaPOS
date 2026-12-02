@@ -86,6 +86,24 @@ final class PosController
         return JsonResponse::data($this->orders->mergeOrder($this->posDevice($request), $request->attribute('staff'), $uuid, (string) $source));
     }
 
+    /** Sprint 14: naam van de rekening en aantal gasten. */
+    public function label(Request $request, string $uuid): JsonResponse
+    {
+        return JsonResponse::data($this->orders->setLabel($this->posDevice($request), $request->attribute('staff'), $uuid, $request->all()));
+    }
+
+    /** Sprint 14: tafel splitsen (nieuwe rekening op dezelfde tafel, met de gekozen regels). */
+    public function split(Request $request, string $uuid): JsonResponse
+    {
+        return JsonResponse::data($this->orders->split($this->posDevice($request), $request->attribute('staff'), $uuid, $request->all()));
+    }
+
+    /** Sprint 14: regels naar een andere rekening. */
+    public function moveLines(Request $request, string $uuid): JsonResponse
+    {
+        return JsonResponse::data($this->orders->moveLines($this->posDevice($request), $request->attribute('staff'), $uuid, $request->all()));
+    }
+
     /** Status van een verzending wijzigen (opgediend vanaf de tablet, of keuken). */
     public function sendStatus(Request $request, string $id): JsonResponse
     {

@@ -79,6 +79,12 @@ final class TaskRunner
         $n += $this->db->query("UPDATE POS_mail_outbox SET body = '' WHERE status = 'failed' AND body <> ''")->rowCount();
         $n += $this->db->query('DELETE FROM POS_auth_throttle WHERE updated_at < ? AND (locked_until IS NULL OR locked_until < ?)', [SystemClock::toDb($now->modify('-7 days')), SystemClock::toDb($now)])->rowCount();
         $n += $this->members->applyRetention();
+        // Sprint 14 (privacy): naam van de rekening en ingekort IP-adres van QR-bestellingen na 30 dagen weg.
+        $month = SystemClock::toDb($now->modify('-30 days'));
+        $n += $this->db->query("UPDATE POS_orders SET label = NULL WHERE label IS NOT NULL AND status <> 'open' AND closed_at < ?", [$month])->rowCount();
+        $n += $this->db->query('UPDATE POS_guest_orders SET ip_prefix = NULL, note = NULL WHERE created_at < ? AND (ip_prefix IS NOT NULL OR note IS NOT NULL)', [$month])->rowCount();
+        $n += $this->db->query('UPDATE POS_guest_order_lines l JOIN POS_guest_orders g ON g.organization_id = l.organization_id AND g.id = l.guest_order_id
+            SET l.note = NULL WHERE g.created_at < ? AND l.note IS NOT NULL', [$month])->rowCount();
 
         return $n;
     }

@@ -33,6 +33,8 @@ final class TrialResetSql
         'POS_tickets' => 'refund_of_ticket_id',
         'POS_cash_movements' => null,
         'POS_cash_sessions' => null,
+        'POS_guest_order_lines' => null,
+        'POS_guest_orders' => null,
         'POS_order_line_modifiers' => null,
         'POS_order_lines' => null,
         'POS_order_sends' => null,
