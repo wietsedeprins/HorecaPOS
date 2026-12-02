@@ -71,7 +71,7 @@ final class QrPointTest extends ApiTestCase
         self::assertSame([['Feesttent', true, true]], array_map(static fn (array $p): array => [$p['name'], $p['active'], $p['has_code']], $admin['points']));
         $code = $this->codes()['Feesttent'];
         self::assertStringStartsWith('P', $code);
-        self::assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM POS_qr_points WHERE qr_token_encrypted LIKE 'P%'")->fetchColumn(), 'Alleen versleuteld bewaard');
+        self::assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM POS_qr_points WHERE qr_token_encrypted = ? OR qr_token_hash = ?", [$code, $code])->fetchColumn(), 'Alleen versleuteld bewaard');
 
         $guest = $this->client('203.0.113.70');
         $menu = $guest->json('GET', "/api/v1/guest/$code/menu", [], false)['data'];

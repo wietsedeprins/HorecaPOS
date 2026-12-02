@@ -91,7 +91,11 @@ final class QrOrderingTest extends ApiTestCase
         $codes = $this->codes();
         self::assertSame([1, 2, 3], array_keys($codes));
         self::assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM POS_tables WHERE qr_token_hash IS NULL')->fetchColumn());
-        self::assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM POS_tables WHERE qr_token_encrypted LIKE 'T%'")->fetchColumn(), 'Code alleen versleuteld bewaard');
+        // De code zelf staat nergens leesbaar (een versleutelde waarde kan toevallig met 'T' beginnen).
+        $stored = implode('|', $this->db->query('SELECT CONCAT(qr_token_encrypted, qr_token_hash) FROM POS_tables')->fetchAll(\PDO::FETCH_COLUMN));
+        foreach ($codes as $c) {
+            self::assertStringNotContainsString($c, $stored, 'Code alleen versleuteld bewaard');
+        }
 
         $guest = $this->client('203.0.113.50');
         $menu = $guest->json('GET', '/api/v1/guest/' . $codes['1'] . '/menu', [], false)['data'];

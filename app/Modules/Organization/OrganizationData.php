@@ -30,6 +30,7 @@ final class OrganizationData
 {
     /** Tabellen met organization_id, in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     public const TABLES = [
+        'POS_hw_rental_units', 'POS_hw_rentals', 'POS_hw_order_lines', 'POS_hw_orders',
         'POS_member_token_movements', 'POS_member_fees', 'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
         'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_line_modifiers',
         'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_order_events', 'POS_orders', 'POS_z_reports',
@@ -163,6 +164,11 @@ final class OrganizationData
             return 'Geen abonnement gevonden.';
         }
         $now = $this->clock->now();
+        // Sprint 16: geen lopende hardwarebestelling of huur (toestellen onderweg of borg nog niet terug).
+        if ($this->db->query("SELECT (SELECT COUNT(*) FROM POS_hw_orders WHERE organization_id = ? AND status IN ('paid', 'shipped'))
+                                   + (SELECT COUNT(*) FROM POS_hw_rentals WHERE organization_id = ? AND status IN ('paid', 'out', 'returned'))", [$org, $org])->fetchColumn() > 0) {
+            return 'Er loopt nog een hardwarebestelling of huur.';
+        }
         if ((int) $s['complimentary'] === 1) {
             return 'Gratis organisatie: zet eerst "gratis" uit.';
         }

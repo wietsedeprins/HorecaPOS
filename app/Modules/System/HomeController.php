@@ -128,7 +128,7 @@ final class HomeController
     {
         $public = (bool) $this->config->get('saas.site_public', false);
         $body = $public
-            ? "User-agent: *\nAllow: /\$\nAllow: /fr\$\nAllow: /en\$\nAllow: /help\nAllow: /juridisch/\nAllow: /aanmelden\nDisallow: /\n"
+            ? "User-agent: *\nAllow: /\$\nAllow: /fr\$\nAllow: /en\$\nAllow: /help\nAllow: /hardware\nAllow: /fr/hardware\nAllow: /en/hardware\nAllow: /juridisch/\nAllow: /aanmelden\nDisallow: /\n"
             : "User-agent: *\nDisallow: /\n";
 
         return new Response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'max-age=3600']);

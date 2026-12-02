@@ -28,6 +28,7 @@ $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.
             <a href="#stappen"><?= $e($t['nav']['steps']) ?></a>
             <a href="#prijs"><?= $e($t['nav']['price']) ?></a>
             <a href="#vragen"><?= $e($t['nav']['faq']) ?></a>
+            <a href="<?= $e($basePath . ($lang === 'nl' ? '' : '/' . $lang) . '/hardware') ?>">Hardware</a>
         </nav>
         <nav class="s-lang" aria-label="Taal · Langue · Language">
             <?php foreach (['nl' => 'NL', 'fr' => 'FR', 'en' => 'EN'] as $code => $label): ?>
@@ -208,6 +209,7 @@ $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.
         <span>&copy; <?= $e(date('Y')) ?> <?= $e($appName) ?></span>
         <nav aria-label="Footer">
             <a href="<?= $e($basePath) ?>/help"><?= $e($t['footer']['help']) ?></a>
+            <a href="<?= $e($basePath . ($lang === 'nl' ? '' : '/' . $lang) . '/hardware') ?>">Hardware</a>
             <a href="<?= $e($basePath) ?>/juridisch/voorwaarden"><?= $e($t['footer']['terms']) ?></a>
             <a href="<?= $e($basePath) ?>/juridisch/privacy"><?= $e($t['footer']['privacy']) ?></a>
             <a href="<?= $e($basePath) ?>/juridisch/subverwerkers"><?= $e($t['footer']['sub']) ?></a>

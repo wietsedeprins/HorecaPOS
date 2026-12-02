@@ -70,6 +70,39 @@ final class InvoiceService
         return $id;
     }
 
+    /**
+     * Sprint 16: factuur met echte regels (hardware: verkoop, huur, schadevergoeding). Bedragen
+     * incl. btw. Null als facturen uit staan (verkopersgegevens niet ingevuld). Twee keer = dezelfde.
+     *
+     * @param list<array{description: string, quantity: int, unit_price_cents: int}> $lines
+     */
+    public function withLines(int $org, ?string $molliePaymentId, string $description, array $lines): ?int
+    {
+        if (!$this->enabled() || $lines === []) {
+            return null;
+        }
+        if ($molliePaymentId !== null) {
+            $existing = $this->db->query('SELECT id FROM POS_invoices WHERE mollie_payment_id = ?', [$molliePaymentId])->fetchColumn();
+            if ($existing !== false) {
+                return (int) $existing;
+            }
+        }
+        $total = array_sum(array_map(static fn (array $l): int => $l['quantity'] * $l['unit_price_cents'], $lines));
+        $id = $this->db->transaction(function () use ($org, $molliePaymentId, $description, $lines, $total): int {
+            $id = $this->issue($org, 'invoice', null, $molliePaymentId, $total, $description, null, null, $this->customer($org), null);
+            foreach ($lines as $l) {
+                $this->db->query('INSERT INTO POS_invoice_lines (invoice_id, description, quantity, unit_price_cents, total_cents) VALUES (?, ?, ?, ?, ?)',
+                    [$id, mb_substr($l['description'], 0, 200), $l['quantity'], $l['unit_price_cents'], $l['quantity'] * $l['unit_price_cents']]);
+            }
+
+            return $id;
+        });
+        $this->audit->record($org, 'billing.invoiced', null, null, null, 'invoice', $id);
+        $this->send($id);
+
+        return $id;
+    }
+
     /** Creditnota voor het volledige bedrag van een factuur (platformbeheer). */
     public function credit(int $invoiceId, string $reason): int
     {
@@ -117,6 +150,10 @@ final class InvoiceService
             'net_cents' => (int) $inv['net_cents'], 'vat_cents' => (int) $inv['vat_cents'], 'total_cents' => (int) $inv['total_cents'],
             'note' => $inv['note'], 'paid' => $inv['mollie_payment_id'] !== null,
             'credited_by' => $credited === false ? null : $credited, 'credits' => $credits === false ? null : $credits,
+            // Sprint 16: regels (hardware); leeg = één omschrijving (abonnement).
+            'lines' => array_map(static fn (array $l): array => ['description' => $l['description'], 'quantity' => (int) $l['quantity'],
+                'unit_price_cents' => (int) $l['unit_price_cents'], 'total_cents' => (int) $l['total_cents']],
+                $this->db->query('SELECT * FROM POS_invoice_lines WHERE invoice_id = ? ORDER BY id', [$inv['id']])->fetchAll()),
         ];
     }
 

@@ -202,3 +202,22 @@ ALTER TABLE POS_printers
     ADD COLUMN sdp_token_hash CHAR(64) NULL COMMENT 'Epson Server Direct Print: SHA-256 van de sleutel' AFTER bridge_device_id,
     ADD UNIQUE KEY uq_pos_printers_sdp (sdp_token_hash),
     ADD CONSTRAINT chk_pos_printers_driver CHECK (driver IN ('bridge', 'epson_sdp'));
+
+-- Startcatalogus (aan te vullen in platformbeheer). Zonder prijzen en zonder partnerlinks; alles
+-- "compatibel" tot het echt getest is (dan in platformbeheer op "getest" zetten met de datum).
+INSERT INTO POS_hw_products (category, name, text_nl, text_fr, text_en, label, direct_print, sort_order) VALUES
+('tablet', 'Apple iPad (10e generatie of nieuwer)', 'Vlot en lang ondersteund met updates. Ideaal aan de toog.', 'Rapide et longtemps mis à jour. Idéal au comptoir.', 'Fast and supported with updates for years. Ideal at the bar.', 'compatible', 0, 10),
+('tablet', 'Samsung Galaxy Tab A9+', 'Betaalbare Android-tablet van 11 inch voor de toog of als keukenscherm.', 'Tablette Android 11 pouces abordable, au comptoir ou en cuisine.', 'Affordable 11-inch Android tablet for the bar or as a kitchen screen.', 'compatible', 0, 20),
+('tablet', 'Samsung Galaxy Tab Active5', 'Robuust en waterdicht: voor buiten, tenten en festivals.', 'Robuste et étanche : pour l''extérieur, les tentes et les festivals.', 'Rugged and waterproof: for outdoors, tents and festivals.', 'compatible', 0, 30),
+('phone', 'Samsung Galaxy XCover7', 'Stevige gsm om aan tafel op te nemen.', 'Smartphone robuste pour prendre les commandes à table.', 'Rugged phone for taking orders at the table.', 'compatible', 0, 40),
+('printer', 'Epson TM-m30III', 'Netwerkbonprinter met Server Direct Print: werkt zonder pc, haalt de bonnen zelf op via internet.', 'Imprimante réseau avec Server Direct Print : fonctionne sans PC.', 'Network receipt printer with Server Direct Print: works without a PC.', 'compatible', 1, 50),
+('printer', 'Epson TM-T20III (Ethernet)', 'Betrouwbare, goedkope bonprinter. Via de print-bridge (pc of Raspberry Pi).', 'Imprimante fiable et bon marché. Via le print-bridge (PC ou Raspberry Pi).', 'Reliable, low-cost receipt printer. Via the print bridge (PC or Raspberry Pi).', 'compatible', 0, 60),
+('kitchen_printer', 'Epson TM-U220 (Ethernet)', 'Matrixprinter voor de keuken: kan tegen hitte, geen thermisch papier dat zwart wordt.', 'Imprimante matricielle pour la cuisine : résiste à la chaleur.', 'Impact printer for the kitchen: copes with heat, no thermal paper turning black.', 'compatible', 0, 70),
+('mobile_printer', 'Epson TM-P20II', 'Kleine draagbare printer (58 mm) voor terrassen en evenementen.', 'Petite imprimante portable (58 mm) pour terrasses et événements.', 'Small portable printer (58 mm) for terraces and events.', 'compatible', 0, 80),
+('printer', 'Bluetooth-bonprinters zonder netwerk', 'Niet ondersteund: een browser kan niet rechtstreeks naar Bluetooth printen. Kies een printer met netwerkaansluiting.', 'Non pris en charge : choisissez une imprimante réseau.', 'Not supported: choose a printer with a network connection.', 'unsupported', 0, 90),
+('bridge', 'Raspberry Pi 5 (print-bridge)', 'Kleine, zuinige computer die de print-bridge draait voor printers zonder Server Direct Print.', 'Petit ordinateur économe qui fait tourner le print-bridge.', 'Small, low-power computer running the print bridge.', 'compatible', 0, 100),
+('drawer', 'Kassalade (RJ11, 24 V)', 'Gaat open via de bonprinter (kabel naar de printer).', 'S''ouvre via l''imprimante à tickets.', 'Opens via the receipt printer.', 'compatible', 0, 110),
+('terminal', 'SumUp Solo', 'Betaalterminal: het bedrag gaat automatisch van de kassa naar de terminal.', 'Terminal de paiement : le montant est envoyé automatiquement.', 'Card terminal: the amount is sent automatically.', 'compatible', 0, 120),
+('terminal', 'Mollie-betaalterminal', 'Betaalterminal via Mollie, gekoppeld aan de kassa.', 'Terminal de paiement Mollie, relié à la caisse.', 'Mollie card terminal, linked to the till.', 'compatible', 0, 130),
+('scanner', 'USB/Bluetooth QR-scanner', 'Leest lidkaarten en digitale drankkaarten sneller dan de camera.', 'Lit les cartes de membre plus vite que la caméra.', 'Reads member cards faster than the camera.', 'compatible', 0, 140),
+('internet', '4G-router met simkaart', 'Reserve-internet voor als de wifi uitvalt, of voor evenementen buiten.', 'Internet de secours si le wifi tombe, ou pour les événements extérieurs.', 'Backup internet when the wifi drops, or for outdoor events.', 'compatible', 0, 150);

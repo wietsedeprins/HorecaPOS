@@ -25,4 +25,5 @@ return [
     'Billing',
     'Platform',
     'Qr',
+    'Hardware',
 ];
