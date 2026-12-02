@@ -204,6 +204,18 @@ Ontwerpprincipes voor volgende sprints:
 - Beschikbaarheid bij huren: de stuks worden met `SELECT … FOR UPDATE` vergrendeld, zodat twee
   gelijktijdige boekingen nooit hetzelfde stuk krijgen.
 
+### Sprint 17: meerdere vestigingen
+
+- `POS_subscriptions`: `location_price_cents` (toeslag per extra actieve vestiging, incl. btw),
+  `locations_complimentary` (extra vestigingen gratis), `max_locations` (NULL = `MAX_LOCATIONS`,
+  standaard 10).
+- `POS_locations.closed_at`: een gesloten vestiging (`status = 'closed'`) blijft bestaan
+  (tickets, Z, journaal) en is alleen nog te lezen. De rechten in een gesloten vestiging worden
+  in `AccessRepository::locationsForUser` beperkt tot `backoffice.access`, `reports.view`,
+  `audit.view` en `organization.manage`.
+- Maandprijs = `price_cents` + (actieve vestigingen − 1) × `location_price_cents` +
+  `module_qr_price_cents` × max(1, actieve vestigingen met QR-bestellen) (als de module genomen is).
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

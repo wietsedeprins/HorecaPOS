@@ -30,7 +30,40 @@
 
     function locationName(id) {
         var l = state.locations.filter(function (x) { return x.id === id; })[0];
-        return l ? l.name : '#' + id;
+        return l ? l.name + (l.closed ? ' (gesloten)' : '') : '#' + id;
+    }
+
+    /** Sprint 17: rollen per vestiging (een rij per vestiging: rol of geen toegang). */
+    function rolesForm(u, cell) {
+        var box = api.el('div', null, 'form panel');
+        var selects = [];
+        state.locations.filter(function (l) { return !l.closed; }).forEach(function (l) {
+            var s = document.createElement('select');
+            var none = api.el('option', '— geen toegang —');
+            none.value = '';
+            s.appendChild(none);
+            state.roles.forEach(function (r) { var o = api.el('option', r.name); o.value = r.id; s.appendChild(o); });
+            var cur = u.roles.filter(function (r) { return r.location_id === l.id; })[0];
+            s.value = cur ? String(cur.role_id) : '';
+            s.setAttribute('data-location', String(l.id));
+            s.disabled = l.permissions.indexOf('users.manage') === -1;
+            selects.push(s);
+            var lab = api.el('label', l.name + ' ');
+            lab.appendChild(s);
+            box.appendChild(lab);
+        });
+        var bar = api.el('div', null, 'toolbar');
+        bar.appendChild(button('Rollen bewaren', function () {
+            var shown = selects.map(function (s) { return parseInt(s.getAttribute('data-location'), 10); });
+            // Rollen in vestigingen die hier niet staan (bv. gesloten) blijven behouden.
+            var roles = u.roles.filter(function (r) { return shown.indexOf(r.location_id) === -1; }).map(function (r) { return { location_id: r.location_id, role_id: r.role_id }; });
+            selects.forEach(function (s) { if (s.value) { roles.push({ location_id: parseInt(s.getAttribute('data-location'), 10), role_id: parseInt(s.value, 10) }); } });
+            if (!roles.length) { api.message(msg, 'Kies minstens één vestiging, of verwijder de medewerker.'); return; }
+            api.put('/api/v1/users/' + u.id + '/roles', { roles: roles }).then(function () { ok('Rollen van ' + u.display_name + ' bewaard.'); loadUsers(); }, fail);
+        }));
+        bar.appendChild(button('Annuleren', function () { box.remove(); }, 'btn-secondary'));
+        box.appendChild(bar);
+        cell.appendChild(box);
     }
 
     function button(text, onClick, cls) {
@@ -68,6 +101,9 @@
                         var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
                     }));
+                    if (state.locations.filter(function (l) { return !l.closed; }).length > 1) {
+                        actions.appendChild(button('Rollen', function () { rolesForm(u, actions); }, 'btn-secondary'));
+                    }
                     actions.appendChild(button('Geldig tot', function () {
                         var d = window.prompt('Geldig tot en met welke dag? (JJJJ-MM-DD, leeg = onbeperkt)\nTot het wisseluur van de dag erna, bv. 05:00.', '');
                         if (d === null) { return; }
@@ -195,7 +231,7 @@
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
         devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
         club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
-        settings: 'abonnement-gegevens', qr: 'qr-bestellen', hardware: 'hardware' };
+        settings: 'abonnement-gegevens', qr: 'qr-bestellen', hardware: 'hardware', locations: 'vestigingen' };
 
     // Sprint 13 (R4): hoofdtabbladen met onderdelen. Een onderdeel = een paneel (data-tab/data-panel).
     function groupOf(name) {
@@ -238,6 +274,11 @@
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
             qr: function () { if (window.HorecaQrAdmin) { window.HorecaQrAdmin.open(state.me, msg); } },
             hardware: function () { if (window.HorecaHardware) { window.HorecaHardware.open(state.me, msg); } },
+            locations: function () {
+                if (window.HorecaLocations) {
+                    window.HorecaLocations.open(state.me, msg, function (done) { api.get('/api/v1/auth/me').then(function (me) { start(me, 'locations', done); }, fail); });
+                }
+            },
             settings: function () { if (window.HorecaSettings) { window.HorecaSettings.open(state.me, msg, reloadMe); } },
             billing: function () { if (window.HorecaBilling) { window.HorecaBilling.open(state.me, msg); } } })[name]();
     }
@@ -289,7 +330,7 @@
         $('[data-bind="mfa-left"]').textContent = me.mfa ? me.mfa.recovery_codes_left : '?';
         state.locations = me.locations;
         $('[data-bind="user-name"]').textContent = me.user.display_name + ' · ' + me.organization.name;
-        $$('[data-bind="location-options"]').forEach(function (s) { fillSelect(s, state.locations, function (l) { return l.name; }); });
+        $$('[data-bind="location-options"]').forEach(function (s) { fillSelect(s, state.locations.filter(function (l) { return !l.closed; }), function (l) { return l.name; }); });
         $('[data-tab="devices"]').hidden = !can('devices.manage');
         $('[data-tab="catalog"]').hidden = !can('catalog.manage');
         $('[data-tab="floor"]').hidden = !can('floor.manage');
@@ -308,6 +349,7 @@
         var canStart = can('organization.manage') || can('reports.view');
         $('[data-tab="club"]').hidden = !can('club.manage') && !can('reports.view');
         $('[data-tab="billing"]').hidden = !can('organization.manage');
+        $('[data-tab="locations"]').hidden = !can('organization.manage');
         if (window.HorecaBilling) { window.HorecaBilling.banner(can('organization.manage')); }
         $('[data-tab="start"]').hidden = !canStart;
         $('[data-tab="settings"]').hidden = !can('organization.manage') && !can('reports.view');

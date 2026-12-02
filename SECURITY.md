@@ -233,6 +233,17 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   gegevens meer zichtbaar zijn. De tijden komen van de server (relatief, los van de klok van het
   toestel); het scherm meldt een minuut vroeger af.
 
+## Meerdere vestigingen (Sprint 17)
+
+- Vestigingen beheren kan alleen de eigenaar (`organization.manage`).
+- Een **gesloten** vestiging is alleen nog te lezen: rapporten, journaal en audit-log. Toestellen
+  worden bij het sluiten ingetrokken; kassa, toestellen, zaalplan, printers en QR zijn er niet meer
+  te gebruiken of te wijzigen. Nieuwe rollen in een gesloten vestiging: geweigerd.
+- Een prijsverhoging gebeurt nooit stilzwijgend: de server weigert een nieuwe of heropende
+  vestiging zonder bevestiging van het juiste nieuwe maandbedrag. Elke prijswijziging staat in de
+  audit-log (`billing.price_changed`, oud en nieuw bedrag) en komt per e-mail bij de eigenaar.
+- De isolatietest dekt de nieuwe routes (`/api/v1/organization/locations/{id}/…`).
+
 ## Hardware en printen zonder pc (Sprint 16)
 
 - **Printen zonder pc**: de printer gebruikt een adres met een geheime sleutel van 192 bits; in de

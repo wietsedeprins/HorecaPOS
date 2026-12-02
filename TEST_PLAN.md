@@ -89,6 +89,23 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 17 (meerdere vestigingen)
+
+Uitgevoerd op 2026-12-02.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **281 tests, 18 837 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **281 tests, 18 837 controles: OK** |
+| `LocationsTest` (2): niet tijdens de proef; nieuwe prijs bevestigen (fout bedrag geweigerd); Mollie-abonnement € 20 → € 30 → (QR) € 40 → (QR in 2 vestigingen) € 50; e-mail en audit; factuur met een regel per onderdeel; sluiten (naam, laatste vestiging niet), heropenen; maximum; gratis vereniging zonder prijsmail; sluiten geweigerd met open bestelling en open kassalade; rapport "alle vestigingen"; na sluiten toestel ingetrokken en kassa weg, alleen lezen (rapport ja, toestel/QR nee); verwijderen zonder historiek; manager mag niet; rollen per vestiging; andere vereniging | OK |
+| `UpgradePathTest`: Sprint 16 → 17, bestaande organisaties houden één actieve vestiging en € 10 toeslag | OK |
+| `TenantIsolationTest`: ook `/api/v1/organization/locations/{id}/…` | OK |
+| `QrOrderingTest`: factuur met module nu als factuurregels | OK |
+| Playwright e2e (`s17-e2e.js`): abonnement via nep-Mollie, vestiging toevoegen met bevestiging (Mollie € 30, e-mail), opbouw in Abonnement, toestel in de nieuwe vestiging, rollen per vestiging, rapport "Alle vestigingen", sluiten (Mollie € 20, toestel ingetrokken), platformbeheer toeslag € 12,50 | **OK** ("Alles in orde") |
+
+Niet getest: echte Mollie (alleen nep-Mollie); een kassa die echt in twee vestigingen tegelijk
+verkoopt op productie.
+
 ## Resultaten Sprint 16 (hardware en printen zonder pc)
 
 Uitgevoerd op 2026-12-02.

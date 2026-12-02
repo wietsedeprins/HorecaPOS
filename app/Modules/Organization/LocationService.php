@@ -38,11 +38,17 @@ final class LocationService
     {
         $this->owner($ctx);
         $org = $ctx->organizationId;
+        $activeCount = (int) $this->db->query("SELECT COUNT(*) FROM POS_locations WHERE organization_id = ? AND status = 'active'", [$org])->fetchColumn();
         $rows = $this->db->query(
             "SELECT l.id, l.name, l.street, l.postal_code, l.city, l.establishment_number, l.timezone, l.status, l.closed_at, l.qr_ordering_enabled,
                     (SELECT COUNT(*) FROM POS_devices d WHERE d.organization_id = l.organization_id AND d.location_id = l.id AND d.status = 'active') AS devices,
                     (SELECT COUNT(DISTINCT u.user_id) FROM POS_user_location_roles u WHERE u.organization_id = l.organization_id AND u.location_id = l.id) AS users,
-                    EXISTS (SELECT 1 FROM POS_tickets t WHERE t.organization_id = l.organization_id AND t.location_id = l.id) AS has_tickets
+                    (EXISTS (SELECT 1 FROM POS_tickets t WHERE t.organization_id = l.organization_id AND t.location_id = l.id)
+                     OR EXISTS (SELECT 1 FROM POS_orders o WHERE o.organization_id = l.organization_id AND o.location_id = l.id)
+                     OR EXISTS (SELECT 1 FROM POS_cash_sessions c WHERE c.organization_id = l.organization_id AND c.location_id = l.id)
+                     OR EXISTS (SELECT 1 FROM POS_events e WHERE e.organization_id = l.organization_id AND e.location_id = l.id)
+                     OR EXISTS (SELECT 1 FROM POS_devices d WHERE d.organization_id = l.organization_id AND d.location_id = l.id)
+                     OR EXISTS (SELECT 1 FROM POS_printers p WHERE p.organization_id = l.organization_id AND p.location_id = l.id)) AS has_tickets
                FROM POS_locations l WHERE l.organization_id = ? ORDER BY l.status, l.name",
             [$org],
         )->fetchAll();
@@ -53,7 +59,8 @@ final class LocationService
                 'id' => (int) $l['id'], 'name' => $l['name'], 'street' => $l['street'], 'postal_code' => $l['postal_code'], 'city' => $l['city'],
                 'establishment_number' => $l['establishment_number'], 'timezone' => $l['timezone'], 'active' => $l['status'] === 'active',
                 'closed_at' => $l['closed_at'], 'qr' => (bool) $l['qr_ordering_enabled'], 'devices' => (int) $l['devices'], 'users' => (int) $l['users'],
-                'deletable' => !(bool) $l['has_tickets'],
+                // Verwijderen alleen zonder historiek, toestellen of printers, en nooit de laatste actieve vestiging.
+                'deletable' => !(bool) $l['has_tickets'] && !($l['status'] === 'active' && $activeCount <= 1),
             ], $rows),
             'billing' => $billing,
             'status' => $this->subscriptions->status($org),

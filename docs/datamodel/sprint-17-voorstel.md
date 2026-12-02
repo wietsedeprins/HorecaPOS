@@ -1,6 +1,13 @@
 # Sprint 17: meerdere vestigingen, met een prijs per extra vestiging: voorstel
 
-Status: **voorstel, wacht op goedkeuring**.
+Status: **goedgekeurd (2026-12-02)**, met deze antwoorden:
+1. **€ 10/maand** per extra vestiging;
+2. de nieuwe prijs geldt vanaf de **volgende betaling** (geen pro rata);
+3. de QR-module **per vestiging** (per vestiging waar QR-bestellen aan staat, minstens één);
+4. **niet gratis tijdens de proef**: tijdens de proef werk je met één vestiging; extra
+   vestigingen pas met een gestart abonnement;
+5. leden en drankkaarten **gedeeld** over alle vestigingen;
+6. hoogstens **10** vestigingen (meer via platformbeheer).
 
 Gevraagd: één eigenaar (één organisatie) met **meerdere vestigingen**, en **per extra vestiging
 een extra kost** in het abonnement.

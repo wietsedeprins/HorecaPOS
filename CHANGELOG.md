@@ -5,6 +5,30 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 17: meerdere vestigingen
+- Keuze uitbater: € 10/maand per extra vestiging, vanaf de volgende betaling (geen pro rata);
+  QR-module per vestiging; niet gratis tijdens de proef (één vestiging); leden en drankkaarten
+  gedeeld; hoogstens 10 vestigingen.
+- Migratie `2026_12_05_000001`: `POS_subscriptions.location_price_cents` (standaard 1000),
+  `locations_complimentary`, `max_locations`; `POS_locations.closed_at`.
+- **Beheer → Instellingen → Vestigingen** (eigenaar):
+  - toevoegen, met de nieuwe maandprijs vooraf getoond en bevestigd (de server weigert zonder
+    bevestiging van het juiste bedrag); de eigenaar wordt er eigenaar, er komt een zaal "Zaal";
+  - wijzigen;
+  - sluiten (naam typen; niet met open kassalade of bestelling; toestellen ingetrokken, QR uit;
+    daarna alleen lezen: rapporten, journaal, audit-log);
+  - heropenen; verwijderen alleen zonder historiek, toestellen of printers.
+- **Abonnement**: maandprijs = abonnement + extra vestigingen + QR-module × vestigingen met QR.
+  Elke wijziging werkt het Mollie-abonnement bij (vanaf de volgende betaling) en stuurt een e-mail
+  met de nieuwe maandprijs. Het scherm Abonnement toont de opbouw.
+- **Facturen** met meerdere onderdelen krijgen echte factuurregels (één per onderdeel). Opgelost:
+  met drie onderdelen werd de omschrijving te lang en mislukte de factuur.
+- **Team → Personeel → Rollen**: per vestiging een rol of "geen toegang".
+- **Rapporten → "Alle vestigingen (samen)"**: omzet per vestiging en totaal (ook gesloten
+  vestigingen), met CSV. Kassa (X/Z), journaal en archief blijven per vestiging.
+- **Platformbeheer**: kolom Vestigingen en knop "Vestigingen" (toeslag, gratis, maximum).
+- Help: nieuw artikel "Meerdere vestigingen".
+
 ### Sprint 16: hardware en printen zonder pc
 - Keuze uitbater: aanraden (A), kopen (B) en huren (C) samen; geen vaste webwinkel (algemeen
   linkveld); huren van **donderdag tot maandag**; via de website alleen een **aanvraag**; alleen

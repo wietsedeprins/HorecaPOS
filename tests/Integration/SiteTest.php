@@ -73,7 +73,7 @@ final class SiteTest extends ApiTestCase
     {
         $root = dirname(__DIR__, 2);
         $articles = HelpController::articles($root);
-        self::assertCount(12, $articles); // Sprint 14: + QR-bestellen en tafels splitsen; Sprint 16: + hardware
+        self::assertCount(13, $articles); // Sprint 14: + QR-bestellen en tafels splitsen; Sprint 16: + hardware; Sprint 17: + vestigingen
         $html = $this->get('/help');
         self::assertSame(200, $this->status);
         foreach ($articles as $a) {

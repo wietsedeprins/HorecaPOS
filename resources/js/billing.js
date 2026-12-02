@@ -44,6 +44,18 @@
         });
         b.appendChild(kpi);
         b.appendChild(el('p', explain(v)));
+        // Sprint 17: opbouw van de maandprijs (abonnement, extra vestigingen, QR-module per vestiging).
+        if (v.status !== 'free' && v.parts && v.parts.length > 1) {
+            var ul = el('ul', null, 'small');
+            v.parts.forEach(function (p) { ul.appendChild(el('li', p.description + ': ' + api.euro(p.amount_cents))); });
+            b.appendChild(el('p', 'Opbouw van de maandprijs:', 'small'));
+            b.appendChild(ul);
+        }
+        if (v.locations) {
+            b.appendChild(el('p', 'Vestigingen: ' + v.locations.active + ' actief. De eerste zit in het abonnement'
+                + (v.locations.complimentary ? '; extra vestigingen zijn voor jullie gratis.' : '; elke extra vestiging kost ' + api.euro(v.locations.price_cents) + ' per maand.')
+                + ' Beheer ze bij Instellingen → Vestigingen.', 'muted small'));
+        }
         if (v.next_payment) { b.appendChild(el('p', 'Volgende betaling: ' + api.euro(v.next_payment.amount_cents) + ' op ' + date(v.next_payment.date) + '.', 'small')); }
         if (!v.configured && v.status !== 'free') { b.appendChild(el('p', 'Betalen via Mollie is op deze server nog niet ingesteld.', 'muted small')); }
         if (v.test_mode && v.status !== 'free') { b.appendChild(el('p', '⚠ Testmodus: er gaat geen echt geld over.', 'muted small')); }

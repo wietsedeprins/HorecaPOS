@@ -104,6 +104,7 @@
         </nav>
         <nav class="tabs subtabs" aria-label="Instellingen" data-group="instellingen" hidden>
             <button type="button" class="tab" data-tab="settings">Organisatie en functies</button>
+            <button type="button" class="tab" data-tab="locations">Vestigingen</button>
             <button type="button" class="tab" data-tab="billing">Abonnement</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
         </nav>
@@ -185,6 +186,12 @@
                 <thead><tr><th>QR-punt</th><th>Wanneer</th><th>QR</th><th></th></tr></thead>
                 <tbody data-bind="qr-points"></tbody>
             </table></div>
+        </section>
+
+        <section class="panel" data-panel="locations" hidden>
+            <h2>Vestigingen</h2>
+            <p class="muted small">Meerdere zaken onder één vereniging: elk met eigen kassa's, zaalplan, printers, kassalade en Z-rapporten. De catalogus, de leden en de drankkaarten zijn gedeeld.</p>
+            <div data-locations-body></div>
         </section>
 
         <section class="panel" data-panel="billing" hidden>
