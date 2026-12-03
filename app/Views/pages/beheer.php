@@ -227,7 +227,7 @@
                 <label>Volledige naam (optioneel) <input name="full_name" maxlength="150"></label>
                 <label>Vestiging <select name="location_id" data-bind="location-options" required></select></label>
                 <label>Rol <select name="role_id" data-bind="role-options" required></select></label>
-                <label>Kassa-PIN (4-6 cijfers, optioneel) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off"></label>
+                <label>Kassa-PIN (4-6 cijfers; eigenaar en manager: 6; optioneel) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off"></label>
                 <label>E-mail (alleen voor beheer) <input type="email" name="email"></label>
                 <label>Wachtwoord beheer (min. 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password"></label>
                 <button type="submit" class="btn">Toevoegen</button>
