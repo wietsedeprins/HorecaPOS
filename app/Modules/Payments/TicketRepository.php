@@ -363,6 +363,9 @@ final class TicketRepository
     }
 
     /**
+     * Sprint 18: STRAIGHT_JOIN zodat MariaDB bij de tickets begint (nieuwste eerst, LIMIT). Anders
+     * begon het soms bij de gebruikers en sorteerde het alle tickets (een jaar: 172 → 2 ms).
+     *
      * @return list<array<string, mixed>> tickets (kort) van een vestiging, nieuwste eerst
      */
     public function list(int $org, int $locationId, ?string $businessDate, int $limit = 200): array
@@ -376,7 +379,7 @@ final class TicketRepository
         $rows = $this->db->query(
             "SELECT t.id, t.uuid, t.ticket_type, t.number, t.business_date, t.issued_at, t.total_cents, t.rounding_cents, t.tip_cents, t.discount_cents, u.display_name AS issued_by,
                     (SELECT GROUP_CONCAT(DISTINCT p.method ORDER BY p.method) FROM POS_ticket_payments p WHERE p.organization_id = t.organization_id AND p.ticket_id = t.id) AS methods
-               FROM POS_tickets t JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+               FROM POS_tickets t STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
               WHERE t.organization_id = ? AND t.location_id = ?$where ORDER BY t.id DESC LIMIT " . max(1, min($limit, 500)),
             $params,
         )->fetchAll();
