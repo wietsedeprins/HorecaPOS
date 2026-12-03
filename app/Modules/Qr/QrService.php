@@ -40,6 +40,9 @@ final class QrService
     private const TOKEN_PURPOSE = 'qr-table';
     private const EXPIRE_MINUTES = 30;
     private const MAX_ITEMS = 20;
+    /** Sprint 18 (B2): QR-bestellingen per uur per tafel/punt en IP-adres, en per IP-adres. */
+    public const MAX_PER_TARGET_HOUR = 10;
+    public const MAX_PER_IP_HOUR = 60;
     public const UNAVAILABLE = 'Bestellen via QR is momenteel niet beschikbaar. Bestel aan de toog.';
 
     public function __construct(
@@ -210,7 +213,10 @@ final class QrService
         if ($this->limiter->lockedFor($throttle) > 0) {
             throw new HttpException(429, 'too_fast', $isPoint ? 'Je bestelde net. Wacht een halve minuut en probeer opnieuw.' : 'Aan deze tafel werd net besteld. Wacht een halve minuut en probeer opnieuw.');
         }
-        if ($this->limiter->lockedFor('qr:ip:' . $ip) > 0) {
+        // Sprint 18 (B2): 10 per uur per tafel (of punt) en IP-adres; 60 per uur per IP-adres. Gasten
+        // op de wifi van het café delen één IP-adres; met 10 per IP-adres was na tien bestellingen alles dicht.
+        $perTarget = 'qr:target:' . $t['kind'] . ':' . $t['target_id'] . ':' . $ip;
+        if ($this->limiter->lockedFor($perTarget) > 0 || $this->limiter->lockedFor('qr:ip:' . $ip) > 0) {
             throw new HttpException(429, 'too_many_requests', 'Te veel bestellingen na elkaar. Bestel even aan de toog.');
         }
         $in = new Input($data);
@@ -276,7 +282,8 @@ final class QrService
             $this->db->query("UPDATE POS_guest_orders SET status = 'accepted', handled_at = created_at WHERE organization_id = ? AND id = ?", [$org, $id]);
         }
         $this->limiter->hit($throttle, 1, 30, 30);
-        $this->limiter->hit('qr:ip:' . $ip, 10, 3600, 3600);
+        $this->limiter->hit($perTarget, self::MAX_PER_TARGET_HOUR, 3600, 3600);
+        $this->limiter->hit('qr:ip:' . $ip, self::MAX_PER_IP_HOUR, 3600, 3600);
         $this->audit->record($org, 'qr.order_placed', (int) $t['location_id'], null, null, 'guest_order', $id, [$isPoint ? 'point' : 'table' => $t['target_id'], 'total_cents' => $total]);
 
         return $this->guestView($org, (array) $this->repo->guestOrderByPublicId($org, $t['kind'], (int) $t['target_id'], $publicId));

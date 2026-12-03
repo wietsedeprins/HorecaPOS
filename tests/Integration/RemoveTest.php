@@ -91,11 +91,11 @@ final class RemoveTest extends ApiTestCase
         $ids = $this->db->query('SELECT p.name, p.id, v.id AS v FROM POS_products p JOIN POS_product_variants v ON v.product_id = p.id WHERE p.organization_id = ?', [$this->o['org']])->fetchAll(\PDO::FETCH_UNIQUE);
 
         // Pils werd besteld (historiek).
-        $staff = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '5937');
+        $staff = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '593712');
         $code = $o->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('192.0.2.91');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '593712']);
         $d->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'], 'lines' => [['variant_id' => (int) $ids['Pils']['v'], 'quantity' => 1]]]);
         self::assertSame(201, $d->status(), $d->last->content());
 

@@ -20,7 +20,7 @@ final class TaskRunnerTest extends ApiTestCase
     public function testTasksRunOnlyWhenDueAndNotTwiceAtOnce(): void
     {
         $this->bootstrapOrganization();
-        self::assertSame(['mail.flush', 'billing.reminders', 'cleanup', 'demo.reset', 'hardware', 'db.analyze'], array_keys($this->runner()->runDue()));
+        self::assertSame(['mail.flush', 'billing.reminders', 'cleanup', 'demo.reset', 'hardware', 'db.analyze', 'security.digest'], array_keys($this->runner()->runDue()));
         self::assertSame([], $this->runner()->runDue(), 'Net gelopen');
         $this->clock->advance(121);
         self::assertSame(['mail.flush'], array_keys($this->runner()->runDue()));

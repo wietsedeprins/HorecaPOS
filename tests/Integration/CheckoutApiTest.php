@@ -40,7 +40,7 @@ final class CheckoutApiTest extends ApiTestCase
         $this->ids['t2'] = (int) $tables['2'];
         $this->ids['t3'] = (int) $tables['3'];
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
         $this->ids['bar'] = $this->createUser($org, $this->o['location'], 'bar', 'Barman', null, '7351');
     }
 
@@ -55,7 +55,7 @@ final class CheckoutApiTest extends ApiTestCase
 
     private function as(TestClient $device, string $who): void
     {
-        $pins = ['waiter' => '4826', 'manager' => '5937', 'bar' => '7351'];
+        $pins = ['waiter' => '4826', 'manager' => '593712', 'bar' => '7351'];
         $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => $pins[$who]]);
         self::assertSame(200, $device->status(), "Aanmelden als $who");
     }
@@ -267,7 +267,7 @@ final class CheckoutApiTest extends ApiTestCase
         self::assertSame([403, 'approval_failed'], [$tablet->status(), $body['error']['code']], 'Kelner kan zichzelf niet goedkeuren');
 
         $ticket = $this->pay($tablet, $this->all($order), [['method' => 'card', 'amount_cents' => 2759]],
-            $discount + ['reason' => 'Vaste klant', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937'])['data'];
+            $discount + ['reason' => 'Vaste klant', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712'])['data'];
         self::assertSame(201, $tablet->status());
         self::assertSame([3066, 307, 2759], [$ticket['gross_cents'], $ticket['discount_cents'], $ticket['total_cents']]);
         self::assertSame(2759, array_sum(array_column($ticket['lines'], 'total_cents')), 'Regels tellen op tot het totaal');
@@ -393,7 +393,7 @@ final class CheckoutApiTest extends ApiTestCase
         $body = $tablet->json('POST', "/api/v1/pos/tickets/{$sale['id']}/refund", ['ticket_uuid' => Uuid::v7(), 'method' => 'cash', 'reason' => 'Lauw bier', 'lines' => [['ticket_line_id' => $pilsLine['id'], 'quantity' => 1]]]);
         self::assertSame([403, 'approval_required'], [$tablet->status(), $body['error']['code']]);
         $refund = $tablet->json('POST', "/api/v1/pos/tickets/{$sale['id']}/refund", ['ticket_uuid' => Uuid::v7(), 'method' => 'cash', 'reason' => 'Lauw bier',
-            'lines' => [['ticket_line_id' => $pilsLine['id'], 'quantity' => 1]], 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937'])['data'];
+            'lines' => [['ticket_line_id' => $pilsLine['id'], 'quantity' => 1]], 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712'])['data'];
         self::assertSame(201, $tablet->status());
         self::assertSame(['refund', 1, 333, 2, 335, $sale['number']], [$refund['type'], $refund['number'], $refund['total_cents'], $refund['rounding_cents'], $refund['paid_cents'], $refund['refund_of']['number']]);
         self::assertStringContainsString('CREDIT', $refund['title']);
@@ -562,8 +562,8 @@ final class CheckoutApiTest extends ApiTestCase
         $code = $otherOwner->json('POST', '/api/v1/devices', ['location_id' => $other['location'], 'name' => 'T', 'type' => 'tablet'])['data']['pairing_code'];
         $foreign = $this->client('192.0.2.99');
         $foreign->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $mgr = $this->createUser($other['org'], $other['location'], 'manager', 'M2', null, '8642');
-        $foreign->json('POST', '/api/v1/device/staff/login', ['user_id' => $mgr, 'pin' => '8642']);
+        $mgr = $this->createUser($other['org'], $other['location'], 'manager', 'M2', null, '864213');
+        $foreign->json('POST', '/api/v1/device/staff/login', ['user_id' => $mgr, 'pin' => '864213']);
         $foreign->json('GET', "/api/v1/pos/tickets/{$sale['id']}");
         self::assertSame(404, $foreign->status());
         $foreign->json('POST', "/api/v1/pos/tickets/{$sale['id']}/refund", ['ticket_uuid' => Uuid::v7(), 'method' => 'card', 'reason' => 'test']);

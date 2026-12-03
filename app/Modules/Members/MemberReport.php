@@ -45,12 +45,14 @@ final class MemberReport
 
         // Omzet aan ledenprijs per maand (verkoop min terugbetalingen), laatste 12 maanden.
         $memberSales = array_map(static fn (array $r): array => ['month' => $r['m'], 'amount_cents' => (int) $r['amount']],
+            // Sprint 18 (P4): vertrekt van de tickets van de periode (index per vestiging en dag).
             $this->db->query("SELECT DATE_FORMAT(t.business_date, '%Y-%m') AS m, SUM(CASE WHEN t.ticket_type = 'refund' THEN -tl.total_cents ELSE tl.total_cents END) AS amount
-                FROM POS_ticket_lines tl
-                JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
-                JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
-                WHERE tl.organization_id = ? AND t.ticket_type IN ('sale', 'refund') AND ol.price_source = 'member' AND t.business_date >= ?
-                GROUP BY m ORDER BY m", [$org, $first->format('Y-m-d')])->fetchAll());
+                FROM POS_tickets t
+                STRAIGHT_JOIN POS_ticket_lines tl ON tl.organization_id = t.organization_id AND tl.ticket_id = t.id
+                STRAIGHT_JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
+                WHERE t.organization_id = ? AND t.location_id IN (SELECT id FROM POS_locations WHERE organization_id = ?) AND t.business_date >= ?
+                  AND t.ticket_type IN ('sale', 'refund') AND ol.price_source = 'member'
+                GROUP BY m ORDER BY m", [$org, $org, $first->format('Y-m-d')])->fetchAll());
 
         $tokenValue = $this->db->query('SELECT MIN(token_value_cents) FROM POS_locations WHERE organization_id = ? AND token_value_cents IS NOT NULL', [$org])->fetchColumn();
         $balance = (int) $c['balance'];

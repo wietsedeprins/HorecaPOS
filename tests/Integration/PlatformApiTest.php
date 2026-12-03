@@ -108,7 +108,7 @@ final class PlatformApiTest extends ApiTestCase
         self::assertSame(403, $p->status());
 
         // De eigenaar geeft 24 uur toegang; een manager mag dat niet.
-        $this->createUser($o['org'], $o['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->createUser($o['org'], $o['location'], 'manager', 'Mia', 'mia@example.test', '593712', true);
         $mia = $this->login('mia@example.test');
         $mia->json('POST', '/api/v1/support', ['reason' => 'Printer']);
         self::assertSame(403, $mia->status());
@@ -140,7 +140,7 @@ final class PlatformApiTest extends ApiTestCase
         $a = $this->bootstrapOrganization('VC Weg', 'weg@example.test');
         $b = $this->bootstrapOrganization('VC Blijft', 'blijft@example.test');
         $this->login('weg@example.test'); // MFA, sessies, audit: zoveel mogelijk rijen
-        $this->createUser($a['org'], $a['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->createUser($a['org'], $a['location'], 'manager', 'Mia', 'mia@example.test', '593712', true);
         $this->platformUser();
         $p = $this->platformLogin();
         $url = '/api/v1/platform/organizations/' . $a['org'] . '/delete';

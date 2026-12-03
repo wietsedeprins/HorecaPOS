@@ -40,8 +40,8 @@ foreach (['Handelsnaam' => [$organization, 150], 'Vestiging' => [$location, 150]
 if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
     $errors[] = 'Ongeldig e-mailadres.';
 }
-if (mb_strlen($password) < UserService::MIN_PASSWORD_LENGTH) {
-    $errors[] = 'Wachtwoord te kort.';
+if (($problem = App\Services\Security\PasswordPolicy::problem($password)) !== null) {
+    $errors[] = 'Wachtwoord: ' . $problem;
 }
 if (!hash_equals($password, $repeat)) {
     $errors[] = 'Wachtwoorden verschillen.';

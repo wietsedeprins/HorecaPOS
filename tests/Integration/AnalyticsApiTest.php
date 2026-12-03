@@ -43,7 +43,7 @@ final class AnalyticsApiTest extends ApiTestCase
             $this->ids['t' . $n] = (int) $id;
         }
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
     }
 
     private function device(): TestClient
@@ -57,7 +57,7 @@ final class AnalyticsApiTest extends ApiTestCase
 
     private function as(TestClient $d, string $who): void
     {
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $d->status(), "Aanmelden als $who");
     }
 

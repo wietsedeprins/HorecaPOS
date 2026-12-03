@@ -15,6 +15,7 @@ final class UsersController
     public function __construct(
         private UserService $users,
         private \App\Modules\Auth\MfaService $mfa,
+        private \App\Modules\Auth\StaffAuth $staff,
     ) {
     }
 
@@ -119,6 +120,14 @@ final class UsersController
     public function remove(Request $request, string $id): JsonResponse
     {
         return JsonResponse::data(['result' => $this->users->remove($this->ctx($request), (int) $id)]);
+    }
+
+    /** Sprint 18: POST /api/v1/users/{id}/pin-unlock */
+    public function unlockPin(Request $request, string $id): JsonResponse
+    {
+        $this->users->unlockPin($this->ctx($request), (int) $id, $this->staff);
+
+        return JsonResponse::data(['unlocked' => true]);
     }
 
     public function restore(Request $request, string $id): JsonResponse

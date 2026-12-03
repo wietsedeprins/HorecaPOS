@@ -155,6 +155,7 @@
     function choose(tile) {
         state.selected = tile;
         state.pin = '';
+        state.pinChange = null;
         $('[data-bind="pin-name"]').textContent = tile.display_name;
         renderDots();
         api.message(msg, '');
@@ -178,11 +179,51 @@
     }
 
     function submitPin() {
+        if (state.pinChange) { return submitNewPin(); }
         if (state.pin.length < 4) { return; }
         var pin = state.pin;
         state.pin = '';
         renderDots();
-        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: pin }).then(function (d) { loggedIn(d.staff); }, fail);
+        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: pin }).then(function (d) { loggedIn(d.staff); }, function (err) {
+            // Sprint 18: eigenaar of manager met een PIN korter dan 6 cijfers: eerst een nieuwe kiezen.
+            if (err && err.code === 'pin_change_required') {
+                state.pinChange = { old: pin, first: null };
+                $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+                api.message(msg, 'Eigenaars en managers gebruiken voortaan een PIN van 6 cijfers. Tik je nieuwe PIN en druk op OK.');
+                return;
+            }
+            fail(err);
+        });
+    }
+
+    function submitNewPin() {
+        var c = state.pinChange;
+        var pin = state.pin;
+        state.pin = '';
+        renderDots();
+        if (pin.length !== 6) { api.message(msg, 'De nieuwe PIN moet 6 cijfers hebben.'); api.buzz(); return; }
+        if (c.first === null) {
+            c.first = pin;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': herhaal de nieuwe PIN';
+            api.message(msg, 'Tik de nieuwe PIN nog een keer.');
+            return;
+        }
+        if (c.first !== pin) {
+            c.first = null;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+            api.message(msg, 'De twee PIN\'s verschillen. Begin opnieuw.');
+            api.buzz();
+            return;
+        }
+        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: c.old, new_pin: pin }).then(function (d) {
+            state.pinChange = null;
+            ok('Nieuwe PIN opgeslagen.');
+            loggedIn(d.staff);
+        }, function (err) {
+            c.first = null;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+            fail(err);
+        });
     }
 
     function loggedIn(staff) {

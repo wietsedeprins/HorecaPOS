@@ -42,7 +42,7 @@ final class MemberApiTest extends ApiTestCase
             $this->ids[strtolower($r['name'])] = (int) $r['id'];
         }
         $this->ids['waiter'] = $this->createUser($this->o['org'], $this->o['location'], 'waiter', 'Tom', null, '4826');
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '5937', true);
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '593712', true);
     }
 
     private function q(string $path): string
@@ -71,7 +71,7 @@ final class MemberApiTest extends ApiTestCase
 
     private function as(TestClient $d, string $who): void
     {
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $d->status(), "Aanmelden als $who");
     }
 

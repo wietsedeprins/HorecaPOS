@@ -50,7 +50,7 @@ final class OrderApiTest extends ApiTestCase
         $this->ids['t1'] = (int) $tables['1'];
         $this->ids['t2'] = (int) $tables['2'];
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
         $this->ids['cook'] = $this->createUser($org, $this->o['location'], 'kitchen', 'Kok', null, '6148');
     }
 
@@ -203,7 +203,7 @@ final class OrderApiTest extends ApiTestCase
         $body = $tablet->json('POST', "/api/v1/pos/lines/$lineId/void", ['reason' => 'Verkeerd getikt', 'approver_user_id' => $this->ids['waiter'], 'approver_pin' => '4826']);
         self::assertSame('approval_failed', $body['error']['code'], 'Kelner kan zichzelf niet goedkeuren');
 
-        $view = $tablet->json('POST', "/api/v1/pos/lines/$lineId/void", ['reason' => 'Verkeerd getikt', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937'])['data'];
+        $view = $tablet->json('POST', "/api/v1/pos/lines/$lineId/void", ['reason' => 'Verkeerd getikt', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712'])['data'];
         self::assertSame(200, $tablet->status());
         self::assertSame(2650, $view['total_cents'], 'Geannuleerde regel telt niet mee');
         self::assertNotNull($view['sends'][0]['lines'][0]['voided_at']);
@@ -211,7 +211,7 @@ final class OrderApiTest extends ApiTestCase
         $audit = json_decode((string) $this->db->query("SELECT details FROM POS_audit_log WHERE action = 'order.line.voided'")->fetchColumn(), true);
         self::assertSame(['Pils 33 cl', 2, 'Verkeerd getikt', $this->ids['manager']], [$audit['product'], $audit['quantity'], $audit['reason'], $audit['approved_by']]);
 
-        $tablet->json('POST', "/api/v1/pos/lines/$lineId/void", ['reason' => 'Nog eens', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937']);
+        $tablet->json('POST', "/api/v1/pos/lines/$lineId/void", ['reason' => 'Nog eens', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712']);
         self::assertSame(409, $tablet->status(), 'Niet twee keer annuleren');
     }
 
@@ -219,7 +219,7 @@ final class OrderApiTest extends ApiTestCase
     {
         $this->setUpShop();
         $tablet = $this->device();
-        $this->staffLogin($tablet, $this->ids['manager'], '5937');
+        $this->staffLogin($tablet, $this->ids['manager'], '593712');
         $uuid = Uuid::v7();
         $this->sendTable1($tablet, $uuid);
 
@@ -324,8 +324,8 @@ final class OrderApiTest extends ApiTestCase
         $code = $ownerB->json('POST', '/api/v1/devices', ['location_id' => $b['location'], 'name' => 'B', 'type' => 'tablet'])['data']['pairing_code'];
         $tabletB = $this->client('192.0.2.99');
         $tabletB->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $managerB = $this->createUser($b['org'], $b['location'], 'manager', 'Manager B', null, '5937');
-        $this->staffLogin($tabletB, $managerB, '5937');
+        $managerB = $this->createUser($b['org'], $b['location'], 'manager', 'Manager B', null, '593712');
+        $this->staffLogin($tabletB, $managerB, '593712');
 
         $tabletB->json('GET', "/api/v1/pos/orders/$uuid");
         self::assertSame(404, $tabletB->status());

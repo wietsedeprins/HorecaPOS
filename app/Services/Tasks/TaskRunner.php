@@ -20,7 +20,7 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400];
 
     /**
      * Sprint 18 (P9): statistieken van de grote tabellen wekelijks bijwerken. MariaDB doet dat zelf
@@ -42,6 +42,7 @@ final class TaskRunner
         private ?\App\Modules\Qr\DemoService $demo = null,
         private ?\App\Modules\Hardware\RentalService $rentals = null,
         private ?\App\Modules\Hardware\HardwareService $hardware = null,
+        private ?\App\Modules\Auth\SecurityDigest $digest = null,
     ) {
     }
 
@@ -73,6 +74,11 @@ final class TaskRunner
                     // Sprint 16: verlopen huurreserveringen vrijgeven, herinneren om terug te brengen.
                     'hardware' => $this->rentals?->housekeeping() ?? 0,
                     'db.analyze' => $this->analyze(),
+                    // Sprint 18 (B9): blokkades sinds de vorige run (eerste keer: laatste 24 uur).
+                    'security.digest' => $this->digest?->run(
+                        $run !== null && $run['last_run_at'] !== null ? new \DateTimeImmutable($run['last_run_at'] . ' UTC') : $now->modify('-1 day'),
+                        $now,
+                    ) ?? 0,
                 };
             } catch (\Throwable $e) {
                 $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);

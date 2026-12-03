@@ -92,7 +92,7 @@ final class BillingApiTest extends ApiTestCase
     {
         $this->setUpClub();
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
-        $manager = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '5937');
+        $manager = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '593712');
         $tablet = $this->client('192.0.2.60');
         $tablet->json('POST', '/api/v1/device/pair', ['code' => $code]);
 
@@ -101,7 +101,7 @@ final class BillingApiTest extends ApiTestCase
         $this->relogin();
         self::assertSame('read_only', $this->billingStatus());
         $tablet->forgetCsrf();
-        $tablet->json('POST', '/api/v1/device/staff/login', ['user_id' => $manager, 'pin' => '5937']);
+        $tablet->json('POST', '/api/v1/device/staff/login', ['user_id' => $manager, 'pin' => '593712']);
         self::assertSame(200, $tablet->status(), 'Aanmelden op de kassa mag');
         $tablet->json('GET', '/api/v1/pos/floor');
         self::assertSame(200, $tablet->status(), 'Lezen mag');
@@ -161,7 +161,7 @@ final class BillingApiTest extends ApiTestCase
         $owner = $this->login('eigenaar@example.test');
         $owner->json('POST', '/api/v1/catalog/categories', ['name' => 'Dranken']);
         self::assertSame(201, $owner->status(), 'Gratis: nooit geblokkeerd');
-        $this->createUser($o['org'], $o['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->createUser($o['org'], $o['location'], 'manager', 'Mia', 'mia@example.test', '593712', true);
         $mia = $this->login('mia@example.test');
         $mia->json('GET', '/api/v1/billing');
         self::assertSame(403, $mia->status());

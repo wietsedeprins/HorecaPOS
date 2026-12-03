@@ -43,7 +43,7 @@ final class QrOrderingTest extends ApiTestCase
         foreach ($this->db->query('SELECT name, id FROM POS_tables WHERE location_id = ?', [$this->o['location']])->fetchAll(\PDO::FETCH_KEY_PAIR) as $n => $id) {
             $this->ids['t' . $n] = (int) $id;
         }
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '5937');
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '593712');
     }
 
     private function device(string $ip = '192.0.2.150'): TestClient
@@ -51,7 +51,7 @@ final class QrOrderingTest extends ApiTestCase
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client($ip);
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
 
         return $d;
     }

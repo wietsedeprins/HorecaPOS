@@ -98,9 +98,16 @@
                     if (can('users.manage')) { actions.appendChild(button('Terughalen', function () { api.post('/api/v1/users/' + u.id + '/restore').then(function () { ok(u.display_name + ' staat terug in de lijst (nog uitgeschakeld).'); loadUsers(); }, fail); }, 'btn-secondary')); }
                 } else if (can('users.manage') && u.id !== state.me.user.id) {
                     actions.appendChild(button('PIN', function () {
-                        var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + ' (4-6 cijfers):');
+                        var elevated = u.roles.some(function (r) { return r.role_code === 'owner' || r.role_code === 'manager'; });
+                        var pin = window.prompt('Nieuwe kassa-PIN voor ' + u.display_name + (elevated ? ' (6 cijfers: eigenaar of manager):' : ' (4-6 cijfers):'));
                         if (pin) { api.put('/api/v1/users/' + u.id + '/pin', { pin: pin }).then(function () { ok('PIN ingesteld.'); return loadUsers(); }, fail); }
                     }));
+                    // Sprint 18: na herhaaldelijk een foute PIN.
+                    if (u.pin_locked_recently) {
+                        actions.appendChild(button('Blokkade opheffen', function () {
+                            api.post('/api/v1/users/' + u.id + '/pin-unlock').then(function () { ok(u.display_name + ' kan weer aanmelden op de kassa.'); return loadUsers(); }, fail);
+                        }, 'btn-secondary'));
+                    }
                     if (state.locations.filter(function (l) { return !l.closed; }).length > 1) {
                         actions.appendChild(button('Rollen', function () { rolesForm(u, actions); }, 'btn-secondary'));
                     }

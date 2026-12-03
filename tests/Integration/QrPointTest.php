@@ -29,7 +29,7 @@ final class QrPointTest extends ApiTestCase
         $cat = $o->json('POST', '/api/v1/catalog/categories', ['name' => 'Dranken'])['data']['id'];
         $o->json('POST', '/api/v1/catalog/products', ['category_id' => $cat, 'production_area_id' => (int) $areas['Bar'], 'name' => 'Pils', 'variants' => [['price_cents' => 250]]]);
         $this->ids['pils'] = (int) $this->db->query('SELECT id FROM POS_product_variants WHERE organization_id = ?', [$this->o['org']])->fetchColumn();
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '5937');
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '593712');
         $o->json('PUT', '/api/v1/qr/settings?location_id=' . $this->o['location'], ['enabled' => true, 'only_when_open' => false]);
     }
 
@@ -38,7 +38,7 @@ final class QrPointTest extends ApiTestCase
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('192.0.2.160');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
 
         return $d;
     }

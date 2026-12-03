@@ -24,7 +24,12 @@ final class StaffAuth
     public const SESSION_KEY = 'staff';
     private const PIN_MAX = 5;
     private const PIN_WINDOW = 300;
-    private const PIN_LOCK = 300;
+    /**
+     * Sprint 18 (B3): blokkade na 5 foute PIN's, langer bij elke volgende blokkade binnen 24 uur:
+     * 5 minuten, 30 minuten, daarna 4 uur. Vanaf de derde krijgt de eigenaar een e-mail.
+     */
+    public const PIN_LOCK_STEPS = [300, 1800, 14400];
+    public const PIN_MAIL_FROM_LOCK = 3;
     /** Laatste activiteit hooguit om de 5 seconden wegschrijven. */
     private const TOUCH_INTERVAL = 5;
 
@@ -36,6 +41,8 @@ final class StaffAuth
         private AuditLogger $audit,
         private SessionManager $session,
         private ClockInterface $clock,
+        private ?\App\Core\Database\Database $db = null,
+        private ?\App\Services\Mail\MailQueue $mail = null,
     ) {
     }
 
@@ -58,7 +65,7 @@ final class StaffAuth
     }
 
     /** @return array{id: int, display_name: string, permissions: list<string>} */
-    public function login(array $device, int $userId, string $pin): array
+    public function login(array $device, int $userId, string $pin, ?string $newPin = null): array
     {
         $key = 'pin:' . $device['id'] . ':' . $userId;
         $locked = $this->limiter->lockedFor($key);
@@ -81,13 +88,33 @@ final class StaffAuth
         }
 
         if (!$valid) {
-            $nowLocked = $this->limiter->hit($key, self::PIN_MAX, self::PIN_WINDOW, self::PIN_LOCK);
-            $this->audit->record($orgId, $nowLocked ? 'auth.pin.locked' : 'auth.pin.failed', $device['location_id'], null, $device['id'], 'user', $user !== null ? $userId : null);
+            $earlier = $this->recentLocks($orgId, $userId);
+            $lock = self::PIN_LOCK_STEPS[min($earlier, count(self::PIN_LOCK_STEPS) - 1)];
+            $nowLocked = $this->limiter->hit($key, self::PIN_MAX, self::PIN_WINDOW, $lock);
+            $this->audit->record($orgId, $nowLocked ? 'auth.pin.locked' : 'auth.pin.failed', $device['location_id'], null, $device['id'], 'user', $user !== null ? $userId : null,
+                $nowLocked ? ['lock_seconds' => $lock, 'lock_number' => $earlier + 1] : []);
+            if ($nowLocked && $user !== null && $earlier + 1 >= self::PIN_MAIL_FROM_LOCK) {
+                $this->mailOwners($device, $user, $earlier + 1, $lock);
+            }
             throw new HttpException(401, 'invalid_credentials', 'Onjuiste PIN.');
         }
 
         $this->limiter->clear($key);
-        if ($this->pins->needsRehash((string) $user['pin_hash'])) {
+
+        // Sprint 18 (B3): eigenaars en managers hebben een PIN van 6 cijfers. Een kortere PIN werkt
+        // nog één keer: om hem te vervangen (in dezelfde aanvraag, met new_pin).
+        $elevated = $this->isElevated($orgId, $userId);
+        if ($elevated && strlen($pin) < PinHasher::ELEVATED_LENGTH || $newPin !== null) {
+            if ($newPin === null) {
+                throw HttpException::conflict('pin_change_required', 'Kies een nieuwe PIN van 6 cijfers: eigenaars en managers gebruiken voortaan een langere PIN.');
+            }
+            PinHasher::assertAcceptableFor($newPin, $elevated, 'new_pin');
+            if (hash_equals($pin, $newPin)) {
+                throw \App\Core\Http\ValidationException::field('new_pin', 'Kies een andere PIN dan de huidige.');
+            }
+            $this->users->setPinHash($orgId, $userId, $this->pins->hash($newPin), false);
+            $this->audit->record($orgId, 'user.pin.changed', $device['location_id'], $userId, $device['id'], 'user', $userId);
+        } elseif ($this->pins->needsRehash((string) $user['pin_hash'])) {
             $this->users->setPinHash($orgId, $userId, $this->pins->hash($pin), false);
         }
 
@@ -143,6 +170,88 @@ final class StaffAuth
         }
 
         return ['id' => (int) $user['id'], 'display_name' => (string) $user['display_name'], 'permissions' => $permissions];
+    }
+
+    /** Eigenaar of manager in minstens één vestiging. */
+    public function isElevated(int $orgId, int $userId): bool
+    {
+        foreach ($this->access->locationsForUser($orgId, $userId) as $location) {
+            if (in_array($location['role_code'], PinHasher::ELEVATED_ROLES, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Aantal PIN-blokkades van deze medewerker in de laatste 24 uur (sinds de laatste opheffing). */
+    public function recentLocks(int $orgId, int $userId): int
+    {
+        if ($this->db === null) {
+            return 0;
+        }
+        $since = \App\Core\Clock\SystemClock::toDb($this->clock->now()->modify('-1 day'));
+        $unlocked = $this->db->query(
+            "SELECT MAX(occurred_at) FROM POS_audit_log WHERE subject_type = 'user' AND subject_id = ? AND organization_id = ? AND action = 'auth.pin.unlocked' AND occurred_at >= ?",
+            [$userId, $orgId, $since],
+        )->fetchColumn();
+
+        return (int) $this->db->query(
+            "SELECT COUNT(*) FROM POS_audit_log WHERE subject_type = 'user' AND subject_id = ? AND organization_id = ? AND action = 'auth.pin.locked' AND occurred_at >= ?",
+            [$userId, $orgId, is_string($unlocked) && $unlocked > $since ? $unlocked : $since],
+        )->fetchColumn();
+    }
+
+    /**
+     * Sprint 18 (B3): blokkade opheffen (Beheer → Personeel) op alle toestellen van de organisatie.
+     * De teller voor de langere blokkades begint opnieuw.
+     */
+    public function unlock(int $orgId, int $userId, int $actorUserId): void
+    {
+        if ($this->db !== null) {
+            foreach ($this->db->query('SELECT id FROM POS_devices WHERE organization_id = ?', [$orgId])->fetchAll(\PDO::FETCH_COLUMN) as $deviceId) {
+                $this->limiter->clear('pin:' . (int) $deviceId . ':' . $userId);
+            }
+        }
+        $this->audit->record($orgId, 'auth.pin.unlocked', null, $actorUserId, null, 'user', $userId);
+    }
+
+    /** Is deze medewerker nu op een toestel geblokkeerd? @return int resterende seconden (hoogste) */
+    public function lockedSeconds(int $orgId, int $userId): int
+    {
+        $max = 0;
+        if ($this->db !== null) {
+            foreach ($this->db->query('SELECT id FROM POS_devices WHERE organization_id = ?', [$orgId])->fetchAll(\PDO::FETCH_COLUMN) as $deviceId) {
+                $max = max($max, $this->limiter->lockedFor('pin:' . (int) $deviceId . ':' . $userId));
+            }
+        }
+
+        return $max;
+    }
+
+    /** @param array<string, mixed> $device @param array<string, mixed> $user */
+    private function mailOwners(array $device, array $user, int $number, int $lockSeconds): void
+    {
+        if ($this->db === null || $this->mail === null) {
+            return;
+        }
+        $orgId = (int) $device['organization_id'];
+        $emails = $this->db->query(
+            "SELECT DISTINCT u.email FROM POS_users u
+               JOIN POS_user_location_roles ulr ON ulr.organization_id = u.organization_id AND ulr.user_id = u.id
+               JOIN POS_roles r ON r.organization_id = ulr.organization_id AND r.id = ulr.role_id AND r.code = 'owner'
+              WHERE u.organization_id = ? AND u.status = 'active' AND u.email IS NOT NULL",
+            [$orgId],
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $hours = $lockSeconds >= 3600 ? intdiv($lockSeconds, 3600) . ' uur' : intdiv($lockSeconds, 60) . ' minuten';
+        $body = "Hallo,\n\nOp het toestel \"" . $device['name'] . "\" werd vandaag voor de {$number}e keer vijf keer een foute PIN ingegeven voor "
+            . $user['display_name'] . ". Die medewerker kan daar nu $hours niet aanmelden.\n\n"
+            . "Was dat de medewerker zelf (PIN vergeten)? Stel dan een nieuwe PIN in via Beheer → Personeel; daar kun je de blokkade ook opheffen.\n"
+            . "Was het niemand van jullie? Dan probeert iemand een PIN te raden. Kijk wie aan het toestel kan, en stel voor de zekerheid een nieuwe PIN in.\n\n"
+            . "Dit is een automatisch bericht van HorecaPOS.\n";
+        foreach ($emails as $email) {
+            $this->mail->enqueue($orgId, (string) $email, 'HorecaPOS: herhaaldelijk een foute PIN', $body);
+        }
     }
 
     public function lock(array $device): void

@@ -172,14 +172,14 @@ final class UsersApiTest extends ApiTestCase
         $o = $this->bootstrapOrganization();
         $owner = $this->login('eigenaar@example.test');
         $owner->json('POST', '/api/v1/users', [
-            'display_name' => 'Geheim', 'email' => 'geheim@example.test', 'password' => 'Super-Geheim-Wachtwoord-77', 'pin' => '4826',
+            'display_name' => 'Geheim', 'email' => 'geheim@example.test', 'password' => 'Super-Geheim-Wachtwoord-77', 'pin' => '482613',
             'roles' => [['location_id' => $o['location'], 'role_id' => $this->roleId($o['org'], 'manager')]],
         ]);
         self::assertSame(201, $owner->status());
         $this->login('eigenaar@example.test', 'Verkeerd-Wachtwoord-88');
 
         $dump = json_encode($this->db->query('SELECT * FROM POS_audit_log')->fetchAll());
-        foreach (['Super-Geheim-Wachtwoord-77', '4826', 'Verkeerd-Wachtwoord-88', self::PASSWORD, 'geheim@example.test'] as $secret) {
+        foreach (['Super-Geheim-Wachtwoord-77', '482613', 'Verkeerd-Wachtwoord-88', self::PASSWORD, 'geheim@example.test'] as $secret) {
             self::assertStringNotContainsString($secret, (string) $dump, $secret);
         }
         foreach ([self::PASSWORD, 'Super-Geheim-Wachtwoord-77', 'Verkeerd-Wachtwoord-88'] as $secret) {

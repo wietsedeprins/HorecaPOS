@@ -59,6 +59,23 @@ final class PinHasher
         }
     }
 
+    /** Sprint 18 (B3): rollen die een PIN van 6 cijfers moeten hebben. */
+    public const ELEVATED_ROLES = ['owner', 'manager'];
+    public const ELEVATED_LENGTH = 6;
+
+    /**
+     * Zoals assertAcceptable(); voor eigenaars en managers ook precies 6 cijfers.
+     *
+     * @throws ValidationException
+     */
+    public static function assertAcceptableFor(string $pin, bool $elevated, string $field = 'pin'): void
+    {
+        self::assertAcceptable($pin, $field);
+        if ($elevated && strlen($pin) < self::ELEVATED_LENGTH) {
+            throw ValidationException::field($field, 'Eigenaars en managers gebruiken een PIN van 6 cijfers.');
+        }
+    }
+
     private function pepper(string $pin): string
     {
         return hash_hmac('sha256', $pin, $this->key());

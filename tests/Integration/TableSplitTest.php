@@ -41,7 +41,7 @@ final class TableSplitTest extends ApiTestCase
         $this->ids['t5'] = (int) $tables['5'];
         $this->ids['t6'] = (int) $tables['6'];
         $this->db->query('UPDATE POS_tables SET seats = 2 WHERE id = ?', [$this->ids['t6']]);
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Mia', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Mia', null, '593712');
     }
 
     private function device(): TestClient
@@ -49,7 +49,7 @@ final class TableSplitTest extends ApiTestCase
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('192.0.2.141');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
         $d->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
 
         return $d;

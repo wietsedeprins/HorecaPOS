@@ -25,8 +25,8 @@ $email = mb_strtolower(Prompt::ask('E-mailadres'));
 $password = Prompt::secret('Nieuw wachtwoord (min. ' . UserService::MIN_PASSWORD_LENGTH . ' tekens)');
 $repeat = Prompt::secret('Herhaal wachtwoord');
 
-if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($password) < UserService::MIN_PASSWORD_LENGTH || !hash_equals($password, $repeat)) {
-    Prompt::info('FOUT: ongeldig e-mailadres, wachtwoord te kort of wachtwoorden verschillen.');
+if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || App\Services\Security\PasswordPolicy::problem($password) !== null || !hash_equals($password, $repeat)) {
+    Prompt::info('FOUT: ongeldig e-mailadres, wachtwoord te kort of te vaak gebruikt of wachtwoorden verschillen.');
     exit(1);
 }
 

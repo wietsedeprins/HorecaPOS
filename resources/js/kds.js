@@ -157,7 +157,11 @@
                 renderStaff();
                 $('[data-bind="login"]').hidden = true;
                 if (afterLogin) { var f = afterLogin; afterLogin = null; f(); }
-            }, function (err) { api.message($('[data-bind="login-message"]'), api.errorText(err)); });
+            }, function (err) {
+                // Sprint 18: een nieuwe PIN van 6 cijfers kiezen gebeurt op de kassa.
+                api.message($('[data-bind="login-message"]'), err && err.code === 'pin_change_required'
+                    ? 'Je PIN moet 6 cijfers worden. Meld één keer aan op een kassa of tablet om een nieuwe te kiezen.' : api.errorText(err));
+            });
         } else if (state.pin.length < 6) { state.pin += k; }
         $('[data-bind="pin-dots"]').textContent = state.pin.replace(/./g, '●') || ' ';
     }
