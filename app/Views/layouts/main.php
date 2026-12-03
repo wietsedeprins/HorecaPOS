@@ -8,7 +8,7 @@
 $scripts = $scripts ?? ['app.js'];
 ?>
 <!doctype html>
-<html lang="nl-BE">
+<html lang="<?= $e($htmlLang ?? 'nl-BE') ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,6 +26,10 @@ $scripts = $scripts ?? ['app.js'];
     <link rel="apple-touch-icon" href="<?= $e($asset('app/apple-touch-icon.png')) ?>">
     <title><?= $e(isset($pageTitle) ? $pageTitle . ' · ' . $appName : $appName) ?></title>
     <link rel="stylesheet" href="<?= $e($asset('css/app.css')) ?>">
+<?php foreach (($styles ?? []) as $style): ?>    <link rel="stylesheet" href="<?= $e($asset('css/' . $style)) ?>">
+<?php endforeach; ?>
+<?php foreach (($alternates ?? []) as $hl => $href): ?>    <link rel="alternate" hreflang="<?= $e($hl) ?>" href="<?= $e($href) ?>">
+<?php endforeach; ?>
 </head>
 <body data-base-path="<?= $e($basePath) ?>"<?= isset($bodyClass) ? ' class="' . $e($bodyClass) . '"' : '' ?>>
 <?= $content ?>

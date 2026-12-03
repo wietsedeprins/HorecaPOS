@@ -24,4 +24,6 @@ return [
     'Members',
     'Billing',
     'Platform',
+    'Qr',
+    'Hardware',
 ];

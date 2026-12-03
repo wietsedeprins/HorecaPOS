@@ -45,7 +45,8 @@ final class InvoiceService
     }
 
     /** Factuur voor een betaalde Mollie-betaling; null als facturen uit staan. Twee keer = dezelfde factuur. */
-    public function forPayment(int $org, string $molliePaymentId, int $totalCents, ?DateTimeImmutable $from, ?DateTimeImmutable $to): ?int
+    /** @param list<array{description: string, amount_cents: int}> $parts onderdelen (Sprint 14: abonnement en module) */
+    public function forPayment(int $org, string $molliePaymentId, int $totalCents, ?DateTimeImmutable $from, ?DateTimeImmutable $to, array $parts = []): ?int
     {
         if (!$this->enabled() || $totalCents <= 0) {
             return null;
@@ -55,8 +56,53 @@ final class InvoiceService
             return (int) $existing;
         }
         $period = $from !== null && $to !== null ? ' (' . $from->format('d/m/Y') . ' – ' . $to->modify('-1 day')->format('d/m/Y') . ')' : '';
-        $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, 'Abonnement HorecaPOS, 1 maand' . $period,
-            $from?->format('Y-m-d'), $to?->modify('-1 day')->format('Y-m-d'), $this->customer($org), null);
+        $description = 'Abonnement HorecaPOS, 1 maand' . $period;
+        $id = $this->db->transaction(function () use ($org, $molliePaymentId, $totalCents, $description, $from, $to, $parts, $period): int {
+            $id = $this->issue($org, 'invoice', null, $molliePaymentId, $totalCents, $description,
+                $from?->format('Y-m-d'), $to?->modify('-1 day')->format('Y-m-d'), $this->customer($org), null);
+            // Meerdere onderdelen (extra vestigingen, QR-module): één factuurregel per onderdeel (incl. btw).
+            if (count($parts) > 1) {
+                foreach ($parts as $p) {
+                    $this->db->query('INSERT INTO POS_invoice_lines (invoice_id, description, quantity, unit_price_cents, total_cents) VALUES (?, ?, 1, ?, ?)',
+                        [$id, mb_substr($p['description'] . ', 1 maand' . $period, 0, 200), $p['amount_cents'], $p['amount_cents']]);
+                }
+            }
+
+            return $id;
+        });
+        $this->audit->record($org, 'billing.invoiced', null, null, null, 'invoice', $id);
+        $this->send($id);
+
+        return $id;
+    }
+
+    /**
+     * Sprint 16: factuur met echte regels (hardware: verkoop, huur, schadevergoeding). Bedragen
+     * incl. btw. Null als facturen uit staan (verkopersgegevens niet ingevuld). Twee keer = dezelfde.
+     *
+     * @param list<array{description: string, quantity: int, unit_price_cents: int}> $lines
+     */
+    public function withLines(int $org, ?string $molliePaymentId, string $description, array $lines): ?int
+    {
+        if (!$this->enabled() || $lines === []) {
+            return null;
+        }
+        if ($molliePaymentId !== null) {
+            $existing = $this->db->query('SELECT id FROM POS_invoices WHERE mollie_payment_id = ?', [$molliePaymentId])->fetchColumn();
+            if ($existing !== false) {
+                return (int) $existing;
+            }
+        }
+        $total = array_sum(array_map(static fn (array $l): int => $l['quantity'] * $l['unit_price_cents'], $lines));
+        $id = $this->db->transaction(function () use ($org, $molliePaymentId, $description, $lines, $total): int {
+            $id = $this->issue($org, 'invoice', null, $molliePaymentId, $total, $description, null, null, $this->customer($org), null);
+            foreach ($lines as $l) {
+                $this->db->query('INSERT INTO POS_invoice_lines (invoice_id, description, quantity, unit_price_cents, total_cents) VALUES (?, ?, ?, ?, ?)',
+                    [$id, mb_substr($l['description'], 0, 200), $l['quantity'], $l['unit_price_cents'], $l['quantity'] * $l['unit_price_cents']]);
+            }
+
+            return $id;
+        });
         $this->audit->record($org, 'billing.invoiced', null, null, null, 'invoice', $id);
         $this->send($id);
 
@@ -110,6 +156,10 @@ final class InvoiceService
             'net_cents' => (int) $inv['net_cents'], 'vat_cents' => (int) $inv['vat_cents'], 'total_cents' => (int) $inv['total_cents'],
             'note' => $inv['note'], 'paid' => $inv['mollie_payment_id'] !== null,
             'credited_by' => $credited === false ? null : $credited, 'credits' => $credits === false ? null : $credits,
+            // Sprint 16: regels (hardware); leeg = één omschrijving (abonnement).
+            'lines' => array_map(static fn (array $l): array => ['description' => $l['description'], 'quantity' => (int) $l['quantity'],
+                'unit_price_cents' => (int) $l['unit_price_cents'], 'total_cents' => (int) $l['total_cents']],
+                $this->db->query('SELECT * FROM POS_invoice_lines WHERE invoice_id = ? ORDER BY id', [$inv['id']])->fetchAll()),
         ];
     }
 
@@ -137,7 +187,7 @@ final class InvoiceService
         $lines = ["\xEF\xBB\xBF" . 'Nummer;Soort;Datum;Klant;Ondernemingsnummer;Btw-nummer;Omschrijving;Maatstaf;Btw;Totaal;Btw-regeling;Krediteert'];
         foreach ($this->forQuarter($year, $quarter) as $i) {
             $cells = [$i['number'], $i['kind'] === 'invoice' ? 'factuur' : 'creditnota', substr((string) $i['issued_at'], 0, 10), $i['customer']['name'] ?? '',
-                $i['customer']['company_number'] ?? '', $i['customer']['vat_number'] ?? '', $i['description'], $eur($i['net_cents']), $eur($i['vat_cents']),
+                $i['customer']['company_number'] ?? '', $i['customer']['vat_number'] ?? '', str_replace("\n", ' + ', (string) $i['description']), $eur($i['net_cents']), $eur($i['vat_cents']),
                 $eur($i['total_cents']), $i['vat_mode'] === 'liable' ? '21%' : 'vrijgesteld', $i['credits'] ?? ''];
             $lines[] = implode(';', array_map(static function (string $v): string {
                 $v = preg_match('/^[=+\-@]/', $v) === 1 && !is_numeric(str_replace(',', '.', $v)) ? "'" . $v : $v; // geen formules in Excel

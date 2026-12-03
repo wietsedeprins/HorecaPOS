@@ -45,13 +45,27 @@
 
         var t = el('table', null, 'table invoice-lines');
         var hr = el('tr');
-        ['Omschrijving', 'Bedrag'].forEach(function (h) { hr.appendChild(el('th', h)); });
+        var withLines = i.lines && i.lines.length;
+        (withLines ? ['Omschrijving', 'Aantal', 'Prijs', 'Bedrag'] : ['Omschrijving', 'Bedrag']).forEach(function (h) { hr.appendChild(el('th', h)); });
         t.appendChild(el('thead')).appendChild(hr);
         var tb = el('tbody');
-        var r = el('tr');
-        r.appendChild(el('td', i.description));
-        r.appendChild(el('td', eur(i.vat_mode === 'liable' ? i.net_cents : i.total_cents), 'num'));
-        tb.appendChild(r);
+        if (withLines) {
+            // Sprint 16: regels (hardware), bedragen incl. btw.
+            i.lines.forEach(function (l) {
+                var lr = el('tr');
+                lr.appendChild(el('td', l.description));
+                lr.appendChild(el('td', String(l.quantity), 'num'));
+                lr.appendChild(el('td', eur(l.unit_price_cents), 'num'));
+                lr.appendChild(el('td', eur(l.total_cents), 'num'));
+                tb.appendChild(lr);
+            });
+            if (i.vat_mode === 'liable') { tb.appendChild(el('tr')).appendChild(el('td', 'Bedragen incl. btw.', 'muted small')); }
+        } else {
+            var r = el('tr');
+            r.appendChild(el('td', i.description));
+            r.appendChild(el('td', eur(i.vat_mode === 'liable' ? i.net_cents : i.total_cents), 'num'));
+            tb.appendChild(r);
+        }
         t.appendChild(tb);
         box.appendChild(t);
 

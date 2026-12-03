@@ -17,6 +17,7 @@ DirectoryIndex index.php
 </IfModule>
 
 AddType application/manifest+json .webmanifest
+AddType font/woff2 .woff2
 
 # Security headers voor statische bestanden. PHP-responses krijgen ze via
 # SecurityHeadersMiddleware (hier niet dupliceren: dubbele headers kunnen ongeldig worden).

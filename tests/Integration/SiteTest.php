@@ -33,7 +33,14 @@ final class SiteTest extends ApiTestCase
         self::assertStringNotContainsString('href="/aanmelden"', $html, 'Zelf aanmelden staat uit');
         self::assertStringContainsString('href="/beheer"', $html);
         self::assertStringContainsString('href="/juridisch/privacy"', $html);
-        self::assertStringNotContainsString('<script', $html, 'Geen scripts op de startpagina');
+        // Sprint 15: één eigen script (mini-demo) en eigen lettertypes; niets van externe diensten.
+        preg_match_all('/<script[^>]*src="([^"]+)"/', $html, $scripts);
+        self::assertSame(['site.js'], array_map(static fn (string $s): string => basename((string) parse_url($s, PHP_URL_PATH)), $scripts[1]));
+        self::assertDoesNotMatchRegularExpression('#(src|href)="https?://(?!localhost)#', $html, 'Geen externe bronnen (ook geen Google Fonts)');
+        self::assertStringContainsString('<html lang="nl-BE">', $html);
+        self::assertStringContainsString('data-bind="demo"', $html, 'Mini-demo');
+        self::assertStringContainsString('<details class="s-qa">', $html, 'Veelgestelde vragen');
+        self::assertStringNotContainsString('s-quote', $html, 'Geen getuigenis zonder echte tekst in .env');
         self::assertSame("User-agent: *\nDisallow: /\n", $this->get('/robots.txt'));
 
         $this->appConfig = ['saas.site_public' => true, 'saas.signup_enabled' => true, 'saas.price_cents' => 2500];
@@ -43,6 +50,21 @@ final class SiteTest extends ApiTestCase
         self::assertStringContainsString('€ 25,00', $html, 'Prijs uit de configuratie');
         self::assertStringContainsString("Disallow: /\n", $this->get('/robots.txt'));
         self::assertStringContainsString('Allow: /help', $this->get('/robots.txt'));
+        self::assertStringContainsString('Allow: /fr$', $this->get('/robots.txt'));
+
+        // Sprint 15: Frans en Engels, met hreflang; getuigenis alleen als ze ingevuld is; seizoen.
+        $this->appConfig += ['app.url' => 'https://app.example.test', 'saas.testimonial' => ['quote' => 'Op de fuif ging alles vlot.', 'name' => 'An', 'org' => 'VC Test']];
+        $fr = $this->get('/fr');
+        self::assertStringContainsString('<html lang="fr-BE">', $fr);
+        self::assertStringContainsString('Moins de tracas au bar', $fr);
+        self::assertStringContainsString('<link rel="alternate" hreflang="en" href="https://app.example.test/en">', $fr);
+        $en = $this->get('/en');
+        self::assertStringContainsString('Less hassle behind the bar', $en);
+        self::assertStringContainsString('Op de fuif ging alles vlot.', $en);
+        self::assertStringContainsString('An, VC Test', $en);
+        self::assertStringContainsString('season-zomer', $this->get('/?seizoen=zomer'));
+        self::assertStringNotContainsString('season-', $this->get('/?seizoen=geen'));
+        self::assertStringNotContainsString('season-', $this->get('/?seizoen=<script>'));
         // Beheer en kassa blijven onvindbaar.
         self::assertStringContainsString('noindex, nofollow', $this->get('/beheer'));
     }
@@ -51,7 +73,7 @@ final class SiteTest extends ApiTestCase
     {
         $root = dirname(__DIR__, 2);
         $articles = HelpController::articles($root);
-        self::assertCount(10, $articles);
+        self::assertCount(13, $articles); // Sprint 14: + QR-bestellen en tafels splitsen; Sprint 16: + hardware; Sprint 17: + vestigingen
         $html = $this->get('/help');
         self::assertSame(200, $this->status);
         foreach ($articles as $a) {

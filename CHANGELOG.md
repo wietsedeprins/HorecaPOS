@@ -5,6 +5,117 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 17: meerdere vestigingen
+- Keuze uitbater: € 10/maand per extra vestiging, vanaf de volgende betaling (geen pro rata);
+  QR-module per vestiging; niet gratis tijdens de proef (één vestiging); leden en drankkaarten
+  gedeeld; hoogstens 10 vestigingen.
+- Migratie `2026_12_05_000001`: `POS_subscriptions.location_price_cents` (standaard 1000),
+  `locations_complimentary`, `max_locations`; `POS_locations.closed_at`.
+- **Beheer → Instellingen → Vestigingen** (eigenaar):
+  - toevoegen, met de nieuwe maandprijs vooraf getoond en bevestigd (de server weigert zonder
+    bevestiging van het juiste bedrag); de eigenaar wordt er eigenaar, er komt een zaal "Zaal";
+  - wijzigen;
+  - sluiten (naam typen; niet met open kassalade of bestelling; toestellen ingetrokken, QR uit;
+    daarna alleen lezen: rapporten, journaal, audit-log);
+  - heropenen; verwijderen alleen zonder historiek, toestellen of printers.
+- **Abonnement**: maandprijs = abonnement + extra vestigingen + QR-module × vestigingen met QR.
+  Elke wijziging werkt het Mollie-abonnement bij (vanaf de volgende betaling) en stuurt een e-mail
+  met de nieuwe maandprijs. Het scherm Abonnement toont de opbouw.
+- **Facturen** met meerdere onderdelen krijgen echte factuurregels (één per onderdeel). Opgelost:
+  met drie onderdelen werd de omschrijving te lang en mislukte de factuur.
+- **Team → Personeel → Rollen**: per vestiging een rol of "geen toegang".
+- **Rapporten → "Alle vestigingen (samen)"**: omzet per vestiging en totaal (ook gesloten
+  vestigingen), met CSV. Kassa (X/Z), journaal en archief blijven per vestiging.
+- **Platformbeheer**: kolom Vestigingen en knop "Vestigingen" (toeslag, gratis, maximum).
+- Help: nieuw artikel "Meerdere vestigingen".
+
+### Sprint 16: hardware en printen zonder pc
+- Keuze uitbater: aanraden (A), kopen (B) en huren (C) samen; geen vaste webwinkel (algemeen
+  linkveld); huren van **donderdag tot maandag**; via de website alleen een **aanvraag**; alleen
+  **Epson** Server Direct Print (geen Star); de echte printertest doet de uitbater zelf.
+- Migratie `2026_12_04_000001`: `POS_hw_products` (met startcatalogus van 15 toestellen, allemaal
+  "compatibel" tot ze echt getest zijn), `POS_hw_bundles`, `POS_hw_bundle_items`, `POS_hw_units`,
+  `POS_hw_orders`, `POS_hw_order_lines`, `POS_hw_rentals`, `POS_hw_rental_units`,
+  `POS_hw_requests`, `POS_invoice_lines`; `POS_printers.driver` krijgt `epson_sdp`, `address` mag
+  leeg zijn, nieuwe kolom `sdp_token_hash`.
+- **Printen zonder pc** (Epson Server Direct Print, bv. TM-m30III): de printer haalt de bonnen zelf
+  op via een geheim adres (alleen de SHA-256 bewaard); zelfde wachtrij, opnieuw proberen en
+  reserveprinter als de print-bridge. Beheer → Printers: keuze "via pc" of "zonder pc", het adres
+  één keer getoond, knop "Nieuwe sleutel".
+- **Beheer → Toestellen → Hardware**: advies op maat (uit de huidige instellingen: geen printer,
+  printer via pc, afdeling zonder printer of scherm, geen betaalterminal, leden, QR-bestellen,
+  evenement binnen 30 dagen), catalogus met labels getest/compatibel/niet ondersteund en
+  partnerlinks (`rel="sponsored"`, met uitleg), kopen en huren, "Mijn bestellingen en huur".
+- **Kopen** (`HARDWARE_SALES_ENABLED`, standaard uit): pakketten, afhalen of verzenden, betalen via
+  Mollie, factuur met regels, e-mails; platformbeheer zet "verzonden/klaar" en "geleverd";
+  annuleren vóór verzending met terugbetaling en creditnota.
+- **Huren** (`HARDWARE_RENTAL_ENABLED`, standaard uit): donderdag tot maandag, beschikbaarheid per
+  stuk (serienummer, nooit dubbel verhuurd), reservering vervalt na een uur zonder betaling, huur +
+  borg + verzending in één betaling (factuur zonder de borg), bij "meegegeven" worden de printers
+  zonder pc klaargezet bij de vereniging, herinnering de dag voor het terugbrengen, afsluiten met
+  borg terug min schade (aparte schadefactuur) en de huurprinters uitgeschakeld.
+- **Website `/hardware`** (ook `/fr/hardware`, `/en/hardware`): catalogus, pakketten, keuzehulp
+  "Welke hardware heb ik nodig?" en een aanvraagformulier zonder account (honeypot, 5 per uur per
+  IP, ingekort IP-adres, na een jaar gewist, e-mail naar platformbeheer).
+- **Platformbeheer → Hardware**: aanvragen, bestellingen, verhuur, catalogus (met foto tot 500 kB,
+  in de databank), pakketten en voorraad.
+- `scripts/pi-setup.sh`: print-bridge als dienst op een Raspberry Pi.
+- Help: nieuw artikel "Hardware"; "Printer" uitgebreid met "zonder pc" en de Raspberry Pi.
+- Test hersteld: `QrOrderingTest`/`QrPointTest` controleerden "niet leesbaar bewaard" met
+  `LIKE 'T%'`, wat soms toevallig faalde (versleutelde base64 kan met T beginnen); nu exact.
+
+### Verbeterd: verlopen sessie in Beheer en platformbeheer
+- Gemeld door de uitbater: na het verlopen van de sessie kon je in Beheer nog door de menu's en
+  oude gegevens bladeren (de server weigerde wel elke aanvraag).
+- Nu: krijgt het scherm "niet aangemeld" (401) terug, dan wordt de pagina meteen leeggemaakt en
+  verschijnt het aanmeldscherm met "Je sessie is verlopen". Daarnaast meldt Beheer zich zelf af
+  na 30 minuten zonder activiteit of na 12 uur (tijden van de server, via `/api/v1/auth/me`),
+  ook op de server. Hetzelfde voor platformbeheer.
+
+### Sprint 15 (deel A): QR-bestellen zonder tafel
+- Migratie `2026_12_03_000001`: `POS_qr_points` (naam, vestiging, code, aan/uit, eventueel
+  evenement); `POS_guest_orders` hoort bij een tafel óf een QR-punt, met de voornaam van de gast.
+- Beheer → Verkoop → QR-bestellen → **QR-punten zonder tafel**: bv. "Toog" of "Feesttent", altijd
+  of alleen tijdens een evenement; aan/uit, nieuwe code; afdrukken als affiche.
+- Gast: geeft een voornaam, krijgt na bevestiging een bestelnummer en ziet "Klaar om af te
+  halen". Aan de kassa wordt het een toogbestelling met die naam.
+- Grenzen per toestel (één bestelling per 30 s per IP-adres aan een punt) in plaats van per tafel.
+
+### Sprint 15 (deel B): nieuwe startpagina
+- Keuze uitbater: richting C (rustig en modern) met ideeën 1, 2, 4, 6, 7, 8, 9, 10, Frans en
+  Engels, en een demovereniging.
+- Startpagina (`/`, `/fr`, `/en`, met hreflang): mini-demo van de kassa (tikken, ticket rekent
+  mee), "Scan mij" (QR-code naar de demotafel), in 3 stappen aan de slag (met tekeningen),
+  functies, prijs met de QR-module, veelgestelde vragen, getuigenis (alleen als
+  `SITE_TESTIMONIAL_QUOTE` ingevuld is), feestmodus (kerst, carnaval, zomer, nieuw clubjaar;
+  bekijken met `?seizoen=…`), donker thema volgens het toestel.
+- Lettertype Manrope zelf gehost (`resources/fonts`, OFL-licentie); de pagina laadt niets van
+  andere diensten.
+- **Demovereniging** (Platformbeheer → *Demovereniging aanmaken*): "Café De Proef (demo)", zonder
+  gebruikers; QR-bestellingen worden meteen bevestigd en na 20 seconden "klaar", zonder echte
+  bestelling; elke dag gewist (periodieke taak `demo.reset`).
+- Eerste installatie (gratis vereniging) krijgt ook de QR-module gratis.
+
+### Sprint 14: bestellen via QR en tafels splitsen
+- Voorstel S1–S10 goedgekeurd: module € 10/maand, Café De Hoek gratis, personeel bevestigt,
+  geen online betalen in deze sprint, naam per rekening, max. 4 delen per tafel.
+- Migratie `2026_12_02_000001`: `table_part` en `label` op `POS_orders` (max. 1 open
+  bestelling per tafel **en deel**), tafelnaam tot 40 tekens, QR-code per tafel, instellingen per
+  vestiging, `on_qr_menu` per product, `POS_guest_orders` en `POS_guest_order_lines`, de module
+  in `POS_subscriptions` (gratis voor wie al gratis was).
+- **Tafels splitsen** (S8): aan de kassa **Splitsen** → gekozen regels naar een nieuwe rekening
+  (5B, 5C, 5D) of naar een bestaand deel; afgerekende regels blijven staan. "5B" zolang de tafel
+  gesplitst is, ook op de keukenbon en het keukenscherm.
+- **Naam per rekening** (S9): knop **Naam** (bv. "Jan"), met aantal gasten; op tegel, keukenbon
+  en keukenscherm, niet op het ticket; 30 dagen na afrekenen gewist.
+- **Bestellen via QR** (S1–S5): QR-kaartjes per tafel (Beheer → Verkoop → QR-bestellen), een
+  bestelpagina voor de gast zonder account of cookies (menu, allergenen, mandje, status, rekening
+  van de tafel), aan de kassa een knop **QR** met teller: aanvaarden (naar keuken en bar) of
+  weigeren met reden; vervalt na 30 minuten; grenzen tegen misbruik.
+- **Module** (S6): Instellingen → Abonnement → **Module nemen/opzeggen**; Mollie-bedrag
+  aangepast; factuur met twee regels; platformbeheer "QR gratis aan/uit".
+- Hulpartikel "Bestellen via QR en tafels splitsen".
+
 ### Sprint 13: Beheer opruimen
 - Voorstel R1–R4 goedgekeurd: "Gang" blijft altijd zichtbaar; drankkaart en ledenbeheer staan
   standaard uit; verwijderen met geschiedenis = verbergen; nieuwe indeling van de tabbladen.

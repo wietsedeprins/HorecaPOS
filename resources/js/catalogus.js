@@ -244,6 +244,12 @@
         if (F.tokens) { club.appendChild(l1); }
         if (F.events) { club.appendChild(l2); }
         if (F.members) { club.appendChild(l3); }
+        // Sprint 14: zichtbaar op het QR-menu voor gasten (standaard aan).
+        var qrMenu = input('on_qr_menu', '', { type: 'checkbox' });
+        qrMenu.checked = p.on_qr_menu === undefined ? true : !!p.on_qr_menu;
+        var l4 = el('label', ' Op het QR-menu (gasten kunnen het zelf bestellen)', 'inline');
+        l4.insertBefore(qrMenu, l4.firstChild);
+        club.appendChild(l4);
         form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
@@ -331,7 +337,7 @@
                 category_id: parseInt(f.category_id.value, 10),
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
-                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked,
+                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked, on_qr_menu: qrMenu.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),

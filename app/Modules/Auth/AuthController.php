@@ -142,6 +142,7 @@ final class AuthController
                 'name' => $location['name'],
                 'role' => ['id' => $access['role_id'], 'code' => $access['role_code'], 'name' => $access['role_name']],
                 'permissions' => $access['permissions'],
+                'closed' => $access['closed'] ?? false,
             ];
         }
 
@@ -151,6 +152,8 @@ final class AuthController
             'organization' => ['id' => $ctx->organizationId, 'name' => $org['name'] ?? ''],
             'features' => $this->features->get($ctx->organizationId),
             'locations' => $locations,
+            // Verlopen sessie: Beheer meldt zich zelf af (geen oude gegevens op het scherm).
+            'session' => $this->session->timeouts(),
         ];
     }
 }

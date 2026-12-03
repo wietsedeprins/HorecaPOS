@@ -98,7 +98,7 @@ Het pakket laat één database toe: die is voor **productie**. Integratietests e
 draaien op een lokale MariaDB 10.11. Nieuwe migraties worden altijd eerst lokaal uitgevoerd
 (`php scripts/migrate.php up`) en getest vóór het script naar phpMyAdmin gaat.
 
-## Huidig schema (Sprint 1 t/m 13)
+## Huidig schema (Sprint 1 t/m 16)
 
 Volgens de goedgekeurde voorstellen `docs/datamodel/sprint-1-voorstel.md` (B1–B9) en
 `docs/datamodel/sprint-2-voorstel.md` (C1–C9), `docs/datamodel/sprint-3-voorstel.md` (D1–D12) en
@@ -155,6 +155,20 @@ Belangrijkste garanties (afgedwongen door de database, getest):
 
 Een uitgezette functie wist niets: de gegevens komen terug als ze weer aan gaat.
 
+### Sprint 14: delen van een tafel en bestellen via QR
+
+| Tabel / kolom | Betekenis |
+|---|---|
+| `POS_orders.table_part` (A–D), `label` | Deel van een gesplitste tafel en naam van de rekening (na 30 dagen gewist). Unieke sleutel `(open_table_id, table_part)`: max. 1 open bestelling per tafel en deel. |
+| `POS_tables.qr_token_hash`, `qr_token_encrypted`, `qr_enabled` | QR-code: SHA-256 om op te zoeken, versleuteld (app-sleutel) om opnieuw af te drukken; nooit in de export. |
+| `POS_locations.qr_*` | QR aan, bevestigen verplicht, alleen met open kassa, maximumbedrag. |
+| `POS_products.on_qr_menu` | Op het QR-menu (drankkaart en lidgeld nooit). |
+| `POS_guest_orders`, `POS_guest_order_lines` | QR-bestelling: status `pending`/`accepted`/`rejected`/`expired`, verwijzing naar bestelling en verzending, ingekort IP-adres (30 dagen). |
+| `POS_subscriptions.module_qr*` | Module genomen, bruikbaar tot (na opzeggen), prijs, gratis. |
+| `POS_qr_points` (Sprint 15) | QR-punt zonder tafel: naam, vestiging, code (hash + versleuteld), aan/uit, eventueel evenement. |
+| `POS_organizations.is_demo` (Sprint 15) | Demovereniging van de startpagina: geen gebruikers, QR-bestellingen gesimuleerd, dagelijks gewist. |
+| `POS_guest_orders.point_id`, `guest_name` (Sprint 15) | Een QR-bestelling hoort bij een tafel óf een punt (CHECK); voornaam om af te roepen, na 30 dagen gewist. |
+
 Eerste organisatie aanmaken: `php scripts/bootstrap-organization.php` (zie `DEPLOYMENT.md`).
 Wachtwoord vergeten zonder SSH: `php scripts/reset-password.php` → SQL voor phpMyAdmin.
 Alle gegenereerde scripts beginnen met `SET NAMES utf8mb4` en `SET time_zone = '+00:00'`, zodat
@@ -173,6 +187,34 @@ Ontwerpprincipes voor volgende sprints:
 - Financiële records zijn **append-only**; correcties via tegenboekingen (creditticket); hashketen in
   het financiële journaal (`POS_fiscal_journal`, Sprint 4).
 - Indexen op elke foreign key en op polling-cursors.
+
+### Sprint 16: hardware en printen zonder pc
+
+- Platformbreed (geen `organization_id`): `POS_hw_products` (catalogus, label, partnerlink, foto
+  als MEDIUMBLOB), `POS_hw_bundles` (`kind` sale/rental, prijs, borg, verzending),
+  `POS_hw_bundle_items`, `POS_hw_units` (stuk per serienummer, staat), `POS_hw_requests`
+  (aanvragen via de website; ingekort IP-adres; na een jaar gewist).
+- Per organisatie (samengestelde FK `(organization_id, id)`): `POS_hw_orders` +
+  `POS_hw_order_lines` (momentopname van naam en prijs), `POS_hw_rentals` (do → ma, status,
+  borg, schade, `checklist` en `prepared` als JSON) + `POS_hw_rental_units`. Mee in export en
+  verwijderen; een organisatie met een lopende bestelling of huur kan niet verwijderd worden.
+- `POS_invoice_lines`: echte factuurregels (hardware). Abonnementsfacturen blijven één omschrijving.
+- `POS_printers`: `driver` `bridge` of `epson_sdp`; `address` mag leeg zijn (zonder pc);
+  `sdp_token_hash` (uniek, nooit in de export).
+- Beschikbaarheid bij huren: de stuks worden met `SELECT … FOR UPDATE` vergrendeld, zodat twee
+  gelijktijdige boekingen nooit hetzelfde stuk krijgen.
+
+### Sprint 17: meerdere vestigingen
+
+- `POS_subscriptions`: `location_price_cents` (toeslag per extra actieve vestiging, incl. btw),
+  `locations_complimentary` (extra vestigingen gratis), `max_locations` (NULL = `MAX_LOCATIONS`,
+  standaard 10).
+- `POS_locations.closed_at`: een gesloten vestiging (`status = 'closed'`) blijft bestaan
+  (tickets, Z, journaal) en is alleen nog te lezen. De rechten in een gesloten vestiging worden
+  in `AccessRepository::locationsForUser` beperkt tot `backoffice.access`, `reports.view`,
+  `audit.view` en `organization.manage`.
+- Maandprijs = `price_cents` + (actieve vestigingen − 1) × `location_price_cents` +
+  `module_qr_price_cents` × max(1, actieve vestigingen met QR-bestellen) (als de module genomen is).
 
 ## Nulstelling na het proefdraaien (eenmalig)
 

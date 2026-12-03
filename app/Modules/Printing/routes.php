@@ -12,6 +12,8 @@ use App\Modules\Printing\PrintingController as P;
 
 return static function (Router $router): void {
     // Print-bridge (toestel zonder medewerker).
+    // Sprint 16: Epson Server Direct Print (de printer zelf, zonder sessie of cookies).
+    $router->post('/api/v1/print/sdp/{token:[A-Za-z0-9_-]+}', [P::class, 'directPrint']);
     $router->post('/api/v1/print/bridge/poll', [P::class, 'poll'], [ReadSession::class, CsrfMiddleware::class, Device::class]);
     $router->post('/api/v1/print/bridge/jobs/{id:\d+}/result', [P::class, 'result'], [ReadSession::class, CsrfMiddleware::class, Device::class]);
 
@@ -29,4 +31,5 @@ return static function (Router $router): void {
     $router->put('/api/v1/print-routes', [P::class, 'route'], $write);
     $router->post('/api/v1/printers/{id:\d+}/test', [P::class, 'test'], $write);
     $router->post('/api/v1/printers/{id:\d+}/retry', [P::class, 'adminRetry'], $write);
+    $router->post('/api/v1/printers/{id:\d+}/direct-token', [P::class, 'directToken'], $write);
 };

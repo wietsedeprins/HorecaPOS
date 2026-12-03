@@ -47,7 +47,7 @@ final class PrintRepository
     /** @param array<string, mixed> $p */
     public function savePrinter(int $org, ?int $id, array $p): int
     {
-        $cols = ['location_id', 'name', 'transport', 'address', 'bridge_device_id', 'paper_width_mm', 'has_cutter', 'has_drawer', 'fallback_printer_id', 'is_active'];
+        $cols = ['location_id', 'name', 'driver', 'transport', 'address', 'bridge_device_id', 'paper_width_mm', 'has_cutter', 'has_drawer', 'fallback_printer_id', 'is_active'];
         $values = array_map(static fn (string $c): mixed => is_bool($p[$c]) ? (int) $p[$c] : $p[$c], $cols);
         if ($id === null) {
             $this->db->query('INSERT INTO POS_printers (organization_id, ' . implode(', ', $cols) . ') VALUES (?' . str_repeat(', ?', count($cols)) . ')', array_merge([$org], $values));
@@ -57,6 +57,12 @@ final class PrintRepository
         $this->db->query('UPDATE POS_printers SET ' . implode(' = ?, ', $cols) . ' = ? WHERE organization_id = ? AND id = ?', array_merge($values, [$org, $id]));
 
         return $id;
+    }
+
+    /** Sprint 16: sleutel voor printen zonder pc (alleen de hash); null = geen sleutel meer. */
+    public function setDirectToken(int $org, int $printerId, ?string $hash): void
+    {
+        $this->db->query('UPDATE POS_printers SET sdp_token_hash = ? WHERE organization_id = ? AND id = ?', [$hash, $org, $printerId]);
     }
 
     public function markPrinter(int $org, int $printerId, bool $ok, ?string $error): void

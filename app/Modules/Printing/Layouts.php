@@ -195,7 +195,9 @@ final class Layouts
 
     private function where(array $s): string
     {
-        return $s['table'] !== null ? 'TAFEL ' . $s['table'] : ($s['order_type'] === 'take_away' ? 'MEENEMEN' : 'TOOG');
+        $where = $s['table'] !== null ? 'TAFEL ' . $s['table'] : ($s['order_type'] === 'take_away' ? 'MEENEMEN' : 'TOOG');
+
+        return ($s['label'] ?? null) !== null ? $where . ' · ' . $s['label'] : $where;
     }
 
     private function time(string $utc, string $format = 'H:i'): string

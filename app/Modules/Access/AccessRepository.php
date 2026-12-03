@@ -17,13 +17,16 @@ final class AccessRepository
      *
      * @return array<int, array{role_id: int, role_code: string, role_name: string, permissions: list<string>}>
      */
+    /** Sprint 17: wat in een gesloten vestiging nog mag (alleen lezen). */
+    public const CLOSED_LOCATION_PERMISSIONS = [Permission::BACKOFFICE_ACCESS, Permission::REPORTS_VIEW, Permission::AUDIT_VIEW, Permission::ORGANIZATION_MANAGE];
+
     public function locationsForUser(int $organizationId, int $userId): array
     {
         $rows = $this->db->query(
-            "SELECT ulr.location_id, r.id AS role_id, r.code, r.name, rp.permission
+            "SELECT ulr.location_id, r.id AS role_id, r.code, r.name, rp.permission, l.status AS location_status
                FROM POS_user_location_roles ulr
                JOIN POS_roles r ON r.organization_id = ulr.organization_id AND r.id = ulr.role_id
-               JOIN POS_locations l ON l.organization_id = ulr.organization_id AND l.id = ulr.location_id AND l.status = 'active'
+               JOIN POS_locations l ON l.organization_id = ulr.organization_id AND l.id = ulr.location_id
                LEFT JOIN POS_role_permissions rp ON rp.role_id = r.id
               WHERE ulr.organization_id = ? AND ulr.user_id = ?",
             [$organizationId, $userId],
@@ -37,7 +40,12 @@ final class AccessRepository
                 'role_code' => (string) $row['code'],
                 'role_name' => (string) $row['name'],
                 'permissions' => [],
+                'closed' => $row['location_status'] !== 'active',
             ];
+            // Sprint 17: een gesloten vestiging is alleen nog te lezen (rapporten, journaal, audit-log).
+            if ($row['location_status'] !== 'active' && !in_array((string) $row['permission'], self::CLOSED_LOCATION_PERMISSIONS, true)) {
+                continue;
+            }
             if ($row['permission'] !== null && Permission::exists((string) $row['permission'])) {
                 $result[$locationId]['permissions'][] = (string) $row['permission'];
             }

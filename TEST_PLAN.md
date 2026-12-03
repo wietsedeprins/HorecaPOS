@@ -78,6 +78,120 @@ gesimuleerde 429's: geen foutmelding op de tablet, KDS herstelt zelf). Nieuwe me
 de profielen `realistisch` en `stappen` (script getest tegen een nagebootste limiet van 3/s:
 stappen 1–2/s zonder weigeringen, 4/s 30%, 8/s 65%).
 
+## Verbetering: verlopen sessie in Beheer
+
+**PHPUnit**: 274 tests geslaagd (PHP 8.3); `AuthApiTest` controleert de sessietijden in
+`/api/v1/auth/me` en de code `unauthenticated` na 30 minuten.
+
+**Browsertest**: (a) sessie op de server weg → bij de volgende klik het aanmeldscherm met "Je
+sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
+`SESSION_IDLE_TIMEOUT=90`) → na 45 s vanzelf afgemeld, ook op de server.
+
+**Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
+
+## Resultaten Sprint 17 (meerdere vestigingen)
+
+Uitgevoerd op 2026-12-02.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **281 tests, 18 837 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **281 tests, 18 837 controles: OK** |
+| `LocationsTest` (2): niet tijdens de proef; nieuwe prijs bevestigen (fout bedrag geweigerd); Mollie-abonnement € 20 → € 30 → (QR) € 40 → (QR in 2 vestigingen) € 50; e-mail en audit; factuur met een regel per onderdeel; sluiten (naam, laatste vestiging niet), heropenen; maximum; gratis vereniging zonder prijsmail; sluiten geweigerd met open bestelling en open kassalade; rapport "alle vestigingen"; na sluiten toestel ingetrokken en kassa weg, alleen lezen (rapport ja, toestel/QR nee); verwijderen zonder historiek; manager mag niet; rollen per vestiging; andere vereniging | OK |
+| `UpgradePathTest`: Sprint 16 → 17, bestaande organisaties houden één actieve vestiging en € 10 toeslag | OK |
+| `TenantIsolationTest`: ook `/api/v1/organization/locations/{id}/…` | OK |
+| `QrOrderingTest`: factuur met module nu als factuurregels | OK |
+| Playwright e2e (`s17-e2e.js`): abonnement via nep-Mollie, vestiging toevoegen met bevestiging (Mollie € 30, e-mail), opbouw in Abonnement, toestel in de nieuwe vestiging, rollen per vestiging, rapport "Alle vestigingen", sluiten (Mollie € 20, toestel ingetrokken), platformbeheer toeslag € 12,50 | **OK** ("Alles in orde") |
+
+Niet getest: echte Mollie (alleen nep-Mollie); een kassa die echt in twee vestigingen tegelijk
+verkoopt op productie.
+
+## Resultaten Sprint 16 (hardware en printen zonder pc)
+
+Uitgevoerd op 2026-12-02.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **279 tests, 18 761 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **279 tests, 18 761 controles: OK** |
+| `DirectPrintTest` (2): nagebootste Epson haalt bonnen op (ePOS-Print-XML met hex), fout → opnieuw met wachttijd, gelukt; andere printer kan niet bevestigen; XXE genegeerd; nieuwe sleutel; terug naar bridge; raden geblokkeerd; andere vereniging | OK |
+| `HardwareTest` (3): catalogus + foto (SVG/`javascript:` geweigerd), publieke pagina NL/FR, advies op maat, aanvraag (honeypot, 429, e-mail, wissen na een jaar); kopen → Mollie → factuur met regels → verzonden/geleverd; annuleren met terugbetaling en creditnota; huren do–ma, bezet/vrij, reservering vervalt, borg en schade, huurprinter klaargezet en weer uit, herinnering | OK |
+| `TenantIsolationTest`: ook de nieuwe routes (`/api/v1/hardware/orders/{id}`, `/rentals/{id}`, printersleutel) | OK |
+| Upgrade: alle kit-SQL na elkaar op een lege databank (zonder `04c`) | zie de kit (`00-LEES-MIJ-UPDATE.md`) |
+| Playwright e2e (`s16-e2e.js`): website (keuzehulp, aanvraag, FR, geen cookies), platform (pakketten, voorraad via de schermen), Beheer → Hardware (advies, kopen en huren via nep-Mollie), printer zonder pc met nagebootste Epson, platform: meegegeven → terug → afsluiten (borg − schade) | **OK** (alle controles, "Alles in orde") |
+| `scripts/pi-setup.sh` in een Debian-container (php:8.5-cli): gebruiker, map, dienstbestand, twee keer na elkaar | OK; **stap 1 (apt-get install) niet getest**: de pakketbron van Debian is vanuit deze omgeving geblokkeerd |
+
+Niet getest (kan hier niet):
+- **Een echte Epson TM-m30III** met Server Direct Print (de uitbater test zelf). Het berichtformaat
+  volgt de documentatie van Epson; getest is alleen met een nagebootste printer.
+- Een echte Raspberry Pi; echte Mollie-betalingen en -terugbetalingen (alleen nep-Mollie).
+
+## Resultaten Sprint 15, deel B (startpagina en demo)
+
+**PHPUnit**: 274 tests, 18 559 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw of uitgebreid:
+- `DemoTest`: demo aanmaken via platformbeheer (twee keer = één demo), geen gebruikers, "Scan mij"
+  op de startpagina pas met een demo, menu zonder open kassa, bestelling meteen bevestigd en na
+  20 s klaar, grens per toestel, geen echte bestellingen, dagelijkse opruiming raakt alleen de demo.
+- `SiteTest`: alleen een eigen script en geen externe bronnen, taal per pagina (nl-BE, fr-BE, en),
+  hreflang, getuigenis alleen uit de instellingen, feestmodus (en geen vreemde waarden).
+
+**Browser** (Playwright): desktop, gsm (iPhone 13), donker thema in het Engels, Frans met
+kerstaccent: lettertype geladen, geen horizontale overloop, mini-demo rekent mee; "Scan mij" van de
+startpagina naar de demotafel, bestellen, "bevestigd" en na ± 20 s "klaar", geen cookies.
+
+**Niet getest**: op de echte server, een echte gsm die de QR-code op een scherm scant, de Franse
+en Engelse teksten door een moedertaalspreker.
+
+## Resultaten Sprint 15, deel A (QR zonder tafel)
+
+**PHPUnit**: 273 tests, 18 525 controles, geslaagd op PHP 8.3.6. Nieuw: `QrPointTest` (2 tests):
+punt aanmaken (dubbele naam geweigerd), code alleen versleuteld, voornaam verplicht, grens per
+toestel (een tweede toestel mag wel), toogbestelling met de naam, bestelnummer en "klaar" voor de
+gast, punt alleen tijdens een evenement, uitzetten, nieuwe code, andere vereniging heeft geen
+toegang. `TenantIsolationTest` en `UpgradePathTest` (32 migraties) uitgebreid.
+
+**Browsertest** (Beheer, kassa op iPad, gast op iPhone), 8 controles geslaagd: punt aanmaken,
+affiche, gast geeft voornaam, kassa ziet "Feesttent · Jan" en aanvaardt, toogbestelling met de
+naam, bestelnummer en "Klaar om af te halen" bij de gast.
+
+**Niet getest**: op de echte server, met echte gsm's die scannen.
+
+## Resultaten Sprint 14 (bestellen via QR, tafels splitsen)
+
+**PHPUnit**: 271 tests, 18 484 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:
+- `TableSplitTest` (3 tests):
+  - splitsen met regels en een naam, opnieuw dezelfde vraag (niets dubbel), regels terugzetten;
+  - een deel dat al bestaat (409), deel E (422), tafel met 2 stoelen;
+  - afrekenen per deel ("5" zodra er één rekening over is), afgerekende regels verhuizen niet;
+  - verplaatsen naar een vrije tafel (deel A), samenvoegen, max. 4 delen;
+  - naam niet in het logboek, na 30 dagen gewist; tafelnaam tot 40 tekens.
+- `QrOrderingTest` (4 tests):
+  - kaartjes en codes (alleen versleuteld bewaard), menu zonder drankkaart, niet-aangevinkte
+    producten of verplichte keuzes, geen cookies voor de gast;
+  - gesloten zonder open kassa, grenzen (30 s per tafel, 20 stuks, maximumbedrag);
+  - aanvaarden (regels op de tafel, naar de bar), "klaar" voor de gast, weigeren met reden,
+    status van een andere tafel niet zichtbaar, gesplitste tafel (kiezen), vervallen na 30 min;
+  - zonder bevestiging aanvaardt de kassa zelf;
+  - nieuwe code, tafel uit, raden geblokkeerd, andere vereniging kan niets;
+  - module: proef, abonnement zonder module (niet beschikbaar), nemen (Mollie € 30), factuur
+    met twee regels, opzeggen (tot einde periode, Mollie € 20), gratis.
+- `TenantIsolationTest` dekt de nieuwe routes; `UpgradePathTest` tot 31 migraties.
+
+**Browsertest** (Playwright: Beheer op desktop, kassa op iPad, gast op iPhone 13), 25 controles
+geslaagd: QR aanzetten, 4 kaartjes (ook als PDF), gast bestelt (mandje, opmerking, geen cookies),
+kassa krijgt de melding en aanvaardt, gast ziet "bevestigd" en de rekening, naam "Jan", splitsen
+naar "1B · Els", zaalplan met 2 rekeningen en kiezen, geen horizontale overloop op de gsm.
+
+De browsertest vond een fout: het venster met de QR-bestellingen overschreef het keuzevenster
+van de kassa, waarna Naam en Splitsen niet meer openden. Verbeterd.
+
+**Niet getest**:
+- op de echte server (one.com) en met echte gsm's die de QR-code scannen (de camera opent de
+  link; hier werd de link rechtstreeks geopend);
+- met een echte Mollie-account (alleen met de nagebootste Mollie);
+- de keukenbon op een echte printer met "5B · Jan" (alleen de opmaak in code);
+- het keukenscherm (KDS) met deel en naam in de browser (alleen via de API).
+
 ## Resultaten Sprint 13 (Beheer opruimen)
 
 **PHPUnit**: 264 tests, 18 312 controles, geslaagd op PHP 8.3.6 én PHP 8.5.12. Nieuw:

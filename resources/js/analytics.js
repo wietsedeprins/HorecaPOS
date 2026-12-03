@@ -106,8 +106,34 @@
         return svg;
     }
 
+    /** Sprint 17: alle vestigingen samen (omzet per vestiging en totaal). */
+    function loadAll(body) {
+        var r = range();
+        var path = '/api/v1/analytics/locations?from=' + r.from + '&to=' + r.to;
+        body.textContent = '';
+        api.get(path).then(function (d) {
+            var bar = el('div', null, 'toolbar');
+            bar.appendChild(link('CSV (Excel)', path + '&format=csv'));
+            body.appendChild(bar);
+            var kpi = el('div', null, 'kpi-grid');
+            [['Netto omzet, alle vestigingen', api.euro(d.total.net_cents)], ['Tickets', String(d.total.sale_count)], ['Gemiddeld ticket', api.euro(d.total.average_cents)]].forEach(function (k) {
+                var t = el('div', null, 'kpi');
+                t.appendChild(el('div', k[0], 'kpi-label'));
+                t.appendChild(el('div', k[1], 'kpi-value'));
+                kpi.appendChild(t);
+            });
+            body.appendChild(kpi);
+            body.appendChild(table(['Vestiging', 'Tickets', 'Verkoop', 'Terugbetaald', 'Netto', 'Vorige periode'],
+                d.locations.map(function (l) {
+                    return [l.name + (l.closed ? ' (gesloten)' : ''), l.sale_count, api.euro(l.sales_cents), api.euro(l.refunds_cents), api.euro(l.net_cents), api.euro(l.previous_net_cents)];
+                }).concat([['Totaal', d.total.sale_count, api.euro(d.total.sales_cents), api.euro(d.total.refunds_cents), api.euro(d.total.net_cents), '']]), [1, 2, 3, 4, 5]));
+            body.appendChild(el('p', 'Kassa (X/Z), het journaal en het archief blijven per vestiging: kies daarvoor een vestiging.', 'muted small'));
+        }, function (e) { body.textContent = ''; fail(e); });
+    }
+
     function load() {
         var body = $('[data-bind="an-body"]');
+        if (state.location === 'all') { loadAll(body); return; }
         if (state.kind === 'export') { renderExport(body); return; }
         body.textContent = '';
         body.appendChild(el('p', 'Bezig met laden…', 'muted'));
@@ -257,6 +283,7 @@
 
     function reminder() {
         var box = $('[data-bind="archive-reminder"]');
+        if (state.location === 'all') { box.hidden = true; return; }
         api.get('/api/v1/archive/status?location_id=' + state.location).then(function (s) {
             box.hidden = !(s.has_data && !s.downloaded);
             box.textContent = '🗄 Het archief van ' + s.previous_month + ' is nog niet gedownload. Ga naar "Boekhouding & archief" en bewaar het buiten de hosting.';
@@ -269,16 +296,18 @@
             var locations = me.locations.filter(function (l) { return l.permissions.indexOf('reports.view') !== -1; });
             var s = $('[data-bind="an-location"]');
             s.textContent = '';
-            locations.forEach(function (l) { var o = el('option', l.name); o.value = l.id; s.appendChild(o); });
+            locations.forEach(function (l) { var o = el('option', l.name + (l.closed ? ' (gesloten)' : '')); o.value = l.id; s.appendChild(o); });
+            // Sprint 17: meerdere vestigingen: ook alles samen.
+            if (locations.length > 1) { var all = el('option', 'Alle vestigingen (samen)'); all.value = 'all'; s.appendChild(all); }
             if (!locations.length) { return; }
-            if (state.location === null) { state.location = locations[0].id; }
+            if (state.location === null || (state.location === 'all' && locations.length < 2)) { state.location = locations[0].id; }
             s.value = String(state.location);
             if (!state.bound) {
                 state.bound = true;
                 var p = preset('this-month');
                 $('[data-bind="an-from"]').value = p[0];
                 $('[data-bind="an-to"]').value = p[1];
-                s.addEventListener('change', function () { state.location = parseInt(s.value, 10); reminder(); load(); });
+                s.addEventListener('change', function () { state.location = s.value === 'all' ? 'all' : parseInt(s.value, 10); reminder(); load(); });
                 $('[data-bind="an-preset"]').addEventListener('change', function (ev) {
                     if (ev.target.value === 'custom') { $('[data-bind="an-from"]').focus(); return; }
                     var r = preset(ev.target.value);

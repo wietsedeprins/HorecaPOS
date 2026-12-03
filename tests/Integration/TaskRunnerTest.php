@@ -20,17 +20,17 @@ final class TaskRunnerTest extends ApiTestCase
     public function testTasksRunOnlyWhenDueAndNotTwiceAtOnce(): void
     {
         $this->bootstrapOrganization();
-        self::assertSame(['mail.flush', 'billing.reminders', 'cleanup'], array_keys($this->runner()->runDue()));
+        self::assertSame(['mail.flush', 'billing.reminders', 'cleanup', 'demo.reset', 'hardware'], array_keys($this->runner()->runDue()));
         self::assertSame([], $this->runner()->runDue(), 'Net gelopen');
         $this->clock->advance(121);
         self::assertSame(['mail.flush'], array_keys($this->runner()->runDue()));
 
         // Een slot van een andere aanvraag die nog loopt: niet nog eens starten.
         $this->clock->advance(3600);
-        $this->db->query("UPDATE POS_task_runs SET locked_until = '2027-01-01 00:00:00' WHERE task = 'billing.reminders'");
+        $this->db->query("UPDATE POS_task_runs SET locked_until = '2027-01-01 00:00:00' WHERE task IN ('billing.reminders', 'hardware')");
         self::assertSame(['mail.flush'], array_keys($this->runner()->runDue()));
-        $this->db->query("UPDATE POS_task_runs SET locked_until = '2026-01-01 00:00:00' WHERE task = 'billing.reminders'");
-        self::assertSame(['billing.reminders'], array_keys($this->runner()->runDue()), 'Verlopen slot (gecrasht): wel');
+        $this->db->query("UPDATE POS_task_runs SET locked_until = '2026-01-01 00:00:00' WHERE task IN ('billing.reminders', 'hardware')");
+        self::assertSame(['billing.reminders', 'hardware'], array_keys($this->runner()->runDue()), 'Verlopen slot (gecrasht): wel');
     }
 
     public function testRemindersAreSentOnceAndCleanupRemovesOldData(): void

@@ -75,6 +75,19 @@ final class BillingController
         return JsonResponse::data($this->subscriptions->view($ctx->organizationId));
     }
 
+    /** Sprint 14: module QR-bestellen nemen of opzeggen (eigenaar). */
+    public function qrModule(Request $request): JsonResponse
+    {
+        $ctx = $this->owner($request);
+        $on = $request->all()['on'] ?? null;
+        if (!is_bool($on)) {
+            throw \App\Core\Http\ValidationException::field('on', 'Moet true of false zijn.');
+        }
+        $this->subscriptions->setQrModule($ctx->organizationId, $ctx->userId, $on);
+
+        return JsonResponse::data($this->subscriptions->view($ctx->organizationId));
+    }
+
     /** Webhook van Mollie (formulier id=tr_…). De inhoud wordt niet vertrouwd: de server vraagt de status zelf op. */
     public function webhook(Request $request): JsonResponse
     {

@@ -23,6 +23,9 @@ return static function (Router $router): void {
     $router->post("/api/v1/pos/orders/$uuid/move", [P::class, 'move'], $write);
     $router->post("/api/v1/pos/orders/$uuid/member", [P::class, 'member'], $write);
     $router->post("/api/v1/pos/orders/$uuid/merge", [P::class, 'merge'], $write);
+    $router->post("/api/v1/pos/orders/$uuid/label", [P::class, 'label'], $write);
+    $router->post("/api/v1/pos/orders/$uuid/split", [P::class, 'split'], $write);
+    $router->post("/api/v1/pos/orders/$uuid/move-lines", [P::class, 'moveLines'], $write);
     $router->post('/api/v1/pos/lines/{id:\d+}/void', [P::class, 'voidLine'], $write);
     $router->post('/api/v1/pos/sends/{id:\d+}/status', [P::class, 'sendStatus'], $write);
 

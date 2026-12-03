@@ -63,7 +63,7 @@
             var ageClass = minutes >= limits.red ? 'age-r' : (minutes >= limits.orange ? 'age-o' : 'age-g');
             var card = el('article', null, 'kds-card status-' + s.status + ' ' + ageClass);
             var head = el('header', null, 'kds-head');
-            head.appendChild(el('strong', (s.table ? 'Tafel ' + s.table : (s.order_type === 'take_away' ? 'Meenemen' : 'Toog')) + ' · #' + s.order_number));
+            head.appendChild(el('strong', (s.table ? 'Tafel ' + s.table : (s.order_type === 'take_away' ? 'Meenemen' : 'Toog')) + (s.label ? ' · ' + s.label : '') + ' · #' + s.order_number));
             head.appendChild(el('span', (s.course ? 'gang ' + s.course + ' · ' : '') + minutes + ' min'));
             card.appendChild(head);
             card.appendChild(el('p', s.area + (s.service_mode === 'take_away' ? ' · MEENEMEN' : ''), 'muted small'));

@@ -48,7 +48,10 @@
 
         // ---- printers
         body.appendChild(el('h3', 'Printers', 'small-title'));
-        if (!bridges.length) { body.appendChild(el('p', 'Er is nog geen print-bridge. Maak er een aan bij Toestellen (type Print-bridge).', 'alert')); }
+        if (!bridges.length && d.printers.some(function (x) { return x.driver !== 'epson_sdp'; })) {
+            body.appendChild(el('p', 'Er is nog geen print-bridge. Maak er een aan bij Toestellen (type Print-bridge), of kies bij een Epson met Server Direct Print "Zonder pc".', 'alert'));
+        }
+        body.appendChild(el('div')).setAttribute('data-sdp-box', '');
         var wrap = el('div', null, 'table-wrap');
         var table = el('table', null, 'table');
         var head = el('tr');
@@ -59,7 +62,7 @@
             var problem = d.queue.filter(function (q) { return q.printer_id === p.id; })[0];
             var tr = el('tr');
             tr.appendChild(el('td', p.name + (p.is_active ? '' : ' (uit)')));
-            tr.appendChild(el('td', p.address + (p.transport === 'epos' ? ' · ePOS' : '')));
+            tr.appendChild(el('td', p.driver === 'epson_sdp' ? 'Zonder pc (haalt zelf op)' : p.address + (p.transport === 'epos' ? ' · ePOS' : '')));
             tr.appendChild(el('td', p.paper_width_mm + ' mm' + (p.has_cutter ? ' · snijder' : '')));
             tr.appendChild(el('td', p.has_drawer ? 'ja' : '—'));
             var st = el('td', (p.last_status === 'error' ? '✗ ' + (p.last_error || 'fout') : p.last_seen_at ? '✓ ' + ago(p.last_seen_at) : 'nog niet gezien')
@@ -68,9 +71,18 @@
             tr.appendChild(st);
             var actions = el('td');
             actions.appendChild(button('Testbon', '', function () {
-                api.post('/api/v1/printers/' + p.id + '/test').then(function () { ok('Testbon klaargezet voor ' + p.name + '. De bridge drukt hem binnen enkele seconden af.'); setTimeout(load, 4000); }, fail);
+                api.post('/api/v1/printers/' + p.id + '/test').then(function () {
+                    ok('Testbon klaargezet voor ' + p.name + (p.driver === 'epson_sdp' ? '. De printer haalt hem op bij de volgende aanroep (enkele seconden).' : '. De bridge drukt hem binnen enkele seconden af.'));
+                    setTimeout(load, 4000);
+                }, fail);
             }));
             actions.appendChild(button('Wijzigen', 'btn-secondary', function () { form(p); }));
+            if (p.driver === 'epson_sdp') {
+                actions.appendChild(button('Nieuwe sleutel', 'btn-secondary', function () {
+                    if (!window.confirm('Een nieuwe sleutel maken? Het oude adres werkt dan niet meer: je moet het nieuwe in de printer zetten.')) { return; }
+                    api.post('/api/v1/printers/' + p.id + '/direct-token').then(function (r) { showSdp(p.name, r.sdp_url); }, fail);
+                }));
+            }
             if (problem && problem.failed) { actions.appendChild(button('Opnieuw', 'btn-secondary', function () { api.post('/api/v1/printers/' + p.id + '/retry').then(load, fail); })); }
             tr.appendChild(actions);
             tb.appendChild(tr);
@@ -118,12 +130,45 @@
         });
     }
 
+    /** Sprint 16: het adres voor Server Direct Print, één keer getoond. */
+    function showSdp(name, url) {
+        var box = $('[data-sdp-box]');
+        if (!box) { return; }
+        box.textContent = '';
+        var panel = el('div', null, 'panel');
+        panel.setAttribute('role', 'status');
+        panel.appendChild(el('h3', 'Adres voor ' + name + ' (zonder pc)', 'small-title'));
+        panel.appendChild(el('p', 'Dit adres bevat een geheime sleutel en wordt maar één keer getoond. Bewaar het niet in een gedeeld document.'));
+        var input = document.createElement('input');
+        input.readOnly = true;
+        input.value = url;
+        input.className = 'sdp-url';
+        input.addEventListener('focus', function () { input.select(); });
+        panel.appendChild(input);
+        var bar = el('div', null, 'toolbar');
+        bar.appendChild(button('Kopiëren', '', function () {
+            input.select();
+            if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { ok('Adres gekopieerd.'); }, function () {}); }
+        }));
+        bar.appendChild(button('Sluiten', 'btn-secondary', function () { box.textContent = ''; }));
+        panel.appendChild(bar);
+        var steps = el('ol');
+        ['Zoek het IP-adres van de printer (houd de FEED-knop ingedrukt bij het aanzetten: de printer drukt zijn instellingen af).',
+            'Open dat IP-adres in een browser op hetzelfde netwerk en meld aan (standaard staat het wachtwoord op de onderkant van de printer).',
+            'Ga naar Server Direct Print: zet het aan, plak het adres hierboven bij "URL", interval 5 seconden, en bewaar.',
+            'Druk hier op "Testbon". Binnen enkele seconden komt de bon eruit.'].forEach(function (t) { steps.appendChild(el('li', t)); });
+        panel.appendChild(steps);
+        box.appendChild(panel);
+        input.focus();
+    }
+
     function form(p) {
         var d = state.data;
         var box = $('[data-printer-form]');
         box.textContent = '';
         var f = el('form', null, 'form grid-form panel');
         var name = document.createElement('input'); name.maxLength = 60; name.required = true; name.value = p ? p.name : '';
+        var driver = select([['bridge', 'Via een pc of Raspberry Pi (print-bridge)'], ['epson_sdp', 'Zonder pc: Epson met Server Direct Print (bv. TM-m30III)']], p ? p.driver : 'bridge');
         var address = document.createElement('input'); address.maxLength = 100; address.required = true; address.placeholder = '192.168.1.50'; address.value = p ? p.address : '';
         var transport = select([['raw', 'Rechtstreeks (poort 9100, aanbevolen)'], ['epos', 'ePOS-Print (Epson, via HTTP)']], p ? p.transport : 'raw');
         var paper = select([[58, '58 mm'], [80, '80 mm']], p ? p.paper_width_mm : 58);
@@ -134,8 +179,16 @@
         var cutter = check('Snijder', p && p.has_cutter);
         var drawer = check('Kassalade aangesloten', p && p.has_drawer);
         var active = check('Actief', !p || p.is_active);
-        [labeled('Naam', name), labeled('IP-adres in je netwerk', address), labeled('Verbinding', transport), labeled('Papier', paper),
-            labeled('Print-bridge', bridge), labeled('Reserveprinter', fallback)].forEach(function (x) { f.appendChild(x); });
+        var bridgeOnly = [labeled('IP-adres in je netwerk', address), labeled('Verbinding', transport), labeled('Print-bridge', bridge)];
+        [labeled('Naam', name), labeled('Hoe drukt deze printer af?', driver)].concat(bridgeOnly).concat([labeled('Papier', paper), labeled('Reserveprinter', fallback)])
+            .forEach(function (x) { f.appendChild(x); });
+        var syncDriver = function () {
+            var direct = driver.value === 'epson_sdp';
+            bridgeOnly.forEach(function (l) { l.hidden = direct; });
+            address.required = !direct;
+        };
+        driver.addEventListener('change', syncDriver);
+        syncDriver();
         var checks = el('div', null, 'checks');
         [cutter[0], drawer[0], active[0]].forEach(function (x) { checks.appendChild(x); });
         f.appendChild(checks);
@@ -148,15 +201,15 @@
         f.addEventListener('submit', function (ev) {
             ev.preventDefault();
             var payload = {
-                location_id: state.location, name: name.value.trim(), address: address.value.trim(), transport: transport.value,
+                location_id: state.location, name: name.value.trim(), driver: driver.value, address: address.value.trim(), transport: transport.value,
                 paper_width_mm: parseInt(paper.value, 10), bridge_device_id: bridge.value ? parseInt(bridge.value, 10) : null,
                 fallback_printer_id: fallback.value ? parseInt(fallback.value, 10) : null,
                 has_cutter: cutter[1].checked, has_drawer: drawer[1].checked, is_active: active[1].checked
             };
-            (p ? api.put('/api/v1/printers/' + p.id, payload) : api.post('/api/v1/printers', payload)).then(function () {
+            (p ? api.put('/api/v1/printers/' + p.id, payload) : api.post('/api/v1/printers', payload)).then(function (r) {
                 ok('Printer bewaard. Druk een testbon af om te controleren.');
                 box.textContent = '';
-                return load();
+                return load().then(function () { if (r && r.sdp_url) { showSdp(payload.name, r.sdp_url); } });
             }, fail);
         });
         box.appendChild(f);

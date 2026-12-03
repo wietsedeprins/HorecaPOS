@@ -387,6 +387,8 @@ final class CatalogService
             'only_in_events' => $this->bool($in, $data, 'only_in_events', false),
             // Sprint 12 (Q5): lidgeld verlengt het lidmaatschap van het gekozen lid.
             'is_membership' => $this->bool($in, $data, 'is_membership', false),
+            // Sprint 14: zichtbaar op het QR-menu voor gasten.
+            'on_qr_menu' => $this->bool($in, $data, 'on_qr_menu', true),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];

@@ -36,7 +36,7 @@
         var b = $('[data-bind="bi-body"]');
         b.textContent = '';
         var kpi = el('div', null, 'kpi-grid');
-        [['Status', LABEL[v.status] || v.status], ['Prijs', api.euro(v.price_cents) + ' per maand'], ['Proef tot', date(v.trial_ends_at)], ['Betaald tot', date(v.paid_until)]].forEach(function (k) {
+        [['Status', LABEL[v.status] || v.status], ['Prijs', api.euro(v.monthly_cents || v.price_cents) + ' per maand'], ['Proef tot', date(v.trial_ends_at)], ['Betaald tot', date(v.paid_until)]].forEach(function (k) {
             var t = el('div', null, 'kpi');
             t.appendChild(el('div', k[0], 'kpi-label'));
             t.appendChild(el('div', k[1], 'kpi-value'));
@@ -44,6 +44,18 @@
         });
         b.appendChild(kpi);
         b.appendChild(el('p', explain(v)));
+        // Sprint 17: opbouw van de maandprijs (abonnement, extra vestigingen, QR-module per vestiging).
+        if (v.status !== 'free' && v.parts && v.parts.length > 1) {
+            var ul = el('ul', null, 'small');
+            v.parts.forEach(function (p) { ul.appendChild(el('li', p.description + ': ' + api.euro(p.amount_cents))); });
+            b.appendChild(el('p', 'Opbouw van de maandprijs:', 'small'));
+            b.appendChild(ul);
+        }
+        if (v.locations) {
+            b.appendChild(el('p', 'Vestigingen: ' + v.locations.active + ' actief. De eerste zit in het abonnement'
+                + (v.locations.complimentary ? '; extra vestigingen zijn voor jullie gratis.' : '; elke extra vestiging kost ' + api.euro(v.locations.price_cents) + ' per maand.')
+                + ' Beheer ze bij Instellingen → Vestigingen.', 'muted small'));
+        }
         if (v.next_payment) { b.appendChild(el('p', 'Volgende betaling: ' + api.euro(v.next_payment.amount_cents) + ' op ' + date(v.next_payment.date) + '.', 'small')); }
         if (!v.configured && v.status !== 'free') { b.appendChild(el('p', 'Betalen via Mollie is op deze server nog niet ingesteld.', 'muted small')); }
         if (v.test_mode && v.status !== 'free') { b.appendChild(el('p', '⚠ Testmodus: er gaat geen echt geld over.', 'muted small')); }
@@ -67,6 +79,7 @@
             bar.appendChild(stop);
         }
         b.appendChild(bar);
+        renderModules(b, v);
         renderSupport(b);
         renderData(b);
         b.appendChild(el('p', 'Betalen gaat via Mollie: de eerste keer met Bancontact of kaart, daarna automatisch per domiciliëring. Je gegevens worden nooit gewist zonder dat je opzegt.', 'muted small'));
@@ -85,6 +98,39 @@
             b.appendChild(w);
         }
         if (v.status !== 'free') { renderInvoices(b, v); }
+    }
+
+    /** Sprint 14: module QR-bestellen. */
+    function renderModules(b, v) {
+        var m = v.modules && v.modules.qr;
+        if (!m) { return; }
+        b.appendChild(el('h4', 'Module QR-bestellen'));
+        b.appendChild(el('p', 'Gasten bestellen zelf via de QR-code op hun tafel; de bediening bevestigt aan de kassa. ' + api.euro(m.price_cents) + ' per maand bovenop het abonnement.', 'small'));
+        var line;
+        if (m.complimentary) {
+            line = 'Gratis voor je vereniging.';
+        } else if (m.subscribed) {
+            line = 'Genomen. Mollie int elke maand ' + api.euro(v.monthly_cents) + ' (abonnement + module).';
+        } else if (m.active && m.until) {
+            line = 'Opgezegd: werkt nog tot ' + date(m.until) + '.';
+        } else if (m.in_trial) {
+            line = 'Inbegrepen in je proefperiode. Neem de module als je ze daarna wilt blijven gebruiken.';
+        } else {
+            line = 'Niet genomen.';
+        }
+        b.appendChild(el('p', line));
+        if (!m.complimentary && v.status !== 'free' && v.status !== 'blocked') {
+            var btn = el('button', m.subscribed ? 'Module opzeggen' : 'Module nemen (' + api.euro(m.price_cents) + '/maand)', m.subscribed ? 'btn btn-secondary' : 'btn');
+            btn.type = 'button';
+            btn.addEventListener('click', function () {
+                var on = !m.subscribed;
+                if (!window.confirm(on ? 'Module QR-bestellen nemen? Het maandbedrag stijgt met ' + api.euro(m.price_cents) + ' vanaf de volgende betaling.' : 'Module QR-bestellen opzeggen? Ze werkt nog tot het einde van de betaalde periode.')) { return; }
+                api.post('/api/v1/billing/modules/qr', { on: on }).then(function (n) { api.message(state.msg, on ? 'Module genomen.' : 'Module opgezegd.', true); render(n); }, fail);
+            });
+            var bar = el('div', null, 'toolbar');
+            bar.appendChild(btn);
+            b.appendChild(bar);
+        }
     }
 
     /** Sprint 11: facturatiegegevens en facturen. */

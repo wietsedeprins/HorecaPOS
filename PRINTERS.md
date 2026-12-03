@@ -34,8 +34,19 @@ kassa/tablet ──HTTPS──► pos.omewiet.be (POS_print_jobs) ◄──HTTPS
   `http://IP/cgi-bin/epos/service.cgi?devid=local_printer`, met dezelfde ESC/POS-bytes als hex in
   `<command>`.
 - **Browser** (`window.print()`, 58 mm) blijft de terugvaloptie als een toestel geen bonprinter heeft.
-- Niet gebouwd: Star CloudPRNT en Epson Server Direct Print (de TM-P20 van de uitbater ondersteunt
-  die niet). Het datamodel laat ze later toe (`driver`).
+- **`epson_sdp`** (Sprint 16): Epson **Server Direct Print**, zonder pc. De printer roept zelf
+  `POST /api/v1/print/sdp/{sleutel}` aan (interval bv. 5 s):
+  - `ConnectionType=GetRequest` → wij antwoorden met één bon als `PrintRequestInfo` (ePOS-Print,
+    ESC/POS-bytes als hex in `<command>`, `printjobid` = id van de job), of leeg;
+  - `ConnectionType=SetResponse` met `ResponseFile` (`PrintResponseInfo`) → gelukt of niet per
+    `printjobid`; mislukt = opnieuw met oplopende wachttijd (5 s × poging, max. 60 s, max. 10 keer).
+  - De sleutel staat alleen als SHA-256 in `POS_printers.sdp_token_hash`; "Nieuwe sleutel" in
+    Beheer maakt de oude ongeldig.
+  - Getest met een nagebootste printer (PHPUnit en e2e). **Een echte TM-m30III is nog niet getest**
+    (doet de uitbater). De TM-P20/TM-P20II kent geen Server Direct Print: die blijft via de bridge.
+- Niet gebouwd: Star CloudPRNT (keuze uitbater: alleen Epson).
+- **Raspberry Pi als print-bridge**: `scripts/pi-setup.sh` installeert PHP, een eigen gebruiker en
+  een systemd-dienst `horecapos-bridge`; daarna koppelen zoals op een pc.
 
 ## Betrouwbaarheid (F7, F8)
 

@@ -124,6 +124,8 @@ final class DeviceCatalog
                 'allergens' => $p['allergens'],
                 'is_token_card' => $p['is_token_card'],
                 'is_membership' => $p['is_membership'] ?? false,
+                'description' => $p['description'] ?? null,
+                'on_qr_menu' => $p['on_qr_menu'] ?? true,
             ];
         }
 

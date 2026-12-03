@@ -82,6 +82,7 @@
             <button type="button" class="tab" data-tab="catalog">Catalogus</button>
             <button type="button" class="tab" data-tab="floor">Zaalplan</button>
             <button type="button" class="tab" data-tab="stock">Voorraad</button>
+            <button type="button" class="tab" data-tab="qr">QR-bestellen</button>
         </nav>
         <nav class="tabs subtabs" aria-label="Cijfers" data-group="cijfers" hidden>
             <button type="button" class="tab" data-tab="reports">Dagafsluiting (X/Z)</button>
@@ -99,9 +100,11 @@
             <button type="button" class="tab" data-tab="devices">Kassa's en schermen</button>
             <button type="button" class="tab" data-tab="printers">Printers</button>
             <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
+            <button type="button" class="tab" data-tab="hardware">Hardware</button>
         </nav>
         <nav class="tabs subtabs" aria-label="Instellingen" data-group="instellingen" hidden>
             <button type="button" class="tab" data-tab="settings">Organisatie en functies</button>
+            <button type="button" class="tab" data-tab="locations">Vestigingen</button>
             <button type="button" class="tab" data-tab="billing">Abonnement</button>
             <button type="button" class="tab" data-tab="audit">Audit-log</button>
         </nav>
@@ -147,6 +150,48 @@
                 <div><button type="submit" class="btn" data-bind="ft-save">Functies bewaren</button></div>
             </form>
             <p class="muted small" data-bind="ft-readonly" hidden>Alleen de eigenaar kan functies aan- of uitzetten.</p>
+        </section>
+
+        <section class="panel" data-panel="qr" hidden>
+            <h2>QR-bestellen</h2>
+            <p class="muted small">Gasten scannen de QR-code op hun tafel en bestellen met hun gsm. De bediening bevestigt de bestelling aan de kassa; daarna gaat ze naar keuken en bar. Betalen gebeurt zoals altijd aan de toog of aan tafel.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="qr-location"></select></label>
+            </div>
+            <p class="alert" data-bind="qr-module" hidden></p>
+            <form class="form narrow" data-form="qr-settings">
+                <label class="check"><input type="checkbox" name="enabled"> <span>QR-bestellen aan in deze vestiging</span></label>
+                <label class="check"><input type="checkbox" name="requires_confirmation"> <span>De bediening bevestigt elke QR-bestelling (aangeraden)</span></label>
+                <label class="check"><input type="checkbox" name="only_when_open"> <span>Alleen zolang er een kassa open is (kassalade geopend)</span></label>
+                <label>Maximumbedrag per QR-bestelling (€) <input name="max_amount" inputmode="decimal" maxlength="7"></label>
+                <div><button type="submit" class="btn">Bewaren</button></div>
+            </form>
+            <h3 class="small-title">Tafels</h3>
+            <div class="toolbar">
+                <a class="btn btn-secondary" data-bind="qr-print" target="_blank" rel="noopener" href="qr-kaarten">QR-kaartjes afdrukken</a>
+                <button type="button" class="btn btn-secondary" data-action="qr-new-codes">Nieuwe codes voor alle tafels</button>
+            </div>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Tafel</th><th>Zone</th><th>QR</th><th></th></tr></thead>
+                <tbody data-bind="qr-tables"></tbody>
+            </table></div>
+            <h3 class="small-title">QR-punten zonder tafel</h3>
+            <p class="muted small">Eén QR-code voor een plek: de toog, een feesttent, een evenement. Gasten geven hun voornaam, krijgen een bestelnummer en halen af aan de toog.</p>
+            <form class="toolbar" data-form="qr-point">
+                <label class="inline">Naam <input name="name" maxlength="40" required placeholder="bv. Feesttent"></label>
+                <label class="inline">Alleen tijdens <select name="event_id" data-bind="qr-point-events"></select></label>
+                <button type="submit" class="btn btn-secondary">+ QR-punt</button>
+            </form>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>QR-punt</th><th>Wanneer</th><th>QR</th><th></th></tr></thead>
+                <tbody data-bind="qr-points"></tbody>
+            </table></div>
+        </section>
+
+        <section class="panel" data-panel="locations" hidden>
+            <h2>Vestigingen</h2>
+            <p class="muted small">Meerdere zaken onder één vereniging: elk met eigen kassa's, zaalplan, printers, kassalade en Z-rapporten. De catalogus, de leden en de drankkaarten zijn gedeeld.</p>
+            <div data-locations-body></div>
         </section>
 
         <section class="panel" data-panel="billing" hidden>
@@ -334,8 +379,9 @@
 
         <section class="panel" data-panel="printers" hidden>
             <h2>Printers</h2>
-            <p class="muted small">Bonprinters in je zaak krijgen hun opdrachten via de <strong>print-bridge</strong> op een pc die altijd aan staat.
-                Maak eerst bij <em>Toestellen</em> een toestel van type <em>Print-bridge</em> aan en koppel het (zie <code>docs/UPDATE-SPRINT-5.md</code>).</p>
+            <p class="muted small">Twee manieren: <strong>via een pc of Raspberry Pi</strong> (print-bridge, voor elke netwerkbonprinter) of
+                <strong>zonder pc</strong> met een Epson die Server Direct Print kent (bv. TM-m30III): die haalt de bonnen zelf op via internet.
+                Meer uitleg in de help (Printer).</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="printer-location"></select></label></div>
             <div data-printers-body></div>
         </section>
@@ -346,6 +392,12 @@
                 "betaald" meldt. Zie <code>docs/UPDATE-SPRINT-7.md</code>.</p>
             <div class="toolbar"><label class="inline">Vestiging <select data-bind="terminal-location"></select></label></div>
             <div data-terminals-body></div>
+        </section>
+
+        <section class="panel" data-panel="hardware" hidden>
+            <h2>Hardware</h2>
+            <p class="muted small">Welke toestellen passen bij HorecaPOS, wat ontbreekt er bij jullie, en (als dat aan staat) kopen of huren voor een evenement.</p>
+            <div data-hardware-body></div>
         </section>
 
         <section class="panel" data-panel="audit" hidden>

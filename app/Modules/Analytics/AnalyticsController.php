@@ -28,6 +28,9 @@ final class AnalyticsController
 
     public function report(Request $request, string $kind): Response
     {
+        if ($kind === 'locations') {
+            return $this->allLocations($request);
+        }
         if (!in_array($kind, self::REPORTS, true)) {
             throw HttpException::notFound();
         }
@@ -112,6 +115,47 @@ final class AnalyticsController
         $path = $this->archive->build($org, $loc, $period, $ctx->userId, (string) ($ctx->displayName ?? ''));
 
         return new FileResponse($path, "horecapos-archief-$period.zip", 'application/zip');
+    }
+
+    /**
+     * Sprint 17: "Alle vestigingen": omzet per vestiging en samen, voor elke vestiging waar de
+     * gebruiker rapporten mag zien (ook gesloten vestigingen, die blijven te lezen).
+     */
+    private function allLocations(Request $request): Response
+    {
+        $ctx = $request->attribute('auth');
+        [$from, $to] = AnalyticsService::period($request->query('from'), $request->query('to'));
+        $keys = ['sale_count', 'sales_cents', 'refunds_cents', 'net_cents', 'tips_cents', 'void_count'];
+        $total = array_fill_keys($keys, 0);
+        $rows = [];
+        foreach ($ctx->locations as $locId => $access) {
+            if (!in_array(Permission::REPORTS_VIEW, $access['permissions'], true)) {
+                continue;
+            }
+            $o = $this->analytics->overview($ctx->organizationId, (int) $locId, $from, $to);
+            $row = ['location_id' => (int) $locId, 'name' => $this->analytics->location($ctx->organizationId, (int) $locId)['name'] ?? ('#' . $locId), 'closed' => (bool) ($access['closed'] ?? false)];
+            foreach ($keys as $k) {
+                $row[$k] = (int) ($o[$k] ?? 0);
+                $total[$k] += $row[$k];
+            }
+            $row['previous_net_cents'] = (int) ($o['previous']['net_cents'] ?? 0);
+            $rows[] = $row;
+        }
+        if ($rows === []) {
+            throw HttpException::forbidden('Geen toegang tot rapporten.');
+        }
+        $total['average_cents'] = $total['sale_count'] > 0 ? intdiv($total['sales_cents'] + intdiv($total['sale_count'], 2), $total['sale_count']) : 0;
+        if ($request->query('format') === 'csv') {
+            $eur = static fn (int $c): string => number_format($c / 100, 2, ',', '');
+            $lines = ['Vestiging;Tickets;Verkoop;Terugbetaald;Netto;Fooien'];
+            foreach (array_merge($rows, [['name' => 'Totaal'] + $total]) as $r) {
+                $lines[] = implode(';', ['"' . str_replace('"', '""', (string) $r['name']) . '"', $r['sale_count'], $eur($r['sales_cents']), $eur($r['refunds_cents']), $eur($r['net_cents']), $eur($r['tips_cents'])]);
+            }
+
+            return self::csv(implode("\r\n", $lines) . "\r\n", "rapport-vestigingen-$from-$to.csv");
+        }
+
+        return JsonResponse::data(['from' => $from, 'to' => $to, 'locations' => $rows, 'total' => $total]);
     }
 
     /** @return array{0: int, 1: int, 2: string, 3: string} */

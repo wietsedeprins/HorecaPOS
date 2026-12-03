@@ -32,7 +32,7 @@ final class OrderRepository
     public function findOrderByUuid(int $org, string $uuidBin, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member, member_id
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, table_part, covers, status, note, label, opened_at, is_member, member_id
                FROM POS_orders WHERE organization_id = ? AND uuid = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $uuidBin],
         )->fetch();
@@ -44,7 +44,7 @@ final class OrderRepository
     public function findOrder(int $org, int $id, bool $forUpdate = false): ?array
     {
         $row = $this->db->query(
-            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, status, note, opened_at, is_member, member_id
+            'SELECT id, uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, table_part, covers, status, note, label, opened_at, is_member, member_id
                FROM POS_orders WHERE organization_id = ? AND id = ?' . ($forUpdate ? ' FOR UPDATE' : ''),
             [$org, $id],
         )->fetch();
@@ -65,18 +65,89 @@ final class OrderRepository
     public function insertOrder(array $o): int
     {
         $this->db->query(
-            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, covers, note, opened_by_user_id, opened_by_device_id, opened_at, is_member, member_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO POS_orders (uuid, organization_id, location_id, business_date, order_number, order_type, service_mode, table_id, table_part, covers, note, label, opened_by_user_id, opened_by_device_id, opened_at, is_member, member_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$o['uuid'], $o['organization_id'], $o['location_id'], $o['business_date'], $o['order_number'], $o['order_type'], $o['service_mode'],
-                $o['table_id'], $o['covers'], $o['note'], $o['user_id'], $o['device_id'], $this->now(), (int) ($o['is_member'] ?? false), $o['member_id'] ?? null],
+                $o['table_id'], $o['table_part'] ?? 'A', $o['covers'], $o['note'], $o['label'] ?? null, $o['user_id'], $o['device_id'], $this->now(), (int) ($o['is_member'] ?? false), $o['member_id'] ?? null],
         );
 
         return (int) $this->db->pdo()->lastInsertId();
     }
 
-    public function moveOrder(int $org, int $orderId, int $tableId): void
+    public function moveOrder(int $org, int $orderId, int $tableId, string $part = 'A'): void
     {
-        $this->db->query('UPDATE POS_orders SET table_id = ? WHERE organization_id = ? AND id = ?', [$tableId, $org, $orderId]);
+        $this->db->query('UPDATE POS_orders SET table_id = ?, table_part = ? WHERE organization_id = ? AND id = ?', [$tableId, $part, $org, $orderId]);
+    }
+
+    /**
+     * Sprint 14 (S8): open delen van een tafel. @return list<string> bv. ['A', 'B']
+     */
+    public function openParts(int $org, int $tableId, ?int $exceptOrderId = null): array
+    {
+        return $this->db->query(
+            "SELECT table_part FROM POS_orders WHERE organization_id = ? AND table_id = ? AND status = 'open' AND id <> ? ORDER BY table_part",
+            [$org, $tableId, $exceptOrderId ?? 0],
+        )->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    /** Naam van de rekening en aantal gasten. */
+    public function setLabel(int $org, int $orderId, ?string $label, ?int $covers): void
+    {
+        $this->db->query('UPDATE POS_orders SET label = ?, covers = ? WHERE organization_id = ? AND id = ?', [$label, $covers, $org, $orderId]);
+    }
+
+    /**
+     * Sprint 14 (S8): regels naar een andere bestelling. Een keukenbon waarvan alle regels meegaan,
+     * gaat mee; anders krijgt de doelbestelling een kopie van de bon (zelfde status en tijd, geen
+     * nieuwe afdruk) met de verplaatste regels.
+     *
+     * @param list<int> $lineIds
+     */
+    public function moveLines(int $org, array $lineIds, int $targetId): void
+    {
+        if ($lineIds === []) {
+            return;
+        }
+        $in = implode(',', array_fill(0, count($lineIds), '?'));
+        $bySend = [];
+        foreach ($this->db->query("SELECT id, send_id FROM POS_order_lines WHERE organization_id = ? AND id IN ($in)", array_merge([$org], $lineIds))->fetchAll() as $r) {
+            $bySend[(int) $r['send_id']][] = (int) $r['id'];
+        }
+        foreach ($bySend as $sendId => $ids) {
+            $total = (int) $this->db->query('SELECT COUNT(*) FROM POS_order_lines WHERE organization_id = ? AND send_id = ?', [$org, $sendId])->fetchColumn();
+            $idIn = implode(',', array_fill(0, count($ids), '?'));
+            if ($total === count($ids)) {
+                $seq = $this->nextSendSequence($org, $targetId);
+                $this->db->query('UPDATE POS_order_sends SET order_id = ?, sequence = ? WHERE organization_id = ? AND id = ?', [$targetId, $seq, $org, $sendId]);
+                $this->db->query("UPDATE POS_order_lines SET order_id = ? WHERE organization_id = ? AND id IN ($idIn)", array_merge([$targetId, $org], $ids));
+                continue;
+            }
+            $this->db->query(
+                'INSERT INTO POS_order_sends (organization_id, location_id, order_id, batch_id, production_area_id, sequence, course, status, sent_at, status_changed_at, status_changed_by_user_id)
+                 SELECT organization_id, location_id, ?, batch_id, production_area_id, ?, course, status, sent_at, status_changed_at, status_changed_by_user_id
+                   FROM POS_order_sends WHERE organization_id = ? AND id = ?',
+                [$targetId, $this->nextSendSequence($org, $targetId), $org, $sendId],
+            );
+            $newSend = (int) $this->db->pdo()->lastInsertId();
+            $this->db->query("UPDATE POS_order_lines SET order_id = ?, send_id = ? WHERE organization_id = ? AND id IN ($idIn)", array_merge([$targetId, $newSend, $org], $ids));
+        }
+    }
+
+    /**
+     * Naam van de tafel zoals keuken en bediening hem zien: "5", of "5B" zolang de tafel in delen
+     * gesplitst is (meer dan één open rekening).
+     */
+    public function tableDisplayName(int $org, ?int $tableId, string $part): ?string
+    {
+        if ($tableId === null) {
+            return null;
+        }
+        $name = $this->db->query('SELECT name FROM POS_tables WHERE organization_id = ? AND id = ?', [$org, $tableId])->fetchColumn();
+        if ($name === false) {
+            return null;
+        }
+
+        return count($this->openParts($org, $tableId)) > 1 ? $name . $part : (string) $name;
     }
 
     /**
@@ -280,6 +351,7 @@ final class OrderRepository
             $bySend[$line['send_id']][] = $line;
         }
         $table = $order['table_id'] !== null ? $this->db->query('SELECT name FROM POS_tables WHERE organization_id = ? AND id = ?', [$org, $order['table_id']])->fetchColumn() : null;
+        $parts = $order['table_id'] !== null && $order['status'] === 'open' ? $this->openParts($org, (int) $order['table_id']) : [];
 
         return [
             'uuid' => Uuid::toString($order['uuid']),
@@ -287,7 +359,9 @@ final class OrderRepository
             'business_date' => $order['business_date'],
             'order_type' => $order['order_type'],
             'service_mode' => $order['service_mode'],
-            'table' => $order['table_id'] !== null ? ['id' => $order['table_id'], 'name' => (string) $table] : null,
+            'table' => $order['table_id'] !== null ? ['id' => $order['table_id'], 'name' => (string) $table,
+                'part' => $order['table_part'], 'display' => count($parts) > 1 ? $table . $order['table_part'] : (string) $table, 'open_parts' => $parts] : null,
+            'label' => $order['label'],
             'covers' => $order['covers'],
             'status' => $order['status'],
             'is_member' => $order['is_member'],
@@ -385,13 +459,13 @@ final class OrderRepository
     {
         $areas = $this->db->query('SELECT id, name FROM POS_floor_areas WHERE organization_id = ? AND location_id = ? AND is_active = 1 ORDER BY sort_order, name', [$org, $locationId])->fetchAll();
         $tables = $this->db->query(
-            'SELECT t.id, t.floor_area_id, t.name, t.seats FROM POS_tables t
+            'SELECT t.id, t.floor_area_id, t.name, t.seats, t.qr_enabled FROM POS_tables t
                JOIN POS_floor_areas a ON a.organization_id = t.organization_id AND a.id = t.floor_area_id AND a.is_active = 1
               WHERE t.organization_id = ? AND t.location_id = ? AND t.is_active = 1 ORDER BY t.sort_order, t.name',
             [$org, $locationId],
         )->fetchAll();
         $orders = $this->db->query(
-            "SELECT o.id, o.uuid, o.order_number, o.order_type, o.table_id, o.covers, o.opened_at,
+            "SELECT o.id, o.uuid, o.order_number, o.order_type, o.table_id, o.table_part, o.label, o.covers, o.opened_at,
                     COALESCE((SELECT SUM((l.unit_price_cents + l.modifiers_price_cents) * l.quantity) FROM POS_order_lines l
                                WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS total_cents,
                     (SELECT COUNT(*) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id AND s.status = 'ready') AS ready_sends,
@@ -402,7 +476,7 @@ final class OrderRepository
                                    WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id), 0), 0))
                                FROM POS_order_lines l
                               WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS outstanding_cents
-               FROM POS_orders o WHERE o.organization_id = ? AND o.location_id = ? AND o.status = 'open' ORDER BY o.opened_at",
+               FROM POS_orders o WHERE o.organization_id = ? AND o.location_id = ? AND o.status = 'open' ORDER BY o.table_part, o.opened_at",
             [$org, $locationId],
         )->fetchAll();
 
@@ -411,6 +485,8 @@ final class OrderRepository
             'number' => (int) $o['order_number'],
             'order_type' => $o['order_type'],
             'covers' => $o['covers'] !== null ? (int) $o['covers'] : null,
+            'part' => $o['table_part'],
+            'label' => $o['label'],
             'opened_at' => $o['opened_at'],
             'total_cents' => (int) $o['total_cents'],
             // Nog niet afgerekend (na een deelbetaling kleiner dan het totaal).
@@ -423,7 +499,7 @@ final class OrderRepository
         $other = [];
         foreach ($orders as $o) {
             if ($o['table_id'] !== null) {
-                $byTable[(int) $o['table_id']] = $summary($o);
+                $byTable[(int) $o['table_id']][] = $summary($o);
             } else {
                 $other[] = $summary($o);
             }
@@ -433,7 +509,10 @@ final class OrderRepository
             'areas' => array_map(static fn (array $a): array => ['id' => (int) $a['id'], 'name' => $a['name']], $areas),
             'tables' => array_map(static fn (array $t): array => [
                 'id' => (int) $t['id'], 'area_id' => (int) $t['floor_area_id'], 'name' => $t['name'], 'seats' => (int) $t['seats'],
-                'order' => $byTable[(int) $t['id']] ?? null,
+                // Sprint 14: 'orders' = alle open delen (A, B …); 'order' = het eerste, zoals vroeger.
+                'order' => $byTable[(int) $t['id']][0] ?? null,
+                'orders' => $byTable[(int) $t['id']] ?? [],
+                'qr_enabled' => (bool) $t['qr_enabled'],
             ], $tables),
             'counter_orders' => $other,
         ];
@@ -470,7 +549,8 @@ final class OrderRepository
         }
         $sends = $this->db->query(
             "SELECT s.id, s.order_id, s.sequence, s.course, s.status, s.sent_at, s.status_changed_at, s.production_area_id,
-                    a.name AS area_name, o.order_number, o.order_type, o.service_mode, t.name AS table_name
+                    a.name AS area_name, o.order_number, o.order_type, o.service_mode, o.label, t.name AS table_name, o.table_part,
+                    (SELECT COUNT(*) FROM POS_orders p WHERE p.organization_id = o.organization_id AND p.table_id = o.table_id AND p.status = 'open') AS parts
                FROM POS_order_sends s
                JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id AND o.status = 'open'
                LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
@@ -497,7 +577,8 @@ final class OrderRepository
             'order_number' => (int) $s['order_number'],
             'order_type' => $s['order_type'],
             'service_mode' => $s['service_mode'],
-            'table' => $s['table_name'],
+            'table' => $s['table_name'] !== null && (int) $s['parts'] > 1 ? $s['table_name'] . $s['table_part'] : $s['table_name'],
+            'label' => $s['label'],
             'area' => $s['area_name'],
             'sequence' => (int) $s['sequence'],
             'course' => $s['course'] !== null ? (int) $s['course'] : null,

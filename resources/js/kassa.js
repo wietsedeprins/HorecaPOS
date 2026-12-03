@@ -203,12 +203,15 @@
         api.keepAwake(true); // U13: scherm blijft aan zolang iemand aangemeld is
         clearInterval(state.printerTimer);
         state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); loadTerminal(); loadStockLow(); } }, 20000);
+        state.qr = null;
+        loadQr();
     }
 
     function lock() {
         clearTimeout(state.lockTimer);
         clearTimeout(state.termTimer);
         clearInterval(state.printerTimer);
+        clearTimeout(state.qrTimer);
         state.order = null;
         api.post('/api/v1/device/staff/lock').then(toTiles, toTiles);
     }
@@ -324,15 +327,54 @@
         var grid = $('[data-bind="tables"]');
         grid.textContent = '';
         f.tables.filter(function (t) { return t.area_id === state.zone; }).forEach(function (t) {
-            grid.appendChild(orderTile(t.name, t.order, function () { openTable(t); }));
+            grid.appendChild(tableTile(t));
         });
         if (!f.tables.length) { grid.appendChild(el('p', 'Nog geen tafels. Een beheerder voegt ze toe in Beheer → Verkoop → Zaalplan.', 'muted')); }
         var counter = $('[data-bind="counter-orders"]');
         counter.textContent = '';
         $('[data-bind="counter-box"]').hidden = f.counter_orders.length === 0;
         f.counter_orders.forEach(function (o) {
-            counter.appendChild(orderTile((o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, o, function () { openExisting(o.uuid); }));
+            counter.appendChild(orderTile((o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number + (o.label ? ' · ' + o.label : ''), o, function () { openExisting(o.uuid); }));
         });
+    }
+
+    /** Sprint 14: een tafel met meerdere rekeningen (5A, 5B) toont één tegel met het totaal. */
+    function tableTile(t) {
+        var parts = t.orders || (t.order ? [t.order] : []);
+        var tile;
+        if (parts.length > 1) {
+            var sum = { total_cents: 0, outstanding_cents: 0, ready: false, opened_at: parts[0].opened_at, last_sent_at: null };
+            parts.forEach(function (o) {
+                sum.total_cents += o.total_cents;
+                sum.outstanding_cents += o.outstanding_cents !== undefined ? o.outstanding_cents : o.total_cents;
+                sum.ready = sum.ready || o.ready;
+                if (o.last_sent_at && (!sum.last_sent_at || o.last_sent_at > sum.last_sent_at)) { sum.last_sent_at = o.last_sent_at; }
+            });
+            tile = orderTile(t.name, sum, function () { choosePart(t); });
+            tile.appendChild(el('span', parts.length + ' rekeningen: ' + parts.map(function (o) { return o.part + (o.label ? ' ' + o.label : ''); }).join(' · '), 'table-parts'));
+        } else {
+            tile = orderTile(t.name, parts[0] || null, function () { openTable(t); });
+            if (parts[0] && parts[0].label) { tile.appendChild(el('span', parts[0].label, 'table-parts')); }
+        }
+        if (state.qr && state.qr.byTable[t.id]) {
+            var q = el('span', 'QR ' + state.qr.byTable[t.id], 'table-qr');
+            q.setAttribute('aria-label', state.qr.byTable[t.id] + ' QR-bestelling(en) wachten');
+            tile.appendChild(q);
+        }
+        return tile;
+    }
+
+    function choosePart(t) {
+        openModal('Tafel ' + t.name + ': welke rekening?', function (body) {
+            var grid = el('div', null, 'choice-grid');
+            t.orders.forEach(function (o) {
+                grid.appendChild(button(t.name + o.part + (o.label ? ' · ' + o.label : '') + ' · ' + api.euro(o.outstanding_cents !== undefined ? o.outstanding_cents : o.total_cents), 'tile tile-small', function () {
+                    closeModal();
+                    openExisting(o.uuid);
+                }));
+            });
+            body.appendChild(grid);
+        }, function () { return true; }, 'Sluiten');
     }
 
     // ---------------------------------------------------------------- bestellen
@@ -342,6 +384,7 @@
     }
 
     function openTable(t) {
+        if (t.orders && t.orders.length > 1) { choosePart(t); return; }
         if (t.order) { openExisting(t.order.uuid); return; }
         state.order = newOrderState({ order_type: 'table', table_id: t.id, tableName: t.name });
         showOrder();
@@ -369,7 +412,7 @@
     function whereLabel() {
         var o = state.order;
         var view = o.view;
-        if (o.meta.order_type === 'table') { return 'Tafel ' + (view && view.table ? view.table.name : o.meta.tableName); }
+        if (o.meta.order_type === 'table') { return 'Tafel ' + (view && view.table ? (view.table.display || view.table.name) : o.meta.tableName) + (view && view.label ? ' · ' + view.label : ''); }
         return (o.meta.order_type === 'take_away' ? 'Meenemen' : 'Toog') + (view ? ' #' + view.number : '');
     }
 
@@ -638,6 +681,8 @@
         $('[data-action="proforma"]').hidden = !canPay;
         $('[data-action="move"]').hidden = !view || view.order_type !== 'table';
         $('[data-action="merge"]').hidden = !view || view.status !== 'open' || !can('orders.create');
+        $('[data-action="label"]').hidden = !view || view.status !== 'open' || !can('orders.create');
+        $('[data-action="split"]').hidden = !view || view.status !== 'open' || view.order_type !== 'table' || !can('orders.create');
         var mb = $('[data-action="member-toggle"]');
         var who = orderMember();
         mb.hidden = !membersOn() || (view && view.status !== 'open');
@@ -893,6 +938,153 @@
         }, function () { return true; }, 'Sluiten');
     }
 
+    // ---------------------------------------------------------------- Sprint 14: naam en splitsen
+
+    function labelOrder() {
+        var view = state.order.view;
+        var name = el('input');
+        name.maxLength = 30;
+        name.value = view.label || '';
+        name.placeholder = 'bv. Jan, verjaardag Lisa';
+        var covers = el('input');
+        covers.inputMode = 'numeric';
+        covers.maxLength = 2;
+        covers.value = view.covers || '';
+        openModal('Naam van de rekening', function (body) {
+            body.appendChild(labeled('Naam (op de tegel, de keukenbon en het keukenscherm)', name));
+            body.appendChild(labeled('Aantal gasten (niet verplicht)', covers));
+            body.appendChild(el('p', 'De naam staat niet op het ticket en wordt 30 dagen na het afrekenen gewist.', 'muted small'));
+            setTimeout(function () { name.focus(); }, 0);
+        }, function () {
+            var n = parseInt(covers.value, 10);
+            api.post('/api/v1/pos/orders/' + view.uuid + '/label', { label: name.value, covers: n > 0 ? n : null }).then(function (v) {
+                closeModal();
+                state.order.view = v;
+                renderTicket();
+            }, function (e) { modalError(api.errorText(e)); });
+            return false;
+        }, 'Bewaren');
+    }
+
+    /** Splitsen: gekozen (nog niet betaalde) regels naar een nieuwe rekening op dezelfde tafel, of naar een ander deel. */
+    function splitOrder() {
+        var view = state.order.view;
+        var lines = [];
+        view.sends.forEach(function (s) { s.lines.forEach(function (l) { if (!l.voided_at && !l.paid_quantity) { lines.push(l); } }); });
+        var chosen = {};
+        var floorTable = state.floor ? state.floor.tables.filter(function (t) { return view.table && t.id === view.table.id; })[0] : null;
+        var others = floorTable && floorTable.orders ? floorTable.orders.filter(function (o) { return o.uuid !== view.uuid; }) : [];
+        var name = el('input');
+        name.maxLength = 30;
+        name.placeholder = 'naam van de nieuwe rekening (niet verplicht)';
+        function ids() { return Object.keys(chosen).filter(function (k) { return chosen[k]; }).map(function (k) { return parseInt(k, 10); }); }
+        function done(v, text) { closeModal(); ok(text); openExisting(v.uuid); }
+        openModal('Tafel ' + (view.table.display || view.table.name) + ' splitsen', function (body) {
+            body.appendChild(el('p', 'Kies wat naar een aparte rekening gaat (bv. wie apart betaalt). Wat al (deels) betaald is, blijft staan.', 'muted small'));
+            var list = el('div', null, 'checks checks-column');
+            lines.forEach(function (l) {
+                var c = el('input');
+                c.type = 'checkbox';
+                c.addEventListener('change', function () { chosen[l.id] = c.checked; });
+                var lab = el('label', ' ' + lineLabel(l) + ' · ' + api.euro(l.line_total_cents), 'inline');
+                lab.insertBefore(c, lab.firstChild);
+                list.appendChild(lab);
+            });
+            if (!lines.length) { list.appendChild(el('p', 'Geen regels om te verplaatsen: de nieuwe rekening begint leeg.', 'muted small')); }
+            body.appendChild(list);
+            body.appendChild(name);
+            if (others.length) {
+                body.appendChild(el('p', 'Of verplaats de gekozen regels naar een rekening die er al is:', 'small'));
+                var grid = el('div', null, 'choice-grid');
+                others.forEach(function (o) {
+                    grid.appendChild(button('Naar ' + view.table.name + o.part + (o.label ? ' · ' + o.label : ''), 'tile tile-small', function () {
+                        if (!ids().length) { modalError('Kies eerst de regels.'); return; }
+                        api.post('/api/v1/pos/orders/' + view.uuid + '/move-lines', { target_uuid: o.uuid, line_ids: ids() })
+                            .then(function () { done({ uuid: o.uuid }, 'Verplaatst naar ' + view.table.name + o.part + '.'); }, function (e) { modalError(api.errorText(e)); });
+                    }));
+                });
+                body.appendChild(grid);
+            }
+        }, function () {
+            api.post('/api/v1/pos/orders/' + view.uuid + '/split', { new_uuid: api.uuid(), line_ids: ids(), label: name.value })
+                .then(function (v) { done(v, 'Nieuwe rekening ' + (v.table.display || v.table.name) + '.'); }, function (e) { modalError(api.errorText(e)); });
+            return false;
+        }, 'Nieuwe rekening');
+    }
+
+    // ---------------------------------------------------------------- Sprint 14: QR-bestellingen van gasten
+
+    function loadQr() {
+        if (!state.staff) { return Promise.resolve(); }
+        return api.get('/api/v1/pos/guest-orders').then(function (d) {
+            var before = state.qr ? state.qr.pending : 0;
+            var byTable = {};
+            d.orders.forEach(function (o) { if (o.status === 'pending' && o.table) { byTable[o.table.id] = (byTable[o.table.id] || 0) + 1; } });
+            state.qr = { enabled: d.enabled, pending: d.pending, orders: d.orders, byTable: byTable };
+            var b = $('[data-action="qr"]');
+            b.hidden = !d.enabled && !d.pending;
+            b.textContent = 'QR' + (d.pending ? ' (' + d.pending + ')' : '');
+            b.classList.toggle('attention', d.pending > 0);
+            if (d.pending > before) {
+                ok('Nieuwe QR-bestelling (' + d.pending + ' wachtend).');
+                if (navigator.vibrate) { navigator.vibrate(200); }
+            }
+            if (d.auto_accepted && d.auto_accepted.length) { ok(d.auto_accepted.length + ' QR-bestelling(en) doorgestuurd naar keuken en bar.'); }
+            if (state.mode === 'floor' && state.floor) { renderFloor(); }
+            if (!$('[data-bind="modal"]').hidden && state.qrOpen) { renderQr(); }
+            clearTimeout(state.qrTimer);
+            state.qrTimer = setTimeout(loadQr, d.enabled ? 8000 : 60000);
+        }, function () {
+            clearTimeout(state.qrTimer);
+            state.qrTimer = setTimeout(loadQr, 30000);
+        });
+    }
+
+    function showQr() {
+        state.qrOpen = true;
+        openModal('QR-bestellingen', function (body) { var box = el('div'); box.setAttribute('data-bind', 'qr-body'); body.appendChild(box); renderQr(); }, function () { state.qrOpen = false; return true; }, 'Sluiten');
+        modal.onCancel = function () { state.qrOpen = false; };
+    }
+
+    function renderQr() {
+        var body = document.querySelector('[data-bind="qr-body"]');
+        if (!body || !state.qr) { return; }
+        body.textContent = '';
+        var label = { pending: 'wacht', accepted: 'aanvaard', rejected: 'geweigerd', expired: 'vervallen' };
+        if (!state.qr.orders.length) { body.appendChild(el('p', 'Geen QR-bestellingen in het laatste kwartier.', 'muted')); }
+        state.qr.orders.forEach(function (o) {
+            var card = el('div', null, 'qr-order qr-' + o.status);
+            var whereQr = o.table ? 'Tafel ' + o.table.name : (o.point ? o.point.name : 'QR') + (o.guest_name ? ' · ' + o.guest_name : '');
+            card.appendChild(el('strong', whereQr + ' · ' + api.euro(o.total_cents) + ' · ' + label[o.status] + (o.handled_by ? ' (' + o.handled_by + ')' : '')));
+            var ul = el('ul');
+            o.lines.forEach(function (l) { ul.appendChild(el('li', l.quantity + ' × ' + l.name + (l.note ? ' — ' + l.note : ''))); });
+            card.appendChild(ul);
+            if (o.note) { card.appendChild(el('p', 'Opmerking: ' + o.note, 'small')); }
+            if (o.status === 'rejected' && o.reason) { card.appendChild(el('p', 'Reden: ' + o.reason, 'muted small')); }
+            if (o.status === 'pending' && can('orders.create')) {
+                var bar = el('div', null, 'toolbar');
+                var parts = o.table ? (o.table.open_parts || []) : [];
+                var targets = parts.length > 1 ? parts : [null];
+                targets.forEach(function (part) {
+                    bar.appendChild(button(part ? 'Aanvaarden op ' + o.table.name + part : 'Aanvaarden', 'btn btn-small', function () {
+                        api.post('/api/v1/pos/guest-orders/' + o.id + '/accept', part ? { table_part: part } : {}).then(function (v) {
+                            ok(o.table ? 'Doorgestuurd naar keuken en bar (tafel ' + o.table.name + (part || '') + ').' : 'Doorgestuurd: toog #' + v.number + (o.guest_name ? ' voor ' + o.guest_name : '') + '.');
+                            refreshFloor(true);
+                            loadQr();
+                        }, function (e) { modalError(api.errorText(e)); });
+                    }));
+                });
+                bar.appendChild(button('Weigeren', 'btn btn-small btn-danger-outline', function () {
+                    var reason = window.prompt('Waarom? De gast ziet deze reden (bv. "Keuken is gesloten").', '');
+                    if (!reason || reason.trim().length < 2) { return; }
+                    api.post('/api/v1/pos/guest-orders/' + o.id + '/reject', { reason: reason.trim() }).then(loadQr, function (e) { modalError(api.errorText(e)); });
+                }));
+                card.appendChild(bar);
+            }
+            body.appendChild(card);
+        });
+    }
+
     // ---------------------------------------------------------------- afrekenen
 
     var receipt = window.HorecaReceipt;
@@ -958,7 +1150,7 @@
         renderCheckout();
     }
 
-    function orderLabel(o) { return o.table ? 'tafel ' + o.table.name : '#' + o.number; }
+    function orderLabel(o) { return o.table ? 'tafel ' + (o.table.display || o.table.name) : '#' + o.number; }
 
     /** Zelfde product (zelfde prijs, zelfde bestelling) samen op één regel, ook na tafels samenvoegen (U9). */
     function checkoutGroups() {
@@ -1373,7 +1565,7 @@
     function addOrderToCheckout() {
         var c = state.checkout;
         var taken = c.orders.map(function (o) { return o.uuid; });
-        var others = (state.floor ? state.floor.tables.filter(function (t) { return t.order; }).map(function (t) { return { label: 'Tafel ' + t.name, uuid: t.order.uuid, total: t.order.total_cents }; })
+        var others = (state.floor ? allTableOrders(state.floor).map(function (x) { return { label: x.label, uuid: x.order.uuid, total: x.order.total_cents }; })
             .concat(state.floor.counter_orders.map(function (o) { return { label: (o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, uuid: o.uuid, total: o.total_cents }; })) : [])
             .filter(function (o) { return taken.indexOf(o.uuid) === -1; });
         openModal('Welke tafel samenvoegen?', function (body) {
@@ -1932,14 +2124,24 @@
 
     // ---------------------------------------------------------------- tafels samenvoegen (zonder afrekenen)
 
-    function where(o) { return o.table ? 'tafel ' + o.table.name : (o.order_type === 'take_away' ? 'meenemen' : 'toog') + ' #' + o.number; }
+    function where(o) { return o.table ? 'tafel ' + (o.table.display || o.table.name) : (o.order_type === 'take_away' ? 'meenemen' : 'toog') + ' #' + o.number; }
+
+    /** Alle open rekeningen aan tafels (ook 5A, 5B), met een label. */
+    function allTableOrders(floor) {
+        var out = [];
+        floor.tables.forEach(function (t) {
+            var parts = t.orders || (t.order ? [t.order] : []);
+            parts.forEach(function (o) { out.push({ label: 'Tafel ' + t.name + (parts.length > 1 ? o.part : '') + (o.label ? ' · ' + o.label : ''), order: o }); });
+        });
+        return out;
+    }
 
     function mergeOrder() {
         var view = state.order.view;
         api.get('/api/v1/pos/floor').then(function (floor) {
             state.floor = floor;
-            var others = floor.tables.filter(function (t) { return t.order && t.order.uuid !== view.uuid; })
-                .map(function (t) { return { label: 'Tafel ' + t.name, uuid: t.order.uuid, total: t.order.total_cents, type: 'table' }; })
+            var others = allTableOrders(floor).filter(function (x) { return x.order.uuid !== view.uuid; })
+                .map(function (x) { return { label: x.label, uuid: x.order.uuid, total: x.order.total_cents, type: 'table' }; })
                 .concat(floor.counter_orders.filter(function (o) { return o.uuid !== view.uuid; })
                     .map(function (o) { return { label: (o.order_type === 'take_away' ? 'Meenemen' : 'Toog') + ' #' + o.number, uuid: o.uuid, total: o.total_cents, type: o.order_type }; }));
             openModal('Welke tafel bij ' + where(view) + ' voegen?', function (body) {
@@ -2109,6 +2311,9 @@
     $('[data-bind="search"]').addEventListener('input', function (ev) { state.search = ev.target.value; renderMenu(); });
     on('move', moveOrder);
     on('merge', mergeOrder);
+    on('label', labelOrder);
+    on('split', splitOrder);
+    on('qr', showQr);
     on('cancel-order', cancelOrder);
     on('availability', function () { closeMenu(); renderAvailability(); });
     on('availability-close', function () { loadCatalog().then(showFloor); });

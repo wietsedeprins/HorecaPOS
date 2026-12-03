@@ -20,7 +20,11 @@ use Tests\Support\TestClient;
 final class TenantIsolationTest extends ApiTestCase
 {
     /** Routes die niet bij een organisatie horen (eigen beveiliging, elders getest) of de sessie beëindigen. */
-    private const SKIP = ['#^/api/v1/platform/#', '#^/api/v1/webhooks/#', '#logout#', '#^/api/v1/setup#', '#^/api/v1/signup#', '#^/api/v1/auth/password/#'];
+    private const SKIP = ['#^/api/v1/platform/#', '#^/api/v1/webhooks/#', '#logout#', '#^/api/v1/setup#', '#^/api/v1/signup#', '#^/api/v1/auth/password/#',
+        // Sprint 14: gast via QR-code (geen sessie; de geheime code bepaalt de tafel, zie QrOrderingTest).
+        '#^/api/v1/guest/#',
+        // Sprint 16: de printer zelf (geheime sleutel, zie DirectPrintTest) en het publieke aanvraagformulier (HardwareTest).
+        '#^/api/v1/print/sdp/#', '#^/api/v1/hardware/(catalog|requests)$#'];
 
     /** Padsegment vóór een parameter → tabel waaruit het id van A komt. */
     private const ID_TABLES = [
@@ -31,6 +35,9 @@ final class TenantIsolationTest extends ApiTestCase
         'terminal-payments' => 'POS_terminal_payments', 'cash-categories' => 'POS_cash_categories', 'events' => 'POS_events',
         'costs' => 'POS_event_costs', 'tables' => 'POS_tables', 'catalog/areas' => 'POS_production_areas', 'floor/areas' => 'POS_floor_areas',
         'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
+        'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points',
+        'hardware/orders' => 'POS_hw_orders', 'hardware/rentals' => 'POS_hw_rentals',
+        'organization/locations' => 'POS_locations',
     ];
 
     /** @var array<string, int|string> */
@@ -83,6 +90,15 @@ final class TenantIsolationTest extends ApiTestCase
         self::assertSame(201, $d->status(), $d->last->content());
 
         $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Billing\InvoiceService::class)->forPayment($org, 'tr_alfa1234', 2000, null, null);
+        // Sprint 15: een QR-punt van Alfa.
+        $owner->json('POST', '/api/v1/qr/points?location_id=' . $o['location'], ['name' => 'Feesttent Alfa']);
+        // Sprint 14: een wachtende QR-bestelling van Alfa.
+        $this->db->query("INSERT INTO POS_guest_orders (public_id, organization_id, location_id, table_id, status, total_cents, created_at) VALUES ('alfaalfaalfaalfaalfaal', ?, ?, ?, 'pending', 200, '2026-11-11 11:59:00')", [$org, $o['location'], $table]);
+        // Sprint 16: een betaalde hardwarebestelling en een betaalde huur van Alfa.
+        $this->db->query("INSERT INTO POS_hw_orders (organization_id, status, delivery, total_cents, created_at) VALUES (?, 'paid', 'pickup', 1000, '2026-11-11 11:00:00')", [$org]);
+        $this->db->query("INSERT INTO POS_hw_bundles (kind, name, price_cents) VALUES ('rental', 'Koffer', 1000)");
+        $this->db->query("INSERT INTO POS_hw_rentals (organization_id, bundle_id, starts_on, ends_on, status, delivery, price_cents, deposit_cents, created_at)
+            VALUES (?, LAST_INSERT_ID(), '2026-11-26', '2026-11-30', 'paid', 'pickup', 1000, 0, '2026-11-11 11:00:00')", [$org]);
         $this->a = ['org' => $org, 'location' => $o['location'], 'uuid' => $open, 'variant' => $variant, 'table' => $table];
         foreach (array_unique(self::ID_TABLES) as $t) {
             $id = $this->db->query("SELECT MAX(id) FROM $t WHERE organization_id = ?", [$org])->fetchColumn();
@@ -117,6 +133,9 @@ final class TenantIsolationTest extends ApiTestCase
         $path = (string) preg_replace('#\{kind:[^}]+\}#', 'products', $path); // Sprint 13: /catalog/{kind}/{id}/delete
         return (string) preg_replace_callback('#\{(\w+)(?::[^}]+)?\}#', function (array $m) use ($path): string {
             $name = $m[1];
+            if ($name === 'action') {
+                return 'reopen'; // Sprint 17: /organization/locations/{id}/{action}
+            }
             if ($name === 'kind') {
                 return 'sales';
             }

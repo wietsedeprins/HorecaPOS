@@ -11,6 +11,9 @@ use App\Modules\System\PagesController;
 return static function (Router $router): void {
     $router->get('/', [HomeController::class, '__invoke']);
     $router->get('/robots.txt', [HomeController::class, 'robots']);
+    // Sprint 15: startpagina in het Frans en Engels.
+    $router->get('/fr', [HomeController::class, 'fr']);
+    $router->get('/en', [HomeController::class, 'en']);
     $router->get('/help', [HelpController::class, 'index']);
     $router->get('/help/{slug:[a-z0-9-]+}', [HelpController::class, 'show']);
     $router->get('/beheer', [PagesController::class, 'beheer']);
@@ -22,6 +25,9 @@ return static function (Router $router): void {
     $router->get('/juridisch/{doc:[a-z]+}', [PagesController::class, 'juridisch']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
     $router->get('/kds', [PagesController::class, 'kds']);
+    // Sprint 14: bestellen via de QR-code op de tafel (gast, geen account).
+    $router->get('/t/{token:[A-Za-z0-9_-]+}', [PagesController::class, 'gast']);
+    $router->get('/qr-kaarten', [PagesController::class, 'qrKaarten']);
 
     // Healthcheck staat bewust buiten /api/v1: stabiel adres voor monitoring.
     $router->get('/api/health', [HealthController::class, '__invoke']);

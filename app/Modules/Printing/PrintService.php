@@ -329,20 +329,23 @@ final class PrintService
     private function sendData(int $org, int $sendId): ?array
     {
         $row = $this->db->query(
-            'SELECT s.id, s.production_area_id, s.course, s.sent_at, a.name AS area, o.order_number, o.order_type, t.name AS table_name
+            "SELECT s.id, s.production_area_id, s.course, s.sent_at, a.name AS area, o.order_number, o.order_type, t.name AS table_name, o.table_part, o.label,
+                    (SELECT COUNT(*) FROM POS_orders p WHERE p.organization_id = o.organization_id AND p.table_id = o.table_id AND p.status = 'open') AS parts
                FROM POS_order_sends s JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id
                LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
                LEFT JOIN POS_production_areas a ON a.organization_id = s.organization_id AND a.id = s.production_area_id
-              WHERE s.organization_id = ? AND s.id = ?',
+              WHERE s.organization_id = ? AND s.id = ?",
             [$org, $sendId],
         )->fetch();
         if ($row === false) {
             return null;
         }
+        // Sprint 14: "5B" bij een gesplitste tafel, en de naam van de rekening.
+        $table = $row['table_name'] !== null && (int) $row['parts'] > 1 ? $row['table_name'] . $row['table_part'] : $row['table_name'];
 
         return [
             'production_area_id' => $row['production_area_id'] !== null ? (int) $row['production_area_id'] : null,
-            'area' => $row['area'], 'order_number' => (int) $row['order_number'], 'order_type' => $row['order_type'], 'table' => $row['table_name'],
+            'area' => $row['area'], 'order_number' => (int) $row['order_number'], 'order_type' => $row['order_type'], 'table' => $table, 'label' => $row['label'],
             'course' => $row['course'] !== null ? (int) $row['course'] : null, 'sent_at' => $row['sent_at'],
             'lines' => array_map(static fn (array $l): array => [
                 'quantity' => $l['quantity'], 'name' => trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')),

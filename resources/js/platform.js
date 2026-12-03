@@ -6,6 +6,7 @@
     var el = api.el;
     var $ = function (s) { return document.querySelector(s); };
     var msg = $('[data-bind="message"]');
+    var state = { session: null };
     var LABEL = { free: 'gratis', trial: 'proef', active: 'actief', past_due: 'betaling uitgebleven', read_only: 'alleen lezen', cancelled: 'opgezegd', blocked: 'geblokkeerd' };
 
     function show(mode) {
@@ -48,9 +49,21 @@
     function renderOrgs(orgs) {
         var box = $('[data-bind="orgs"]');
         box.textContent = '';
-        box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
+        box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Vestigingen', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
             var a = el('span', null, 'actions');
             a.appendChild(button(o.complimentary ? 'Gratis uit' : 'Gratis aan', 'btn-secondary', function () { act(o.id, 'complimentary', { on: !o.complimentary }); }));
+            a.appendChild(button(o.module_qr_complimentary ? 'QR gratis uit' : 'QR gratis aan', 'btn-secondary', function () { act(o.id, 'module-qr-free', { on: !o.module_qr_complimentary }); }));
+            // Sprint 17: vestigingen (toeslag per extra vestiging, gratis, maximum).
+            a.appendChild(button('Vestigingen', 'btn-secondary', function () {
+                var price = window.prompt('Toeslag per extra vestiging per maand in euro (nu ' + api.euro(o.location_price_cents || 0) + '):', String((o.location_price_cents || 0) / 100).replace('.', ','));
+                if (price === null) { return; }
+                var max = window.prompt('Maximum aantal vestigingen (leeg = standaard 10):', o.max_locations ? String(o.max_locations) : '');
+                if (max === null) { return; }
+                var free = window.confirm('Extra vestigingen GRATIS voor ' + o.name + '?\n\nOK = gratis, Annuleren = betalend.');
+                var body = { price_cents: Math.round(parseFloat(price.replace(',', '.')) * 100), complimentary: free };
+                if (max.trim()) { body.max = parseInt(max, 10); }
+                act(o.id, 'locations', body);
+            }));
             a.appendChild(button('Proef +', 'btn-secondary', function () {
                 var d = parseInt(window.prompt('Proef verlengen met hoeveel dagen (1–90)?', '15') || '', 10);
                 if (d) { act(o.id, 'extend-trial', { days: d }); }
@@ -68,7 +81,7 @@
                 }));
             }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
-            return [o.id, o.name, LABEL[o.subscription] || o.subscription, o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+            return [o.id, o.name + (o.demo ? ' (demo)' : ''), (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.locations + (o.locations > 1 ? (o.locations_complimentary ? ' (extra gratis)' : ' (+' + api.euro((o.locations - 1) * o.location_price_cents) + ')') : ''), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));
     }
 
@@ -164,6 +177,8 @@
     function loadAll() {
         api.get('/api/v1/platform/launch').then(renderLaunch, function () {});
         loadInvoices();
+        // Sprint 16: hardware (aanvragen, bestellingen, verhuur, catalogus).
+        if (window.HorecaPlatformHardware) { window.HorecaPlatformHardware.load(msg); }
         api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);
         api.get('/api/v1/platform/audit').then(function (d) {
             var box = $('[data-bind="audit"]');
@@ -173,6 +188,11 @@
     }
 
     function signedIn(user) {
+        // Verlopen sessie: meteen terug naar aanmelden (pagina opnieuw laden, niets blijft staan).
+        api.watchSession(state.session || { idle_seconds: 1800 }, function () {
+            var go = function () { window.location.replace(api.base + '/platform?sessie=verlopen'); };
+            api.post('/api/v1/platform/logout').then(go, go); // ook op de server afmelden
+        });
         $('[data-bind="user-name"]').textContent = user.display_name;
         show('auth');
         loadAll();
@@ -201,7 +221,21 @@
             });
         });
     });
-    $('[data-action="logout"]').addEventListener('click', function () { api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
+    $('[data-action="logout"]').addEventListener('click', function () { api.stopSessionWatch(); api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
 
-    api.get('/api/v1/platform/me').then(function (d) { signedIn(d.user); }, function () { show('guest'); });
+    if (new URLSearchParams(window.location.search).get('sessie') === 'verlopen') {
+        api.message(msg, 'Je sessie is verlopen. Meld je opnieuw aan.');
+        window.history.replaceState(null, '', api.base + '/platform');
+    }
+    api.get('/api/v1/platform/me').then(function (d) { state.session = d.session; signedIn(d.user); }, function () { show('guest'); });
+    // Sprint 15: demovereniging voor de startpagina.
+    var demoBtn = document.querySelector('[data-action="demo"]');
+    if (demoBtn) {
+        demoBtn.addEventListener('click', function () {
+            api.post('/api/v1/platform/demo', {}).then(function (d) {
+                ok(d.created ? 'Demovereniging aangemaakt. De startpagina toont nu "Scan mij".' : 'De demovereniging bestaat al.');
+                renderOrgs(d.organizations);
+            }, fail);
+        });
+    }
 })();

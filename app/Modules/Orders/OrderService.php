@@ -27,6 +27,8 @@ use RuntimeException;
 final class OrderService
 {
     public const ORDER_TYPES = ['table', 'counter', 'take_away'];
+    /** Sprint 14 (S8): delen van een gesplitste tafel. */
+    public const PARTS = ['A', 'B', 'C', 'D'];
     private const MAX_LINES = 100;
 
     public function __construct(
@@ -178,6 +180,8 @@ final class OrderService
         $tableId = $in->int('table_id', $type === 'table', 1);
         $covers = $in->int('covers', false, 1, 99);
         $note = $in->string('note', false, 200);
+        $label = $in->string('label', false, 30);
+        $part = $in->oneOf('table_part', self::PARTS, false) ?? 'A';
         $isMember = ($meta['is_member'] ?? false) === true;
         $memberId = isset($meta['member_id']) && is_int($meta['member_id']) ? $meta['member_id'] : null;
         try {
@@ -193,6 +197,8 @@ final class OrderService
             $tableId = null;
         } elseif (!$this->tableIsUsable($device, (int) $tableId)) {
             throw ValidationException::field('order.table_id', 'Onbekende of inactieve tafel.');
+        } elseif (!in_array($part, $this->allowedParts($device, (int) $tableId), true)) {
+            throw ValidationException::field('order.table_part', 'Deze tafel kan niet in zoveel delen gesplitst worden.');
         }
         $org = $device['organization_id'];
         // Zoals in Sprint 9: "lid" zonder ledenprijzen wordt stil genegeerd bij een nieuwe bestelling.
@@ -202,11 +208,12 @@ final class OrderService
             'uuid' => Uuid::toBinary($orderUuid), 'organization_id' => $org, 'location_id' => $device['location_id'],
             'business_date' => $businessDate, 'order_number' => $number, 'order_type' => $type,
             'service_mode' => $type === 'take_away' ? 'take_away' : 'eat_in', 'table_id' => $tableId,
+            'table_part' => $type === 'table' ? $part : 'A', 'label' => $label !== null && trim($label) !== '' ? trim($label) : null,
             'covers' => $covers, 'note' => $note, 'user_id' => $staff['id'], 'device_id' => $device['id'],
             'is_member' => $isMember && $this->club->memberPricesEnabled($device['organization_id']),
             'member_id' => $memberId,
         ]);
-        $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => $type]);
+        $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => $type, 'part' => $type === 'table' ? $part : null]);
 
         return (array) $this->orders->findOrder($org, $id);
     }
@@ -441,7 +448,10 @@ final class OrderService
         }
         try {
             $this->db->transaction(function () use ($org, $device, $staff, $order, $tableId): void {
-                $this->orders->moveOrder($org, $order['id'], $tableId);
+                if ($this->orders->openParts($org, $tableId) !== []) {
+                    throw HttpException::conflict('table_occupied', 'Aan die tafel loopt al een bestelling.');
+                }
+                $this->orders->moveOrder($org, $order['id'], $tableId, 'A');
                 $this->orders->event($org, $device['location_id'], 'order.moved', $order['id'], null, null, $staff['id'], $device['id'], ['from' => $order['table_id'], 'to' => $tableId]);
             });
         } catch (PDOException $e) {
@@ -509,6 +519,179 @@ final class OrderService
         }
 
         return [$isMember, null];
+    }
+
+    // ---------------------------------------------------------------- Sprint 14: delen en naam
+
+    /**
+     * Naam van de rekening (bv. "Jan") en het aantal gasten. Leeg = geen naam.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function setLabel(array $device, array $staff, string $uuid, array $data): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $order = $this->orderAtDevice($device, $uuid);
+        if ($order['status'] !== 'open') {
+            throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
+        }
+        $in = new Input($data);
+        $label = $in->string('label', false, 30);
+        $covers = array_key_exists('covers', $data) ? $in->int('covers', false, 1, 99) : $order['covers'];
+        $in->validate();
+        $label = $label !== null && trim($label) !== '' ? trim($label) : null;
+        $org = $device['organization_id'];
+        $this->db->transaction(function () use ($org, $device, $staff, $order, $label, $covers): void {
+            $this->orders->setLabel($org, $order['id'], $label, $covers);
+            // Geen naam in het logboek (privacy): alleen dat er een is.
+            $this->orders->event($org, $device['location_id'], 'order.label', $order['id'], null, null, $staff['id'], $device['id'], ['has_label' => $label !== null, 'covers' => $covers]);
+        });
+
+        return $this->orders->orderView($org, $order['id']);
+    }
+
+    /**
+     * Sprint 14 (S8): een tafel splitsen. Er komt een nieuwe, aparte rekening op dezelfde tafel
+     * (het eerste vrije deel: B, C of D); de gekozen regels verhuizen mee (mag leeg zijn).
+     *
+     * @param array<string, mixed> $data new_uuid, line_ids, label
+     * @return array<string, mixed> de nieuwe bestelling
+     */
+    public function split(array $device, array $staff, string $uuid, array $data): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $source = $this->orderAtDevice($device, $uuid);
+        if ($source['status'] !== 'open' || $source['order_type'] !== 'table') {
+            throw HttpException::conflict('not_splittable', 'Alleen een open tafelbestelling kan gesplitst worden.');
+        }
+        $in = new Input($data);
+        $newUuid = (string) $in->string('new_uuid', true, 36);
+        $lineIds = array_values(array_unique(array_map('intval', array_filter($in->list('line_ids', false, 200) ?? [], 'is_int'))));
+        $label = $in->string('label', false, 30);
+        $in->validate();
+        if (!Uuid::isValid($newUuid)) {
+            throw ValidationException::field('new_uuid', 'Ongeldige UUID.');
+        }
+        $org = $device['organization_id'];
+        $existing = $this->orders->findOrderByUuid($org, Uuid::toBinary($newUuid));
+        if ($existing !== null) {
+            // Tweede poging (bv. verbroken verbinding): zelfde antwoord.
+            if ($existing['table_id'] !== $source['table_id'] || $existing['location_id'] !== $device['location_id']) {
+                throw HttpException::conflict('uuid_reused', 'Deze bestelling bestaat al.');
+            }
+
+            return $this->orders->orderView($org, $existing['id']);
+        }
+        $location = $this->location($device);
+        $businessDate = BusinessDay::for($this->clock->now(), (string) $location['timezone'], (string) $location['business_day_starts_at']);
+
+        try {
+            $newId = $this->db->transaction(function () use ($org, $device, $staff, $source, $newUuid, $lineIds, $label, $businessDate): int {
+                $locked = $this->orders->findOrder($org, $source['id'], true);
+                if ($locked === null || $locked['status'] !== 'open') {
+                    throw HttpException::conflict('order_closed', 'Deze bestelling is intussen afgesloten.');
+                }
+                $taken = $this->orders->openParts($org, (int) $source['table_id']);
+                $free = array_values(array_diff($this->allowedParts($device, (int) $source['table_id']), $taken));
+                if ($free === []) {
+                    throw HttpException::conflict('no_free_part', 'Deze tafel is al in het maximum aantal delen gesplitst.');
+                }
+                $this->checkMovableLines($org, $source['id'], $lineIds);
+                $number = $this->orders->nextOrderNumber($device['location_id'], $businessDate);
+                $id = $this->orders->insertOrder([
+                    'uuid' => Uuid::toBinary($newUuid), 'organization_id' => $org, 'location_id' => $device['location_id'],
+                    'business_date' => $businessDate, 'order_number' => $number, 'order_type' => 'table',
+                    'service_mode' => $source['service_mode'], 'table_id' => $source['table_id'], 'table_part' => $free[0],
+                    'covers' => null, 'note' => null, 'label' => $label !== null && trim($label) !== '' ? trim($label) : null,
+                    'user_id' => $staff['id'], 'device_id' => $device['id'], 'is_member' => false, 'member_id' => null,
+                ]);
+                $this->orders->moveLines($org, $lineIds, $id);
+                $payload = ['from_order' => $source['order_number'], 'table' => $source['table_id'], 'part' => $free[0], 'lines' => count($lineIds)];
+                $this->orders->event($org, $device['location_id'], 'order.opened', $id, null, null, $staff['id'], $device['id'], ['number' => $number, 'type' => 'table', 'part' => $free[0]]);
+                $this->orders->event($org, $device['location_id'], 'order.split', $source['id'], null, null, $staff['id'], $device['id'], $payload + ['into_order' => $number]);
+                $this->audit->record($org, 'order.split', $device['location_id'], $staff['id'], $device['id'], 'order', $id, $payload);
+
+                return $id;
+            });
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000' && str_contains($e->getMessage(), 'uq_pos_orders_open_table')) {
+                throw HttpException::conflict('table_occupied', 'Iemand anders splitste deze tafel net. Probeer opnieuw.');
+            }
+            throw $e;
+        }
+
+        return $this->orders->orderView($org, $newId);
+    }
+
+    /**
+     * Sprint 14 (S8): regels naar een andere open bestelling van deze vestiging (bv. van 5A naar 5B).
+     * Alleen regels die nog niet (deels) afgerekend zijn.
+     *
+     * @param array<string, mixed> $data target_uuid, line_ids
+     * @return array<string, mixed> de bronbestelling
+     */
+    public function moveLines(array $device, array $staff, string $uuid, array $data): array
+    {
+        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        $source = $this->orderAtDevice($device, $uuid);
+        $in = new Input($data);
+        $target = $this->orderAtDevice($device, (string) $in->string('target_uuid', true, 36));
+        $lineIds = array_values(array_unique(array_map('intval', array_filter($in->list('line_ids', true, 200) ?? [], 'is_int'))));
+        $in->validate();
+        if ($lineIds === []) {
+            throw ValidationException::field('line_ids', 'Kies minstens één regel.');
+        }
+        if ($target['id'] === $source['id']) {
+            throw ValidationException::field('target_uuid', 'Kies een andere rekening.');
+        }
+        if ($target['service_mode'] !== $source['service_mode']) {
+            throw HttpException::conflict('mode_mismatch', 'Een meeneembestelling en een bestelling ter plaatse kunnen niet gemengd worden (andere prijs en btw).');
+        }
+        $org = $device['organization_id'];
+        $this->db->transaction(function () use ($org, $device, $staff, $source, $target, $lineIds): void {
+            foreach ($source['id'] < $target['id'] ? [$source['id'], $target['id']] : [$target['id'], $source['id']] as $id) {
+                $o = $this->orders->findOrder($org, $id, true);
+                if ($o === null || $o['status'] !== 'open') {
+                    throw HttpException::conflict('order_closed', 'Een van beide rekeningen is intussen afgesloten.');
+                }
+            }
+            $this->checkMovableLines($org, $source['id'], $lineIds);
+            $this->orders->moveLines($org, $lineIds, $target['id']);
+            $payload = ['from_order' => $source['order_number'], 'into_order' => $target['order_number'], 'lines' => count($lineIds)];
+            $this->orders->event($org, $device['location_id'], 'order.lines_moved', $source['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->orders->event($org, $device['location_id'], 'order.lines_moved_in', $target['id'], null, null, $staff['id'], $device['id'], $payload);
+            $this->audit->record($org, 'order.lines_moved', $device['location_id'], $staff['id'], $device['id'], 'order', $target['id'], $payload);
+        });
+
+        return $this->orders->orderView($org, $source['id']);
+    }
+
+    /** @param list<int> $lineIds */
+    private function checkMovableLines(int $org, int $orderId, array $lineIds): void
+    {
+        if ($lineIds === []) {
+            return;
+        }
+        $active = $this->orders->activeLineIds($org, $orderId);
+        if (array_diff($lineIds, $active) !== []) {
+            throw ValidationException::field('line_ids', 'Onbekende of geannuleerde regel.');
+        }
+        if (array_sum($this->orders->paidQuantities($org, $lineIds)) > 0) {
+            throw HttpException::conflict('line_paid', 'Een (deels) afgerekende regel kan niet verplaatst worden.');
+        }
+    }
+
+    /**
+     * Delen die een tafel mag hebben: zoveel als er stoelen zijn, minstens 2 en hoogstens 4.
+     *
+     * @return list<string>
+     */
+    private function allowedParts(array $device, int $tableId): array
+    {
+        $seats = (int) $this->db->query('SELECT seats FROM POS_tables WHERE organization_id = ? AND id = ?', [$device['organization_id'], $tableId])->fetchColumn();
+
+        return array_slice(self::PARTS, 0, min(4, max(2, $seats)));
     }
 
     /**

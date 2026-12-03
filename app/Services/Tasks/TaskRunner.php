@@ -20,7 +20,7 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600];
     private const LOCK_SECONDS = 300;
 
     public function __construct(
@@ -30,6 +30,9 @@ final class TaskRunner
         private BillingReminders $reminders,
         private Logger $logger,
         private \App\Modules\Members\MemberService $members,
+        private ?\App\Modules\Qr\DemoService $demo = null,
+        private ?\App\Modules\Hardware\RentalService $rentals = null,
+        private ?\App\Modules\Hardware\HardwareService $hardware = null,
     ) {
     }
 
@@ -46,6 +49,10 @@ final class TaskRunner
                     'mail.flush' => $this->mail->flush(20),
                     'billing.reminders' => $this->reminders->run(),
                     'cleanup' => $this->cleanup(),
+                    // Sprint 15: demovereniging van de startpagina elke dag leegmaken.
+                    'demo.reset' => $this->demo?->reset() ?? 0,
+                    // Sprint 16: verlopen huurreserveringen vrijgeven, herinneren om terug te brengen.
+                    'hardware' => $this->rentals?->housekeeping() ?? 0,
                 };
             } catch (\Throwable $e) {
                 $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);
@@ -79,6 +86,14 @@ final class TaskRunner
         $n += $this->db->query("UPDATE POS_mail_outbox SET body = '' WHERE status = 'failed' AND body <> ''")->rowCount();
         $n += $this->db->query('DELETE FROM POS_auth_throttle WHERE updated_at < ? AND (locked_until IS NULL OR locked_until < ?)', [SystemClock::toDb($now->modify('-7 days')), SystemClock::toDb($now)])->rowCount();
         $n += $this->members->applyRetention();
+        // Sprint 16 (privacy): hardware-aanvragen via de website na een jaar wissen.
+        $n += $this->hardware?->prune() ?? 0;
+        // Sprint 14 (privacy): naam van de rekening en ingekort IP-adres van QR-bestellingen na 30 dagen weg.
+        $month = SystemClock::toDb($now->modify('-30 days'));
+        $n += $this->db->query("UPDATE POS_orders SET label = NULL WHERE label IS NOT NULL AND status <> 'open' AND closed_at < ?", [$month])->rowCount();
+        $n += $this->db->query('UPDATE POS_guest_orders SET ip_prefix = NULL, note = NULL, guest_name = NULL WHERE created_at < ? AND (ip_prefix IS NOT NULL OR note IS NOT NULL OR guest_name IS NOT NULL)', [$month])->rowCount();
+        $n += $this->db->query('UPDATE POS_guest_order_lines l JOIN POS_guest_orders g ON g.organization_id = l.organization_id AND g.id = l.guest_order_id
+            SET l.note = NULL WHERE g.created_at < ? AND l.note IS NOT NULL', [$month])->rowCount();
 
         return $n;
     }

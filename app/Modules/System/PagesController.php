@@ -20,7 +20,7 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'club.js', 'members.js', 'billing.js', 'beheer.js']);
+        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js']);
     }
 
     /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
@@ -32,7 +32,7 @@ final class PagesController
     /** Sprint 10: platformbeheer (eigen accounts, verplichte tweestapsverificatie). */
     public function platform(Request $request): Response
     {
-        return $this->page('pages/platform', ['api.js', 'platform.js']);
+        return $this->page('pages/platform', ['api.js', 'platform-hardware.js', 'platform.js']);
     }
 
     /** Sprint 10: voorwaarden, privacyverklaring, verwerkersovereenkomst, subverwerkers (publiek). */
@@ -61,6 +61,22 @@ final class PagesController
     public function koppelen(Request $request): Response
     {
         return $this->page('pages/koppelen', ['api.js', 'koppelen.js']);
+    }
+
+    /** Sprint 14: bestelpagina voor de gast (QR-code op de tafel). */
+    public function gast(Request $request): Response
+    {
+        $r = $this->page('pages/gast', ['gast.js'], 'guest-app'); // zonder api.js: geen sessie of cookie voor de gast
+        $r->setHeader('X-Robots-Tag', 'noindex, nofollow');
+        $r->setHeader('Referrer-Policy', 'no-referrer'); // de code in de link niet doorgeven
+
+        return $r;
+    }
+
+    /** Sprint 14: QR-kaartjes per tafel afdrukken. */
+    public function qrKaarten(Request $request): Response
+    {
+        return $this->page('pages/qrkaarten', ['api.js', 'qrkaarten.js']);
     }
 
     public function kds(Request $request): Response

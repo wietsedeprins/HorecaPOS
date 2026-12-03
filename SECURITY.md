@@ -196,6 +196,73 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
 - Echt wissen alleen zonder geschiedenis, in een transactie; botst het toch op een foreign key,
   dan wordt verborgen. Audit-log, tickets en rapporten blijven altijd intact.
 
+## Bestellen via QR (Sprint 14)
+
+- De gast heeft geen account en krijgt **geen sessie of cookie**. De QR-code is een willekeurige
+  code van 128 bits; in de database staat alleen de SHA-256 (opzoeken) en een versleutelde kopie
+  (opnieuw afdrukken). Een nieuwe code maakt de oude ongeldig.
+- Raden: na 20 onbekende codes per IP-adres 15 minuten geblokkeerd. Misbruik: max. 20 stuks per
+  bestelling, een maximumbedrag, één bestelling per 30 s per tafel, 10 per uur per IP-adres, een
+  honeypot-veld.
+- Niets gaat zonder bevestiging naar de keuken, tenzij de vestiging dat uitzet; ook dan alleen
+  via een aangemelde kassa. Standaard alleen zolang er een kassa open is.
+- De gast ziet alleen de status van de eigen bestelling (willekeurige id van 128 bits, gebonden aan
+  de tafel) en de open rekening van zijn tafel.
+- Bewaard: geen persoonsgegevens; ingekort IP-adres en opmerkingen 30 dagen; namen van rekeningen
+  30 dagen na afrekenen. `Referrer-Policy: no-referrer` en `noindex` op de bestelpagina.
+- APP_URL moet met `https://` beginnen, anders staat er een onveilige link in de QR-code.
+- Sprint 15, QR-punten zonder tafel: zelfde geheime code (voorvoegsel P), grens per IP-adres per
+  punt (veel gasten delen één code), voornaam verplicht en na 30 dagen gewist; een punt bij een
+  evenement werkt alleen zolang dat evenement actief is.
+
+## Startpagina en demo (Sprint 15)
+
+- De startpagina laadt alleen eigen bestanden (CSP ongewijzigd); het lettertype staat op de eigen
+  server, dus geen IP-adressen naar Google.
+- De demovereniging heeft **geen gebruikers** (niemand kan aanmelden), geen kassa en geen echte
+  bestellingen. Ze is gratis, staat los van andere verenigingen en wordt dagelijks gewist. Een
+  demo-QR-code geeft alleen toegang tot het menu van de demotafel; de grenzen tegen misbruik
+  gelden (per IP-adres).
+- Een getuigenis komt alleen uit `.env` (de uitbater vult ze zelf in, met toestemming).
+
+## Verlopen sessie in het scherm
+
+- De server weigert na 30 minuten zonder activiteit of na 12 uur (ongewijzigd). Het scherm volgt
+  dat nu ook: bij een 401 `unauthenticated` of als de tijd om is, meldt Beheer (en
+  platformbeheer) zich af op de server en laadt de pagina opnieuw, zodat er geen menu's of oude
+  gegevens meer zichtbaar zijn. De tijden komen van de server (relatief, los van de klok van het
+  toestel); het scherm meldt een minuut vroeger af.
+
+## Meerdere vestigingen (Sprint 17)
+
+- Vestigingen beheren kan alleen de eigenaar (`organization.manage`).
+- Een **gesloten** vestiging is alleen nog te lezen: rapporten, journaal en audit-log. Toestellen
+  worden bij het sluiten ingetrokken; kassa, toestellen, zaalplan, printers en QR zijn er niet meer
+  te gebruiken of te wijzigen. Nieuwe rollen in een gesloten vestiging: geweigerd.
+- Een prijsverhoging gebeurt nooit stilzwijgend: de server weigert een nieuwe of heropende
+  vestiging zonder bevestiging van het juiste nieuwe maandbedrag. Elke prijswijziging staat in de
+  audit-log (`billing.price_changed`, oud en nieuw bedrag) en komt per e-mail bij de eigenaar.
+- De isolatietest dekt de nieuwe routes (`/api/v1/organization/locations/{id}/…`).
+
+## Hardware en printen zonder pc (Sprint 16)
+
+- **Printen zonder pc**: de printer gebruikt een adres met een geheime sleutel van 192 bits; in de
+  databank staat alleen de SHA-256. Onbekende sleutels tellen als foute poging per IP-adres (20 per
+  10 minuten, daarna 15 minuten geblokkeerd). Een printer kan alleen zijn eigen bonnen bevestigen.
+  Het antwoord van de printer (XML) wordt gelezen zonder netwerktoegang en zonder externe
+  entiteiten; groter dan 100 kB wordt genegeerd. Nieuwe sleutel = oude meteen ongeldig.
+- **Aanvragen via de website**: geen account, geen cookies; verborgen veld tegen robots; 5 per uur
+  per IP-adres; alleen een ingekort IP-adres bewaard; na een jaar gewist.
+- **Partnerlinks**: alleen `https://`-links (geen `javascript:`), getoond met
+  `rel="sponsored noopener"` en een uitleg voor de bezoeker.
+- **Foto's**: alleen JPEG, PNG of WebP tot 500 kB, gecontroleerd op de inhoud (niet de naam);
+  geserveerd met `nosniff` en een eigen strikte CSP. SVG wordt geweigerd.
+- **Betalingen**: zoals het abonnement: de webhook wordt niet vertrouwd, de status wordt bij Mollie
+  opgevraagd; twee keer dezelfde melding = één factuur. Kopen en huren kan alleen de eigenaar.
+- **Huurprinters**: worden bij het afsluiten uitgeschakeld en hun sleutel gewist.
+- **Raspberry Pi** (`scripts/pi-setup.sh`): eigen gebruiker zonder aanmelden, alleen de eigen map
+  schrijfbaar (systemd `ProtectSystem=strict`), geen wachtwoorden in het script.
+
 ## Checklist productie
 
 - [ ] HTTPS actief op `pos.omewiet.be` en HTTP → HTTPS-redirect ingeschakeld in het controlepaneel.

@@ -42,7 +42,12 @@
         <h2>Verenigingen</h2>
         <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Instellingen → Abonnement).</p>
         <div data-bind="orgs"></div>
+        <h3 class="small-title">Demo voor de startpagina</h3>
+        <p class="muted small">Een demovereniging zonder gebruikers en zonder echte bestellingen. De startpagina toont dan een QR-code ("Scan mij") naar de bestelpagina van de demotafel. Elke dag worden de demobestellingen gewist.</p>
+        <p><button type="button" class="btn btn-secondary" data-action="demo">Demovereniging aanmaken</button></p>
         <div data-bind="support"></div>
+        <h3 class="small-title">Hardware</h3>
+        <div data-bind="hardware"></div>
         <h3 class="small-title">Klaar voor de lancering?</h3>
         <div data-bind="launch"></div>
         <h3 class="small-title">Facturen</h3>

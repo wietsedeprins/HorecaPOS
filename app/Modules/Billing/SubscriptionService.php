@@ -55,8 +55,8 @@ final class SubscriptionService
         $r = $this->db->query('SELECT * FROM POS_subscriptions WHERE organization_id = ?', [$org])->fetch();
         if ($r === false) {
             // Organisatie zonder rij (bv. van vóór de migratie zonder rij): proefperiode vanaf nu.
-            $this->db->query('INSERT IGNORE INTO POS_subscriptions (organization_id, trial_ends_at, price_cents) VALUES (?, ?, ?)',
-                [$org, SystemClock::toDb($this->now()->modify('+' . $this->trialDays() . ' days')), $this->price()]);
+            $this->db->query('INSERT IGNORE INTO POS_subscriptions (organization_id, trial_ends_at, price_cents, location_price_cents) VALUES (?, ?, ?, ?)',
+                [$org, SystemClock::toDb($this->now()->modify('+' . $this->trialDays() . ' days')), $this->price(), (int) $this->config->get('saas.location_price_cents', 1000)]);
             $r = $this->db->query('SELECT * FROM POS_subscriptions WHERE organization_id = ?', [$org])->fetch();
         }
 
@@ -73,6 +73,28 @@ final class SubscriptionService
         return in_array($this->status($org), self::WRITABLE, true);
     }
 
+    /** @param array<string, mixed> $r @return array<string, mixed> */
+    public function locationsView(int $org, ?array $r = null): array
+    {
+        $r ??= $this->row($org);
+        $counts = $this->locationCounts($org);
+
+        return ['active' => $counts['active'], 'qr' => $counts['qr'], 'price_cents' => (int) $r['location_price_cents'],
+            'complimentary' => (bool) $r['locations_complimentary'] || (bool) $r['complimentary'], 'max' => $this->maxLocations($r)];
+    }
+
+    /** Huidig maandbedrag (voor een wijziging door platformbeheer). */
+    public function monthlyNow(int $org): int
+    {
+        return $this->monthly($this->row($org));
+    }
+
+    /** @param array<string, mixed> $r */
+    public function maxLocations(array $r): int
+    {
+        return $r['max_locations'] !== null ? (int) $r['max_locations'] : (int) $this->config->get('saas.max_locations', 10);
+    }
+
     /** @return array<string, mixed> voor het scherm Abonnement */
     public function view(int $org): array
     {
@@ -84,6 +106,11 @@ final class SubscriptionService
             'status' => $status,
             'can_write' => in_array($status, self::WRITABLE, true),
             'price_cents' => (int) $r['price_cents'],
+            'monthly_cents' => $this->monthly($r),
+            // Sprint 17: opbouw van de maandprijs en de vestigingen.
+            'parts' => array_map(static fn (array $p): array => ['description' => $p['description'], 'amount_cents' => $p['amount_cents']], $this->parts($r)),
+            'locations' => $this->locationsView($org, $r),
+            'modules' => ['qr' => $this->qrModuleView($org)],
             'trial_ends_at' => $r['trial_ends_at'],
             'paid_until' => $r['paid_until'],
             'grace_until' => $status === 'past_due' ? SystemClock::toDb($periodEnd->modify('+' . $this->graceDays() . ' days')) : null,
@@ -91,7 +118,7 @@ final class SubscriptionService
             'cancelled_at' => $r['cancelled_at'],
             'delete_after' => $r['delete_after'],
             'next_payment' => $r['mollie_subscription_id'] !== null && $r['cancelled_at'] === null && $r['blocked_at'] === null
-                ? ['date' => SystemClock::toDb($periodEnd), 'amount_cents' => (int) $r['price_cents']] : null,
+                ? ['date' => SystemClock::toDb($periodEnd), 'amount_cents' => $this->monthly($r)] : null,
             'invoicing' => $this->invoices->enabled(),
             'configured' => $this->apiKey() !== '',
             'test_mode' => str_starts_with($this->apiKey(), 'test_'),
@@ -135,7 +162,7 @@ final class SubscriptionService
                 $this->db->query('UPDATE POS_subscriptions SET mollie_customer_id = ? WHERE organization_id = ?', [$customer, $org]);
             }
             $body = [
-                'amount' => MollieClient::amount((int) $r['price_cents']),
+                'amount' => MollieClient::amount($this->monthly($r)),
                 'description' => 'HorecaPOS abonnement ' . ($o['name'] ?? ''),
                 'customerId' => $customer,
                 'sequenceType' => 'first',
@@ -216,7 +243,7 @@ final class SubscriptionService
             });
             // Factuur (Sprint 11) na de betaling: een fout hier maakt de betaling niet ongedaan.
             try {
-                $this->invoices->forPayment($org, (string) $p['id'], MollieClient::cents($p['amount'] ?? null), $from, $until);
+                $this->invoices->forPayment($org, (string) $p['id'], MollieClient::cents($p['amount'] ?? null), $from, $until, $this->invoiceParts($org, MollieClient::cents($p['amount'] ?? null)));
             } catch (\Throwable $e) {
                 $this->logger?->error('Factuur niet aangemaakt', ['organization_id' => $org, 'payment' => (string) $p['id'], 'error' => $e::class]);
             }
@@ -290,11 +317,181 @@ final class SubscriptionService
     {
         $this->row($org);
         foreach ($changes as $col => $value) {
-            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents'], true)) {
+            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents', 'module_qr_complimentary', 'module_qr_price_cents', 'location_price_cents', 'locations_complimentary', 'max_locations'], true)) {
                 throw new \InvalidArgumentException($col);
             }
             $this->db->query("UPDATE POS_subscriptions SET $col = ? WHERE organization_id = ?", [$value, $org]);
         }
+    }
+
+    // ---------------------------------------------------------------- Sprint 14: module QR-bestellen
+
+    /**
+     * Mag deze organisatie QR-bestellen gebruiken? Gratis (platformbeheer), tijdens de proef, of
+     * met de module in een lopend abonnement (na opzeggen van de module tot het einde van de maand).
+     */
+    public function qrModuleActive(int $org): bool
+    {
+        $r = $this->row($org);
+        $status = $this->compute($r);
+        if (!in_array($status, self::WRITABLE, true)) {
+            return false;
+        }
+        if ((bool) $r['module_qr_complimentary'] || $status === 'trial' || (bool) $r['module_qr']) {
+            return true;
+        }
+
+        return $r['module_qr_until'] !== null && $this->now() < new DateTimeImmutable((string) $r['module_qr_until'], new DateTimeZone('UTC'));
+    }
+
+    /** @return array<string, mixed> */
+    public function qrModuleView(int $org): array
+    {
+        $r = $this->row($org);
+
+        return [
+            'active' => $this->qrModuleActive($org),
+            'subscribed' => (bool) $r['module_qr'],
+            'complimentary' => (bool) $r['module_qr_complimentary'],
+            'in_trial' => $this->compute($r) === 'trial',
+            'until' => $r['module_qr_until'],
+            'price_cents' => (int) $r['module_qr_price_cents'],
+        ];
+    }
+
+    /**
+     * Module QR-bestellen nemen of opzeggen (de eigenaar). Loopt er een Mollie-abonnement, dan wordt
+     * het maandbedrag aangepast vanaf de volgende betaling. Opzeggen: bruikbaar tot het einde van de
+     * betaalde periode.
+     */
+    public function setQrModule(int $org, int $userId, bool $on): array
+    {
+        $r = $this->row($org);
+        if ((bool) $r['module_qr_complimentary']) {
+            throw HttpException::conflict('complimentary', 'De module QR-bestellen is voor deze vereniging gratis.');
+        }
+        if ((bool) $r['module_qr'] === $on) {
+            return $this->qrModuleView($org);
+        }
+        $until = $on ? null : SystemClock::toDb(max($this->periodEnd($r), $this->now()));
+        $after = $r;
+        $after['module_qr'] = $on ? 1 : 0;
+        if ($r['mollie_subscription_id'] !== null && $r['mollie_customer_id'] !== null && $r['cancelled_at'] === null) {
+            try {
+                $this->call('PATCH', 'customers/' . $r['mollie_customer_id'] . '/subscriptions/' . $r['mollie_subscription_id'],
+                    ['amount' => MollieClient::amount($this->monthly($after)), 'description' => 'HorecaPOS abonnement (vereniging ' . $org . ')' . ($on ? ' + QR-bestellen' : '')]);
+            } catch (MollieException $e) {
+                throw new HttpException(502, $e->errorCode(), $e->getMessage());
+            }
+        }
+        $this->db->query('UPDATE POS_subscriptions SET module_qr = ?, module_qr_until = ? WHERE organization_id = ?', [(int) $on, $until, $org]);
+        $this->audit->record($org, $on ? 'billing.module_qr_on' : 'billing.module_qr_off', null, $userId, null, 'organization', $org, ['monthly_cents' => $this->monthly($after)]);
+
+        return $this->qrModuleView($org);
+    }
+
+    /** Maandbedrag: abonnement + extra vestigingen + genomen modules (gratis telt niet). @param array<string, mixed> $r */
+    private function monthly(array $r, ?array $counts = null): int
+    {
+        return array_sum(array_column($this->parts($r, $counts), 'amount_cents'));
+    }
+
+    /**
+     * Sprint 17: aantal actieve vestigingen en vestigingen met QR-bestellen aan.
+     *
+     * @return array{active: int, qr: int}
+     */
+    public function locationCounts(int $org): array
+    {
+        $r = $this->db->query("SELECT COUNT(*) AS active, COALESCE(SUM(qr_ordering_enabled), 0) AS qr FROM POS_locations WHERE organization_id = ? AND status = 'active'", [$org])->fetch();
+
+        return ['active' => (int) ($r['active'] ?? 0), 'qr' => (int) ($r['qr'] ?? 0)];
+    }
+
+    /**
+     * De opbouw van de maandprijs (ook voor de factuur): abonnement (eerste vestiging), extra
+     * vestigingen (Sprint 17) en de QR-module per vestiging met QR-bestellen (minstens één).
+     *
+     * @param array<string, mixed> $r
+     * @param array{active: int, qr: int}|null $counts null = de huidige
+     * @return list<array{description: string, amount_cents: int, quantity: int}>
+     */
+    private function parts(array $r, ?array $counts = null): array
+    {
+        $counts ??= $this->locationCounts((int) $r['organization_id']);
+        $parts = [['description' => 'Abonnement HorecaPOS', 'amount_cents' => (int) $r['price_cents'], 'quantity' => 1]];
+        $extra = max(0, $counts['active'] - 1);
+        if ($extra > 0 && !(bool) ($r['locations_complimentary'] ?? false) && (int) ($r['location_price_cents'] ?? 0) > 0) {
+            $parts[] = ['description' => 'Extra vestiging' . ($extra > 1 ? ' × ' . $extra : ''), 'amount_cents' => $extra * (int) $r['location_price_cents'], 'quantity' => $extra];
+        }
+        if ((bool) ($r['module_qr'] ?? false) && !(bool) ($r['module_qr_complimentary'] ?? false) && (int) ($r['module_qr_price_cents'] ?? 0) > 0) {
+            $n = max(1, $counts['qr']);
+            $parts[] = ['description' => 'Module QR-bestellen' . ($n > 1 ? ' × ' . $n . ' vestigingen' : ''), 'amount_cents' => $n * (int) $r['module_qr_price_cents'], 'quantity' => $n];
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Onderdelen voor de factuur (één regel per onderdeel).
+     *
+     * @return list<array{description: string, amount_cents: int}>
+     */
+    private function invoiceParts(int $org, int $total): array
+    {
+        $parts = array_map(static fn (array $p): array => ['description' => $p['description'], 'amount_cents' => $p['amount_cents']], $this->parts($this->row($org)));
+        if (array_sum(array_column($parts, 'amount_cents')) !== $total) {
+            return [['description' => 'Abonnement HorecaPOS', 'amount_cents' => $total]]; // bedrag gewijzigd sinds de betaling: één regel
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Sprint 17: de maandprijs is veranderd (vestiging erbij of gesloten, QR aan of uit in een
+     * vestiging). Het lopende Mollie-abonnement krijgt het nieuwe bedrag: dat geldt vanaf de
+     * volgende betaling, zonder pro rata. De eigenaar krijgt een e-mail.
+     *
+     * @param array{active: int, qr: int}|null $before aantallen vóór de wijziging
+     */
+    public function priceChanged(int $org, ?int $userId, string $reason, ?array $before, ?int $oldCents = null): void
+    {
+        $r = $this->row($org);
+        $old = $oldCents ?? $this->monthly($r, $before);
+        $new = $this->monthly($r);
+        if ($old === $new) {
+            return;
+        }
+        if ($r['mollie_subscription_id'] !== null && $r['mollie_customer_id'] !== null && $r['cancelled_at'] === null) {
+            try {
+                $this->call('PATCH', 'customers/' . $r['mollie_customer_id'] . '/subscriptions/' . $r['mollie_subscription_id'],
+                    ['amount' => MollieClient::amount($new), 'description' => 'HorecaPOS abonnement (vereniging ' . $org . ')']);
+            } catch (MollieException $e) {
+                // De wijziging zelf gaat door; platformbeheer ziet het in het logboek en de audit-log.
+                $this->logger?->error('Mollie-abonnement niet bijgewerkt', ['organization_id' => $org, 'error' => $e->errorCode()]);
+            }
+        }
+        $this->audit->record($org, 'billing.price_changed', null, $userId, null, 'organization', $org, ['reason' => $reason, 'before_cents' => $old, 'after_cents' => $new]);
+        if ($this->compute($r) !== 'free') {
+            $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.');
+            $this->notifyOwner($org, 'HorecaPOS: nieuwe maandprijs ' . $eur($new),
+                "Je abonnement is gewijzigd ($reason).\n\nNieuwe maandprijs: " . $eur($new) . ' (was ' . $eur($old) . ").\n"
+                . "Dat geldt vanaf de volgende maandelijkse betaling; de lopende maand blijft zoals ze is.\n\n"
+                . implode("\n", array_map(static fn (array $p): string => '- ' . $p['description'] . ': ' . $eur($p['amount_cents']), $this->parts($r))) . "\n");
+        }
+    }
+
+    /**
+     * Sprint 17: wat kost het na een wijziging (om vooraf te tonen)?
+     *
+     * @param array{active: int, qr: int} $after
+     * @return array{before_cents: int, after_cents: int, free: bool}
+     */
+    public function quote(int $org, array $after): array
+    {
+        $r = $this->row($org);
+
+        return ['before_cents' => $this->monthly($r), 'after_cents' => $this->monthly($r, $after), 'free' => $this->compute($r) === 'free'];
     }
 
     /** @param array<string, mixed> $r */
@@ -334,7 +531,7 @@ final class SubscriptionService
     {
         $r = $this->row($org);
         $body = [
-            'amount' => MollieClient::amount((int) $r['price_cents']),
+            'amount' => MollieClient::amount($this->monthly($r)),
             'interval' => '1 month',
             'startDate' => $start->format('Y-m-d'),
             'description' => 'HorecaPOS abonnement (vereniging ' . $org . ')',

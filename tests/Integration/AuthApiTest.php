@@ -147,9 +147,13 @@ final class AuthApiTest extends ApiTestCase
     {
         $this->bootstrapOrganization();
         $client = $this->login('eigenaar@example.test');
+        // Het scherm krijgt de sessietijden mee, zodat Beheer zichzelf afmeldt (geen oude gegevens).
+        $this->clock->advance(600);
+        self::assertSame(['idle_seconds' => 1800, 'expires_in' => 43200 - 600], $client->json('GET', '/api/v1/auth/me')['data']['session']);
         $this->clock->advance(1801);
         $client->json('GET', '/api/v1/auth/me');
         self::assertSame(401, $client->status());
+        self::assertSame('unauthenticated', json_decode((string) $client->last->content(), true)['error']['code'], 'Beheer herkent hieraan een verlopen sessie');
     }
 
     public function testUnauthenticatedApiCallsAreRefused(): void
