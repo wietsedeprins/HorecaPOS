@@ -92,7 +92,7 @@
                 var body = null;
                 try { body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
                 if (!res.ok) {
-                    if (res.status === 419 && !retried) {
+                    if ((res.status === 419 || (body && body.error && body.error.code === 'csrf_token_mismatch')) && !retried) {
                         // Verlopen CSRF-token (bv. na sessievernieuwing): één keer opnieuw proberen.
                         csrf = null;
                         return request(method, path, data, true);

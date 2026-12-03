@@ -192,6 +192,18 @@ final class Sprint18Test extends ApiTestCase
         self::assertNotSame(413, $this->app(new \App\Core\Session\ArraySessionStore())->handle($ok)->status());
     }
 
+    public function testBodyLimitFollowsPhpPostMaxSize(): void
+    {
+        self::assertSame(8388608, Request::iniBytes('8M'));
+        self::assertSame(1073741824, Request::iniBytes('1G'));
+        self::assertSame(512 * 1024, Request::iniBytes('512K'));
+        self::assertSame(0, Request::iniBytes('0'));
+        self::assertSame(0, Request::iniBytes(''));
+        $php = Request::iniBytes((string) ini_get('post_max_size'));
+        self::assertSame($php > 0 ? min(Request::MAX_BODY_BYTES, $php) : Request::MAX_BODY_BYTES, Request::maxBodyBytes());
+        self::assertLessThanOrEqual(Request::MAX_BODY_BYTES, Request::maxBodyBytes());
+    }
+
     public function testPosStatusCombinesThreeCallsWithEtag(): void
     {
         $this->setUpShop();

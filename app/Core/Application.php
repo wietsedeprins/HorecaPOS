@@ -68,7 +68,7 @@ final class Application
         try {
             $response = $this->pipeline($this->globalMiddleware, $request, function (Request $request): Response {
                 if ($request->bodyTooLarge()) {
-                    throw new \App\Core\Http\HttpException(413, 'payload_too_large', 'De aanvraag is te groot (maximaal 12 MB).');
+                    throw new \App\Core\Http\HttpException(413, 'payload_too_large', 'De aanvraag is te groot (maximaal ' . max(1, intdiv(\App\Core\Http\Request::maxBodyBytes(), 1048576)) . ' MB).');
                 }
                 [$route, $params] = $this->router->match($request);
                 $request = $request->withAttribute('route_params', $params);

@@ -6,6 +6,9 @@ namespace App\Core\Http;
 
 class Response
 {
+    /** Statuscodes die niet in de HTTP-standaard staan en dus een eigen statusregel nodig hebben. */
+    private const NON_STANDARD_REASONS = [419 => 'Page Expired'];
+
     /** @var array<string, string> */
     protected array $headers = [];
 
@@ -93,7 +96,13 @@ class Response
     {
         if (!headers_sent()) {
             header_remove('X-Powered-By'); // geen PHP-versie lekken
-            http_response_code($this->status);
+            if (isset(self::NON_STANDARD_REASONS[$this->status])) {
+                // Apache (mod_php) kent 419 niet en maakt er anders een 500 van: statusregel zelf zetten.
+                $protocol = isset($_SERVER['SERVER_PROTOCOL']) && is_string($_SERVER['SERVER_PROTOCOL']) && preg_match('#^HTTP/\d(\.\d)?$#', $_SERVER['SERVER_PROTOCOL']) ? $_SERVER['SERVER_PROTOCOL'] : 'HTTP/1.1';
+                header($protocol . ' ' . $this->status . ' ' . self::NON_STANDARD_REASONS[$this->status], true, $this->status);
+            } else {
+                http_response_code($this->status);
+            }
             foreach ($this->headers as $name => $value) {
                 header($name . ': ' . $value, true);
             }
