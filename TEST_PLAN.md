@@ -89,6 +89,112 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 18 (snelheid en verharding)
+
+Uitgevoerd op 2026-12-03.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **293 tests, 18 953 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **293 tests, 18 953 controles: OK** |
+| `Sprint18Test` (11): PIN-blokkade oplopend 5 min → 30 min → 4 uur, e-mail vanaf de 3e, opheffen; PIN van 6 cijfers voor eigenaar/manager (409 `pin_change_required`, nieuwe PIN bij aanmelden, Beheer weigert kortere); back-office-blokkade per e-mail + IP (vreemde sluit eigenaar niet buiten) en 50/uur; veelgebruikte wachtwoorden; 413 zonder lezen en limiet volgens `post_max_size`; `/pos/status` met ETag/304; keukenscherm slaat gesloten bestellingen over; `journalPayloads` = losse versie, dagboekcontrole < 15 queries en vervalsing gevonden; dagmelding en regel op Start; ANALYZE 's nachts; CSV-formules geneutraliseerd | OK |
+| `QrOrderingTest`: 10 per uur per tafel + IP, 60 per uur per IP | OK |
+| `UpgradePathTest`: Sprint 17 → 18 (35 migraties, indexen aanwezig) | OK |
+| Playwright e2e (`s18-e2e.js`), PHP-server: Beheer laadt één bundel; manager 4 cijfers geweigerd; `Password1234!` geweigerd; kassa: manager met oude PIN kiest nieuwe van 6 (twee keer); kassa vraagt `/pos/status` in plaats van drie aanvragen; verborgen scherm 11 s geen aanvragen, bij terugkeer meteen bijgewerkt; kelner geblokkeerd na 5 foute PIN's, "Blokkade opheffen" in Beheer, kan weer aanmelden; Start toont de blokkade | **OK** ("alles in orde") |
+| Dezelfde e2e achter **Apache 2.4 + mod_php** met `public/.htaccess` (`AllowOverride All`) | **OK** |
+| Apache: gzip, `Cache-Control: public, max-age=31536000, immutable`, CSP op statische bestanden; 13 MB → 413 door `LimitRequestBody` | OK |
+| Apache met beperkte `AllowOverride`: `FileInfo Indexes AuthConfig Options` werkt (ook `LimitRequestBody`); minder dan dat gaf al vóór Sprint 18 een 500 (`DirectoryIndex`, `Require`, `Options`) | OK, geen nieuw risico |
+
+Gevonden en opgelost tijdens het testen:
+- Apache (mod_php) zette status **419** om in **500**: de automatische nieuwe poging bij een verlopen
+  beveiligingstoken gebeurde niet. Nu met eigen statusregel; de schermen kijken ook naar de foutcode.
+- Een aanvraag tussen `post_max_size` (bv. 8 MB) en 12 MB kwam leeg aan; nu een 413.
+- Tijdens de metingen koos MariaDB voor een paar queries een slecht plan (vertrekken bij de
+  gebruikers of bij de categorieën en dan alles lezen). Die queries hebben nu een vaste index of
+  volgorde: favorieten, productrapport (tot 3 maanden), ticketlijst, "Bediend", personeelsrapport,
+  telling van tafeldelen (keukenscherm en bon). Resultaten per query vergeleken: identiek.
+
+### Snelheid voor en na (een jaar testdata)
+
+Zelfde meting als de audit (`docs/audit/2026-12-prestaties.md`): 365 dagen × 100 tickets
+(36 500 tickets, 109 465 ticketregels), PHP 8.3 en MariaDB lokaal, mediaan van 5 aanvragen, in het
+proces (zonder netwerk en zonder Apache). "q" = aantal queries.
+
+| Verzoek | Vóór Sprint 18 | Na Sprint 18 |
+|---|---:|---:|
+| Kassa: toestel (GET /device) | 4 ms (4 q) | 4,2 ms (4 q) |
+| Kassa: catalogus | 8,9 ms (19 q) | 9,4 ms (19 q) |
+| Kassa: zaalplan/tafels | 7 ms (8 q) | 6,1 ms (8 q) |
+| Kassa: favorieten | 186,3 ms (4 q) | 25,3 ms (4 q) |
+| Kassa: kassalade | 4,5 ms (4 q) | 3,1 ms (4 q) |
+| Kassa: X-rapport | 122,9 ms (17 q) | 6 ms (17 q) |
+| Kassa: tickets vandaag | 5,3 ms (4 q) | 3,5 ms (4 q) |
+| Kassa: leden zoeken | 5,1 ms (5 q) | 4,2 ms (5 q) |
+| Kassa: bestelling plaatsen | 22,3 ms (54 q) | 21,9 ms (54 q) |
+| Keukenscherm (GET /kds) | 255,4 ms (6 q) | 6,1 ms (6 q) |
+| Beheer: wie ben ik (/auth/me) | 3,1 ms (7 q) | 5,2 ms (7 q) |
+| Beheer: catalogus (admin) | 5,3 ms (17 q) | 10,9 ms (17 q) |
+| Rapport overview: 1 dag | 8,2 ms (9 q) | 9,3 ms (9 q) |
+| Rapport overview: 1 maand | 100,5 ms (9 q) | 54 ms (9 q) |
+| Rapport overview: 12 maanden | 537,9 ms (9 q) | 442,3 ms (9 q) |
+| Rapport products: 1 dag | 9,8 ms (4 q) | 6,9 ms (4 q) |
+| Rapport products: 1 maand | 412,5 ms (4 q) | 48,6 ms (4 q) |
+| Rapport products: 12 maanden | 503,2 ms (4 q) | 608,5 ms (4 q) |
+| Rapport time: 1 dag | 3,9 ms (5 q) | 4,6 ms (5 q) |
+| Rapport time: 1 maand | 14,6 ms (5 q) | 16,8 ms (5 q) |
+| Rapport time: 12 maanden | 138,3 ms (5 q) | 131,6 ms (5 q) |
+| Rapport staff: 1 dag | 9,7 ms (6 q) | 5,7 ms (6 q) |
+| Rapport staff: 1 maand | 50,3 ms (6 q) | 16 ms (6 q) |
+| Rapport staff: 12 maanden | 248,1 ms (6 q) | 126,9 ms (6 q) |
+| Rapport payments: 1 dag | 5,3 ms (6 q) | 5 ms (6 q) |
+| Rapport payments: 1 maand | 14,5 ms (6 q) | 16,2 ms (6 q) |
+| Rapport payments: 12 maanden | 175,9 ms (6 q) | 169,8 ms (6 q) |
+| Rapport vat: 1 dag | 5,6 ms (4 q) | 4,9 ms (4 q) |
+| Rapport vat: 1 maand | 17,4 ms (4 q) | 16,5 ms (4 q) |
+| Rapport vat: 12 maanden | 163,2 ms (4 q) | 147,6 ms (4 q) |
+| Rapport alle vestigingen: 12 maanden | 462,9 ms (10 q) | 327,6 ms (10 q) |
+| Dagboek: 1 maand | 46,5 ms (9 q) | 70 ms (9 q) |
+| Dagboek: 12 maanden | 468,9 ms (9 q) | 548,1 ms (9 q) |
+| Detail-CSV: 1 maand | 110,5 ms (6 q) | 145,9 ms (6 q) |
+| Activiteit: 1 dag | 9,1 ms (8 q) | 7,8 ms (8 q) |
+| Activiteit: 1 maand | 18,5 ms (8 q) | 17,7 ms (8 q) |
+| Bediend: 1 maand | 67,1 ms (6 q) | 19,6 ms (6 q) |
+| Aanwezigheid: 1 maand | 80,2 ms (9 q) | 123,2 ms (9 q) |
+| Z-rapporten (lijst) | 9,8 ms (4 q) | 7 ms (4 q) |
+| Z-rapport (één) | 4,4 ms (4 q) | 3,1 ms (4 q) |
+| Tickets (lijst beheer) | 6,7 ms (4 q) | 7,4 ms (4 q) |
+| Ticket (één) | 4,5 ms (12 q) | 5 ms (12 q) |
+| Audit-log | 5,4 ms (4 q) | 9,5 ms (4 q) |
+| Archief-ZIP: 1 maand | 3351,6 ms (12453 q) | 1090,9 ms (82 q) |
+| Leden (lijst) | 5,2 ms (5 q) | 6 ms (5 q) |
+| Ledenrapport | 262,8 ms (20 q) | 259,8 ms (20 q) |
+| Voorraad | 191,5 ms (7 q) | 7,7 ms (7 q) |
+| Vestigingen | 5,5 ms (17 q) | 8,4 ms (17 q) |
+| Abonnement | 3,7 ms (11 q) | 6,9 ms (11 q) |
+
+Lezing:
+- **Doelen gehaald**: keukenscherm (255 → 6 ms), favorieten (186 → 25 ms), X-rapport (123 → 6 ms),
+  voorraad (192 → 8 ms), "Bediend" (67 → 20 ms).
+- **Archief-ZIP** van 1 maand: 12 453 → 82 queries en 3,4 → 1,1 s. Het doel was < 500 ms en < 50
+  queries: **niet helemaal gehaald**. De resterende tijd zit in het opbouwen van de ZIP zelf.
+- **Ledenrapport** blijft ± 260 ms: de omzet per lid vraagt een extra kolom of index (niet in deze
+  sprint).
+- **Iets trager** in deze meting, zonder codewijziging aan die verzoeken: dagboek, detail-CSV,
+  aanwezigheid, productrapport over 12 maanden. Bij herhaalde metingen schommelden die tussen
+  ± 470 en 790 ms (dagboek 12 maanden), ook met de code van vóór Sprint 18 op dezelfde databank.
+  Wij zien dit als meetspreiding, niet als achteruitgang.
+- **Afrekenen** is niet gemeten: de meting loopt na het Z-rapport van de laatste dag (409
+  `day_closed`); ook de audit had er geen geldige waarde voor. De query van afrekenen zelf is getest
+  met `EXPLAIN` (altijd de juiste index).
+
+Niet getest (kan hier niet):
+- `public/.htaccess` op **one.com** zelf (mod_deflate, `LimitRequestBody`, `AllowOverride`): alleen op
+  een lokale Apache. Zie het stappenplan voor wat te doen bij een 500.
+- **Echte e-mails** (blokkade, dagmelding) via one.com: alleen via het e-maillogboek.
+- Snelheid op **one.com** en onder echte belasting; de cijfers hierboven zijn lokaal.
+- Keukenscherm en kassa op een echte tablet in slaapstand (verborgen scherm alleen nagebootst in
+  de browser).
+
 ## Resultaten Sprint 17 (meerdere vestigingen)
 
 Uitgevoerd op 2026-12-02.
