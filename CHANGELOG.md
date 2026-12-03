@@ -5,6 +5,56 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 18: snelheid en verharding
+- Gebaseerd op de audits van december 2026 (`docs/audit/`); voorstel en keuzes in
+  `docs/datamodel/sprint-18-voorstel.md`. Geen nieuwe functies; aan de kassa verandert alleen de
+  PIN-wijziging voor eigenaars en managers.
+- **Sneller (A)**:
+  - afrekenen, zaalplan en "geserveerd" gebruiken altijd de juiste index (`FORCE INDEX`);
+  - keukenscherm leest alleen open bestellingen (`STRAIGHT_JOIN` vanuit `POS_orders`);
+  - migratie `2026_12_06_000001`: indexen `ix_pos_order_lines_created` en
+    `ix_pos_order_lines_voided` (favorieten, X-rapport, activiteit);
+  - nieuwe taak `db.analyze`: wekelijks 's nachts (02–07 u) `ANALYZE TABLE` op de 10 grootste
+    tabellen;
+  - één `SET` bij het openen van de databankverbinding in plaats van drie.
+- **Hosting (B)** in `public/.htaccess`:
+  - JS, CSS, lettertypes en afbeeldingen een jaar in de cache (`immutable`); hun URL draagt al
+    een versienummer;
+  - gzip via `mod_deflate`;
+  - CSP en HSTS ook op statische bestanden;
+  - `LimitRequestBody` 12 MB.
+  - In PHP: aanvragen boven 12 MB, of boven `post_max_size` als die lager is, krijgen **413**
+    zonder dat de inhoud gelezen wordt.
+- **Minder aanvragen (C)**:
+  - `GET /api/v1/pos/status` (printers, betaalterminal, lage voorraad) vervangt drie aanvragen;
+    met ETag/304;
+  - kassa, keukenscherm en Beheer vragen niets op zolang het scherm verborgen is, en verversen
+    meteen bij terugkeer;
+  - Beheer laadt één gebundeld script (`beheer.bundle.js`) in plaats van 19.
+- **Beheer (D)**:
+  - de dagboekcontrole in het archief leest tickets per 500: 1 maand ging van 12 453 naar
+    ± 30 queries; de inhoud van de ZIP blijft gelijk;
+  - voorraad: "laatste beweging" via de nieuwste id;
+  - ledenrapport: omzet van leden vanuit de tickets van de periode.
+- **Beveiliging (E)**:
+  - QR-bestellen: hoogstens 10 per uur per tafel en IP-adres, 60 per uur per IP-adres;
+  - PIN-blokkade loopt op: 5 min → 30 min → 4 uur. Vanaf de 3e blokkade in 24 uur krijgt de
+    eigenaar een e-mail. In **Team → Personeel** staat dan een knop **Blokkade opheffen**;
+  - eigenaars en managers gebruiken een **PIN van 6 cijfers**. Een kortere PIN werkt nog één
+    keer: de kassa vraagt dan meteen een nieuwe (twee keer intikken). Het keukenscherm verwijst
+    naar de kassa;
+  - aanmelden in Beheer: de blokkade na 5 foute pogingen geldt per e-mailadres **en IP-adres**,
+    zodat een vreemde de eigenaar niet kan buitensluiten; daarnaast hoogstens 50 pogingen per
+    uur per e-mailadres;
+  - de ± 10 000 meest gebruikte wachtwoorden (zxcvbn, MIT-licentie, aangevuld met Nederlandse
+    en Franse woorden) worden geweigerd, ook met cijfers of tekens ervoor of erna;
+  - één CSV-functie overal (X/Z, leden, facturen, vestigingen), met neutralisatie van formules;
+  - dagelijkse e-mail bij blokkades aan de eigenaar(s) en één samenvatting aan platformbeheer,
+    zonder IP-adressen; nieuwe regel "Blokkades bij het aanmelden" op tabblad **Start**.
+- Opgelost: Apache kent status 419 niet en stuurde 500. Daardoor gebeurde de automatische nieuwe
+  poging bij een verlopen beveiligingstoken niet. De statusregel wordt nu volledig gezet, en de
+  schermen proberen ook opnieuw op basis van de foutcode.
+
 ### Sprint 17: meerdere vestigingen
 - Keuze uitbater: € 10/maand per extra vestiging, vanaf de volgende betaling (geen pro rata);
   QR-module per vestiging; niet gratis tijdens de proef (één vestiging); leden en drankkaarten

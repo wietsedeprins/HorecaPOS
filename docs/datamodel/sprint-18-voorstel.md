@@ -1,6 +1,6 @@
 # Sprint 18: snelheid en verharding — voorstel
 
-Status: **goedgekeurd (2026-12-03)**, met deze antwoorden:
+Status: **uitgevoerd (2026-12-03)**; zie CHANGELOG en TEST_PLAN. Goedgekeurd met deze antwoorden:
 1. **alles in één sprint**;
 2. QR-limiet: **10 per uur per tafel + IP-adres, 60 per uur per IP-adres**;
 3. PIN-blokkade **5 min → 30 min → 4 uur**, e-mail aan de eigenaar vanaf de 3e blokkade;

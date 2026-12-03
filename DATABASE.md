@@ -216,6 +216,19 @@ Ontwerpprincipes voor volgende sprints:
 - Maandprijs = `price_cents` + (actieve vestigingen − 1) × `location_price_cents` +
   `module_qr_price_cents` × max(1, actieve vestigingen met QR-bestellen) (als de module genomen is).
 
+### Sprint 18: snelheid
+
+- `POS_order_lines`: indexen `ix_pos_order_lines_created (organization_id, created_at)` en
+  `ix_pos_order_lines_voided (organization_id, voided_at)` (favorieten, X-rapport, activiteit).
+- Queries op `POS_ticket_lines` die per bestelregel zoeken, gebruiken
+  `FORCE INDEX (ix_pos_ticket_lines_order_line)`: zonder die hint koos MariaDB soms de index op
+  ticket en las het honderden keren meer rijen.
+- Taak `db.analyze` (wekelijks, 02–07 u Brussel): `ANALYZE TABLE` op `POS_orders`,
+  `POS_order_lines`, `POS_order_sends`, `POS_tickets`, `POS_ticket_lines`, `POS_ticket_vat`,
+  `POS_ticket_payments`, `POS_fiscal_journal`, `POS_stock_movements`, `POS_audit_log`.
+- Geen nieuwe tabellen of kolommen. PIN-blokkades en de dagmelding gebruiken de audit-log
+  (`auth.pin.locked`, `auth.pin.unlocked`, `auth.login.locked`).
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

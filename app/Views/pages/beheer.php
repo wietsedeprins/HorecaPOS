@@ -420,7 +420,7 @@
             </div>
             <form data-form="own-pin" class="form narrow">
                 <h3>Kassa-PIN</h3>
-                <label>Nieuwe PIN (4-6 cijfers) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off" required></label>
+                <label>Nieuwe PIN (4-6 cijfers; eigenaar en manager: 6) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off" required></label>
                 <button type="submit" class="btn">PIN opslaan</button>
             </form>
             <form data-form="own-password" class="form narrow">
