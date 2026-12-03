@@ -27,5 +27,5 @@
 
     check();
     // Lichte polling; bewust geen WebSocket (zie ARCHITECTURE.md).
-    setInterval(check, 60000);
+    setInterval(function () { if (!document.hidden) { check(); } }, 60000); // Sprint 18: niet als het tabblad verborgen is
 })();

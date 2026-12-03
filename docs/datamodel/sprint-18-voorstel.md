@@ -1,6 +1,15 @@
 # Sprint 18: snelheid en verharding — voorstel
 
-Status: **voorstel, wacht op goedkeuring**.
+Status: **goedgekeurd (2026-12-03)**, met deze antwoorden:
+1. **alles in één sprint**;
+2. QR-limiet: **10 per uur per tafel + IP-adres, 60 per uur per IP-adres**;
+3. PIN-blokkade **5 min → 30 min → 4 uur**, e-mail aan de eigenaar vanaf de 3e blokkade;
+   managers en eigenaars krijgen een **PIN van 6 cijfers** (een kortere PIN moet bij de
+   volgende aanmelding veranderen);
+4. dagelijkse melding naar **de eigenaar én de platformbeheerder**;
+5. optioneel erbij: **(b)** de meest gebruikte wachtwoorden weigeren en **(c)** de
+   beheerscripts samenvoegen tot één bestand;
+6. zaalplan blijft elke **5 s** verversen.
 
 Gebaseerd op de twee audits van december 2026:
 - `docs/audit/2026-12-prestaties.md` (P1–P9);

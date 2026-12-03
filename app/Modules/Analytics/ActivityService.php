@@ -249,7 +249,7 @@ final class ActivityService
             "SELECT l.id, l.product_name, l.variant_name, l.quantity, l.note, l.created_at, l.voided_at, l.void_reason,
                     (l.unit_price_cents + l.modifiers_price_cents) * l.quantity AS total,
                     sb.display_name AS sent_by, vb.display_name AS voided_by, ab.display_name AS approved_by, pa.name AS area,
-                    (SELECT GROUP_CONCAT(DISTINCT CONCAT('#', t.number, ' ', tu.display_name) ORDER BY t.number SEPARATOR ', ') FROM POS_ticket_lines tl
+                    (SELECT GROUP_CONCAT(DISTINCT CONCAT('#', t.number, ' ', tu.display_name) ORDER BY t.number SEPARATOR ', ') FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line)
                        JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
                        JOIN POS_users tu ON tu.organization_id = t.organization_id AND tu.id = t.issued_by_user_id
                       WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id) AS paid

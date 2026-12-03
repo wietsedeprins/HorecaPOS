@@ -263,13 +263,18 @@ final class TicketRepository
         return $out;
     }
 
-    /** @return list<int> id's van bestelregels met nog openstaande hoeveelheid */
+    /**
+     * @return list<int> id's van bestelregels met nog openstaande hoeveelheid
+     *
+     * Sprint 18 (P1): FORCE INDEX, anders kiest MariaDB met verouderde statistieken soms
+     * (organization_id, id) en doorzoekt het alle ticketregels van de vereniging.
+     */
     public function unpaidLineIds(int $org, int $orderId): array
     {
         return array_map('intval', $this->db->query(
             "SELECT l.id FROM POS_order_lines l
               WHERE l.organization_id = ? AND l.order_id = ? AND l.voided_at IS NULL
-                AND l.quantity > COALESCE((SELECT SUM(tl.quantity) FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+                AND l.quantity > COALESCE((SELECT SUM(tl.quantity) FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line) JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
                                             WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id), 0)
               ORDER BY l.id",
             [$org, $orderId],

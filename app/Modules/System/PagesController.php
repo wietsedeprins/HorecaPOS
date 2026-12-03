@@ -20,7 +20,8 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js']);
+        // Sprint 18: één gebundeld script (zie AssetBundles) als het gepubliceerd is.
+        return $this->page('pages/beheer', \App\Core\AssetBundles::scripts('beheer.bundle.js', dirname(__DIR__, 3) . '/public'));
     }
 
     /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */

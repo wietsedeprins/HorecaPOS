@@ -35,4 +35,11 @@ foreach ($map as $from => [$to, $pattern]) {
     }
 }
 
+// Sprint 18: bundels (bv. alle scripts van Beheer in één bestand).
+require_once $base . '/app/Core/AssetBundles.php';
+foreach (array_keys(App\Core\AssetBundles::BUNDLES) as $bundle) {
+    file_put_contents($base . '/public/assets/js/' . $bundle, App\Core\AssetBundles::build($bundle, $base . '/resources/js'));
+    $count++;
+}
+
 echo "Assets gepubliceerd: $count bestand(en).\n";

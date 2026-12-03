@@ -34,6 +34,11 @@ final class Request
         $this->headers = array_change_key_case($headers, CASE_LOWER);
     }
 
+    /** Sprint 18 (B1): grootste aanvraag (12 MB, zelfde als LimitRequestBody in public/.htaccess). */
+    public const MAX_BODY_BYTES = 12582912;
+
+    private bool $bodyTooLarge = false;
+
     public static function fromGlobals(string $basePath = ''): self
     {
         $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -57,14 +62,35 @@ final class Request
             }
         }
 
-        $raw = (string) file_get_contents('php://input');
-        $body = $_POST;
-        if ($raw !== '' && str_contains($headers['content-type'] ?? '', 'application/json')) {
+        // Te grote aanvragen niet inlezen: anders vult één aanvraag het geheugen van het PHP-proces.
+        $tooLarge = (int) ($headers['content-length'] ?? 0) > self::MAX_BODY_BYTES;
+        $raw = '';
+        if (!$tooLarge) {
+            $in = fopen('php://input', 'rb');
+            $raw = $in !== false ? (string) stream_get_contents($in, self::MAX_BODY_BYTES + 1) : '';
+            if ($in !== false) {
+                fclose($in);
+            }
+            $tooLarge = strlen($raw) > self::MAX_BODY_BYTES;
+        }
+        $body = $tooLarge ? [] : $_POST;
+        if ($tooLarge) {
+            $raw = '';
+        } elseif ($raw !== '' && str_contains($headers['content-type'] ?? '', 'application/json')) {
             $decoded = json_decode($raw, true);
             $body = is_array($decoded) ? $decoded : [];
         }
 
-        return new self($method, $path, $_GET, $body, $headers, $_COOKIE, $_SERVER, $raw);
+        $request = new self($method, $path, $_GET, $body, $headers, $_COOKIE, $_SERVER, $raw);
+        $request->bodyTooLarge = $tooLarge;
+
+        return $request;
+    }
+
+    /** Sprint 18: true als de aanvraag groter was dan MAX_BODY_BYTES (dan is de inhoud leeg). */
+    public function bodyTooLarge(): bool
+    {
+        return $this->bodyTooLarge || (int) ($this->headers['content-length'] ?? 0) > self::MAX_BODY_BYTES;
     }
 
     public static function normalizePath(string $path): string

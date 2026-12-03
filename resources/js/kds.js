@@ -110,7 +110,12 @@
         });
     }
 
-    function loop() { poll(false).then(function () { setTimeout(loop, state.pollDelay); }); }
+    // Sprint 18: niet opvragen zolang het scherm niet zichtbaar is; meteen bijwerken als het terugkomt.
+    function loop() {
+        if (document.hidden) { setTimeout(loop, state.pollDelay); return; }
+        poll(false).then(function () { setTimeout(loop, state.pollDelay); });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && state.info) { poll(false); } });
 
     // ---- aanmelden (nodig om statussen te wijzigen)
     var afterLogin = null;
@@ -189,7 +194,7 @@
         api.keepAwake(true); // U13: keukenscherm gaat niet op zwart
         loop();
         checkPrinters();
-        setInterval(checkPrinters, 20000);
+        setInterval(function () { if (!document.hidden) { checkPrinters(); } }, 20000);
     }, function (err) {
         if (err.code === 'device_not_paired') { show('unpaired'); return; }
         api.message(msg, api.errorText(err));
