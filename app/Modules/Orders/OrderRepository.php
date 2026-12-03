@@ -437,6 +437,9 @@ final class OrderRepository
     /**
      * Meest verkochte producten van de vestiging (stuks, niet-geannuleerde regels) sinds $since.
      *
+     * Sprint 18: FORCE INDEX (PRIMARY) op de varianten. Anders koos MariaDB de index op product en las
+     * het per bestelregel alle varianten (een jaar data: 186 → ± 18 ms).
+     *
      * @return list<int> product-id's, meest verkocht eerst
      */
     public function bestSellers(int $org, int $locationId, string $since, int $limit): array
@@ -445,7 +448,7 @@ final class OrderRepository
             'SELECT v.product_id, SUM(l.quantity) AS qty
                FROM POS_order_lines l
                JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
-               JOIN POS_product_variants v ON v.organization_id = l.organization_id AND v.id = l.variant_id
+               JOIN POS_product_variants v FORCE INDEX (PRIMARY) ON v.organization_id = l.organization_id AND v.id = l.variant_id
               WHERE l.organization_id = ? AND o.location_id = ? AND l.voided_at IS NULL AND l.created_at >= ?
               GROUP BY v.product_id ORDER BY qty DESC, v.product_id LIMIT ' . max(1, min(50, $limit)),
             [$org, $locationId, $since],

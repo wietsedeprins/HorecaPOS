@@ -113,6 +113,18 @@ final class AnalyticsService
         return $s;
     }
 
+    /**
+     * Sprint 18: bij een korte periode (tot ± 3 maanden) vertrekt MariaDB anders van de categorieën en
+     * leest het alle bestelregels van elk product (1 maand: 376 → 42 ms). Bij een jaar is dat plan wel
+     * goed, dan geen hint.
+     */
+    private static function variantHint(string $from, string $to): string
+    {
+        $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
+
+        return $days <= 92 ? 'FORCE INDEX (PRIMARY)' : '';
+    }
+
     // ---------------------------------------------------------------- producten
 
     /** @return array<string, mixed> per product (met varianten) en per categorie */
@@ -125,7 +137,7 @@ final class AnalyticsService
                FROM POS_ticket_lines l
                JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
                JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
-               JOIN POS_product_variants v ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
+               JOIN POS_product_variants v " . self::variantHint($from, $to) . " ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
                JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
                JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
               WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
@@ -393,7 +405,7 @@ final class AnalyticsService
                    FROM POS_ticket_lines l
                    JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
                    JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
-                   JOIN POS_product_variants v ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
+                   JOIN POS_product_variants v " . self::variantHint($from, $to) . " ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
                    JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
                    JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
                    LEFT JOIN POS_categories pc ON pc.organization_id = c.organization_id AND pc.id = c.parent_id
