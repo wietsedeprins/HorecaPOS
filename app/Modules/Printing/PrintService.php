@@ -330,7 +330,7 @@ final class PrintService
     {
         $row = $this->db->query(
             "SELECT s.id, s.production_area_id, s.course, s.sent_at, a.name AS area, o.order_number, o.order_type, t.name AS table_name, o.table_part, o.label,
-                    (SELECT COUNT(*) FROM POS_orders p WHERE p.organization_id = o.organization_id AND p.open_table_id = o.table_id) AS parts
+                    (SELECT COUNT(*) FROM POS_orders p FORCE INDEX (uq_pos_orders_open_table_part) WHERE p.organization_id = o.organization_id AND p.open_table_id = o.table_id) AS parts
                FROM POS_order_sends s JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id
                LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
                LEFT JOIN POS_production_areas a ON a.organization_id = s.organization_id AND a.id = s.production_area_id

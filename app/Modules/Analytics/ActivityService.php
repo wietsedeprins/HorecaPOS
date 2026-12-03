@@ -201,11 +201,13 @@ final class ActivityService
         }
         $payers = [];
         foreach ($this->db->query(
-            "SELECT DISTINCT ol.order_id, t.issued_by_user_id uid, u.display_name, t.number FROM POS_ticket_lines tl
-               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
-               JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
-               JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
-              WHERE tl.organization_id = ? AND ol.order_id IN ($in) ORDER BY t.number",
+            // Sprint 18: vaste volgorde (bestelregels → ticketregels → tickets); anders begon MariaDB soms
+            // bij de gebruikers en las het alle tickets (1 maand: 215 → 5 ms).
+            "SELECT DISTINCT ol.order_id, t.issued_by_user_id uid, u.display_name, t.number FROM POS_order_lines ol
+               STRAIGHT_JOIN POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line) ON tl.organization_id = ol.organization_id AND tl.order_line_id = ol.id
+               STRAIGHT_JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+               STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+              WHERE ol.organization_id = ? AND ol.order_id IN ($in) ORDER BY t.number",
             array_merge([$org], $ids),
         )->fetchAll() as $r) {
             $payers[(int) $r['order_id']]['users'][(int) $r['uid']] = $r['display_name'];

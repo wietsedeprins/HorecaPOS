@@ -208,6 +208,8 @@ final class AnalyticsService
     // ---------------------------------------------------------------- personeel
 
     /** @return array<string, mixed> */
+    // Sprint 18: STRAIGHT_JOIN naar de gebruikers: MariaDB begon anders soms bij de (weinige)
+    // gebruikers en las alle tickets of bestellingen van de vestiging.
     public function staff(int $org, int $loc, string $from, string $to): array
     {
         $people = [];
@@ -217,7 +219,7 @@ final class AnalyticsService
         };
         foreach ($this->db->query(
             "SELECT t.issued_by_user_id uid, u.display_name, t.ticket_type, COUNT(*) n, SUM(t.total_cents) tot, SUM(t.tip_cents) tip, SUM(t.discount_cents) d
-               FROM POS_tickets t JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+               FROM POS_tickets t STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
               WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
               GROUP BY t.issued_by_user_id, u.display_name, t.ticket_type",
             [$org, $loc, $from, $to],
@@ -248,7 +250,7 @@ final class AnalyticsService
             $people[(int) $r['uid']]['voids_cents'] = (int) $r['a'];
         }
         foreach ($this->db->query(
-            'SELECT o.opened_by_user_id uid, u.display_name, COUNT(*) n FROM POS_orders o JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
+            'SELECT o.opened_by_user_id uid, u.display_name, COUNT(*) n FROM POS_orders o STRAIGHT_JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
               WHERE o.organization_id = ? AND o.location_id = ? AND o.business_date BETWEEN ? AND ? GROUP BY o.opened_by_user_id, u.display_name',
             [$org, $loc, $from, $to],
         )->fetchAll() as $r) {

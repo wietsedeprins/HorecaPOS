@@ -541,6 +541,8 @@ final class OrderRepository
      */
     // Sprint 18 (P2): vertrekt van de open bestellingen (index op status). Rondes die nooit op een
     // keukenscherm zijn afgevinkt, blijven 'new'; die worden zo niet meer allemaal doorlopen.
+    // De telling van tafeldelen gebruikt de index op open_table_id; MariaDB koos anders de index op
+    // organisatie en las per ronde alle bestellingen (een jaar: 139 → 0,6 ms).
     public function kdsSends(int $org, int $locationId, ?array $areaIds): array
     {
         $params = [$org, $locationId];
@@ -555,7 +557,7 @@ final class OrderRepository
         $sends = $this->db->query(
             "SELECT s.id, s.order_id, s.sequence, s.course, s.status, s.sent_at, s.status_changed_at, s.production_area_id,
                     a.name AS area_name, o.order_number, o.order_type, o.service_mode, o.label, t.name AS table_name, o.table_part,
-                    (SELECT COUNT(*) FROM POS_orders p WHERE p.organization_id = o.organization_id AND p.open_table_id = o.table_id) AS parts
+                    (SELECT COUNT(*) FROM POS_orders p FORCE INDEX (uq_pos_orders_open_table_part) WHERE p.organization_id = o.organization_id AND p.open_table_id = o.table_id) AS parts
                FROM POS_orders o
                STRAIGHT_JOIN POS_order_sends s ON s.organization_id = o.organization_id AND s.order_id = o.id
                LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
