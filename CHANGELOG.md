@@ -12,6 +12,8 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 - **Sneller (A)**:
   - afrekenen, zaalplan en "geserveerd" gebruiken altijd de juiste index (`FORCE INDEX`);
   - keukenscherm leest alleen open bestellingen (`STRAIGHT_JOIN` vanuit `POS_orders`);
+  - favorieten en het productrapport (periode tot 3 maanden) gebruiken een vaste index op de
+    varianten: MariaDB las anders soms per bestelregel alle varianten;
   - migratie `2026_12_06_000001`: indexen `ix_pos_order_lines_created` en
     `ix_pos_order_lines_voided` (favorieten, X-rapport, activiteit);
   - nieuwe taak `db.analyze`: wekelijks 's nachts (02–07 u) `ANALYZE TABLE` op de 10 grootste
