@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beheer v2 (mockup)</title>
+<style>
+/* Mockup Beheer v2. Variant A = lichte zijbalk (zoals het voorbeeld), variant B = donkergroene zijbalk. */
+:root{--bg:#f6f7f8;--surface:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--line2:#d1d5db;
+--brand:#14532d;--brand-soft:#e8f3ec;--side:#fff;--side-text:#374151;--side-muted:#9ca3af;--side-active:#f3f4f6;--side-active-text:#111827;--side-line:#e5e7eb;
+--ok:#15803d;--ok-bg:#dcfce7;--warn:#b45309;--warn-bg:#fef3c7;--fail:#b91c1c;--fail-bg:#fee2e2;--radius:12px;
+font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);}
+body.b{--side:#0f2a1a;--side-text:#d1e7d9;--side-muted:#7fa58d;--side-active:#1c4a30;--side-active-text:#fff;--side-line:#1d3d2a;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-size:14px}
+.app{display:grid;grid-template-columns:256px 1fr;min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--side-line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:16px 12px}
+.logo{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
+.logo .mark{width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:16px}
+body.b .logo .mark{background:#22c55e;color:#0b130e}
+.logo b{display:block;font-size:14px;color:var(--side-active-text)}.logo small{color:var(--side-muted);font-size:12px}
+nav{flex:1;overflow:auto}
+.sec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--side-muted);font-weight:600;padding:16px 10px 6px}
+.item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--side-text);font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left}
+.item svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.item:hover{background:var(--side-active)}.item.active{background:var(--side-active);color:var(--side-active-text);font-weight:600}
+.item.active svg{opacity:1}
+body:not(.b) .item.active{box-shadow:inset 3px 0 0 var(--brand)}
+.item .badge{margin-left:auto;font-size:11px;background:var(--warn-bg);color:var(--warn);padding:1px 7px;border-radius:999px;font-weight:600}
+.user{border-top:1px solid var(--side-line);padding:12px 6px 0;display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;color:#fff;background:#1f2937;flex:none}
+body.b .user .av{background:#22c55e;color:#0b130e}
+.user .who{min-width:0;flex:1}.user b{display:block;font-size:13px;color:var(--side-active-text)}.user small{display:block;color:var(--side-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{border:0;background:none;color:var(--side-muted);padding:6px;border-radius:8px;cursor:pointer}.iconbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:hover{background:var(--side-active);color:var(--side-active-text)}
+main{padding:28px 36px;max-width:1200px;width:100%}
+.crumb{color:var(--muted);font-size:13px;margin-bottom:6px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;letter-spacing:-.01em}.sub{color:var(--muted);margin:4px 0 0}
+.btn{border:1px solid transparent;background:var(--brand);color:#fff;font:inherit;font-weight:600;padding:9px 14px;border-radius:9px;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.btn.light{background:var(--surface);color:var(--text);border-color:var(--line2)}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.stat{padding:16px 18px}.stat small{color:var(--muted);font-size:12.5px}.stat b{display:block;font-size:24px;margin-top:6px;letter-spacing:-.01em}.stat em{font-style:normal;font-size:12px;color:var(--ok)}
+.toolbar{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;color:var(--muted)}
+.search svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.pill{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:var(--text);cursor:pointer}
+.pill.on{background:var(--text);color:#fff;border-color:var(--text)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;font-weight:600;padding:10px 16px;background:#fafafa;border-bottom:1px solid var(--line)}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.name{display:flex;gap:10px;align-items:center}.name .av{width:32px;height:32px;font-size:12px}
+.name small{display:block;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:#f3f4f6;color:#374151;font-weight:500}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.fail{background:var(--fail-bg);color:var(--fail)}
+.more{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.card h2{font-size:15px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line)}
+.check{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:0}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center}
+.dot.ok{background:var(--ok);border-color:var(--ok)}.dot.ok::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.check span{flex:1}.check span.dot{flex:none}.check a{color:var(--brand);font-weight:600;text-decoration:none;font-size:13px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding:18px}
+.bars i{flex:1;background:var(--brand-soft);border-radius:6px 6px 0 0;position:relative}.bars i.t{background:var(--brand)}
+.legend{display:flex;justify-content:space-between;padding:0 18px 14px;color:var(--muted);font-size:12px}
+.topm{display:none}
+.alert{display:flex;gap:10px;align-items:center;background:var(--warn-bg);color:#78350f;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:18px}
+[data-page]{display:none}[data-page].show{display:block}
+@media (max-width:900px){
+ .app{grid-template-columns:1fr}
+ .side{position:fixed;inset:0 auto 0 0;width:280px;transform:translateX(-100%);transition:transform .2s;z-index:20;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+ body.open .side{transform:none}
+ body.open::after{content:"";position:fixed;inset:0;background:rgba(17,24,39,.4);z-index:10}
+ .topm{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+ .topm .mark{width:30px;height:30px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+ .topm b{flex:1}
+ .topm .iconbtn{color:var(--text)}
+ main{padding:18px 16px}
+ .stats{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}
+ .hide-s{display:none}
+ h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+ <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></symbol>
+ <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
+ <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></symbol>
+ <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+ <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+ <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+ <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></symbol>
+ <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+ <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+ <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17 5.5A7 7 0 0 0 7 12a7 7 0 0 0 10 6.5M4 10h9M4 14h9"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></symbol>
+ <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+</svg>
+
+<div class="topm"><button class="iconbtn" data-toggle><svg><use href="#i-menu"/></svg></button><span class="mark">H</span><b>Café De Hoek</b><span class="av" style="width:30px;height:30px;font-size:12px">WD</span></div>
+<div class="app">
+<aside class="side">
+ <div class="logo"><span class="mark">H</span><span><b>Café De Hoek</b><small>HorecaPOS · Beheer</small></span></div>
+ <nav>
+  <button class="item" data-go="start"><svg><use href="#i-home"/></svg>Start <span class="badge">2</span></button>
+  <div class="sec">Verkoop</div>
+  <button class="item"><svg><use href="#i-tag"/></svg>Catalogus</button>
+  <button class="item"><svg><use href="#i-grid"/></svg>Zaalplan</button>
+  <button class="item"><svg><use href="#i-box"/></svg>Voorraad</button>
+  <button class="item"><svg><use href="#i-qr"/></svg>QR-bestellen</button>
+  <div class="sec">Cijfers</div>
+  <button class="item"><svg><use href="#i-receipt"/></svg>Dagafsluiting (X/Z)</button>
+  <button class="item"><svg><use href="#i-chart"/></svg>Rapporten</button>
+  <button class="item"><svg><use href="#i-pulse"/></svg>Activiteit</button>
+  <div class="sec">Vereniging</div>
+  <button class="item"><svg><use href="#i-flag"/></svg>Leden en drankkaarten</button>
+  <div class="sec">Team</div>
+  <button class="item" data-go="users"><svg><use href="#i-users"/></svg>Personeel</button>
+  <button class="item"><svg><use href="#i-shield"/></svg>Rollen</button>
+  <div class="sec">Toestellen</div>
+  <button class="item"><svg><use href="#i-tablet"/></svg>Kassa's en schermen</button>
+  <button class="item"><svg><use href="#i-printer"/></svg>Printers</button>
+  <button class="item"><svg><use href="#i-card"/></svg>Betaalterminal</button>
+  <button class="item"><svg><use href="#i-cpu"/></svg>Hardware</button>
+  <div class="sec">Instellingen</div>
+  <button class="item"><svg><use href="#i-cog"/></svg>Organisatie en functies</button>
+  <button class="item"><svg><use href="#i-pin"/></svg>Vestigingen</button>
+  <button class="item"><svg><use href="#i-euro"/></svg>Abonnement</button>
+  <button class="item"><svg><use href="#i-list"/></svg>Audit-log</button>
+ </nav>
+ <div class="user"><span class="av">WD</span><span class="who"><b>Wietse</b><small>Eigenaar · Café De Hoek</small></span>
+  <button class="iconbtn" title="Hulp"><svg><use href="#i-help"/></svg></button>
+  <button class="iconbtn" title="Afmelden"><svg><use href="#i-out"/></svg></button></div>
+</aside>
+
+<main>
+ <section data-page="users">
+  <div class="crumb">Team</div>
+  <div class="head"><div><h1>Personeel</h1><p class="sub">Wie mag aanmelden op de kassa en in Beheer, met welke rol en PIN.</p></div>
+   <button class="btn"><svg><use href="#i-plus"/></svg>Personeelslid toevoegen</button></div>
+  <div class="stats">
+   <div class="card stat"><small>Actief personeel</small><b>14</b><em>+2 deze maand</em></div>
+   <div class="card stat"><small>Met kassa-PIN</small><b>12</b></div>
+   <div class="card stat"><small>Met tweestapsverificatie</small><b>3 / 3</b><em>alle beheerders</em></div>
+   <div class="card stat"><small>Geblokkeerd</small><b>1</b></div>
+  </div>
+  <div class="card">
+   <div class="toolbar"><div class="search"><svg><use href="#i-search"/></svg>Zoek op naam of e-mail</div>
+    <button class="pill on">Alle</button><button class="pill">Beheer</button><button class="pill">Kassa</button><button class="pill">Vrijwilligers</button><button class="pill">Uit dienst</button></div>
+   <table>
+    <thead><tr><th>Naam</th><th class="hide-s">Rol</th><th class="hide-s">PIN</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+     <tr><td><div class="name"><span class="av" style="background:#14532d">WD</span><span>Wietse<small>eigenaar@cafedehoek.be</small></span></div></td><td class="hide-s"><span class="tag">Eigenaar</span></td><td class="hide-s">6 cijfers</td><td><span class="tag ok">Actief</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+     <tr><td><div class="name"><span class="av" style="background:#7c3aed">AJ</span><span>An Janssens<small>an@cafedehoek.be</small></span></div></td><td class="hide-s"><span class="tag">Manager</span></td><td class="hide-s">6 cijfers</td><td><span class="tag ok">Actief</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+     <tr><td><div class="name"><span class="av" style="background:#0e7490">TP</span><span>Tom Peeters<small>alleen kassa</small></span></div></td><td class="hide-s"><span class="tag">Kelner</span></td><td class="hide-s">4 cijfers</td><td><span class="tag fail">Geblokkeerd</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+     <tr><td><div class="name"><span class="av" style="background:#c2410c">SM</span><span>Sara Maes<small>alleen kassa</small></span></div></td><td class="hide-s"><span class="tag">Toog</span></td><td class="hide-s">4 cijfers</td><td><span class="tag ok">Actief</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+     <tr><td><div class="name"><span class="av" style="background:#be185d">LV</span><span>Lotte Vermeulen<small>vrijwilliger</small></span></div></td><td class="hide-s"><span class="tag">Vrijwilliger</span></td><td class="hide-s">—</td><td><span class="tag warn">Geen PIN</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+     <tr><td><div class="name"><span class="av" style="background:#4b5563">KD</span><span>Kris Desmet<small>alleen kassa</small></span></div></td><td class="hide-s"><span class="tag">Kelner</span></td><td class="hide-s">4 cijfers</td><td><span class="tag">Uit dienst</span></td><td class="more"><svg width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><use href="#i-dots"/></svg></td></tr>
+    </tbody>
+   </table>
+  </div>
+ </section>
+
+ <section data-page="start">
+  <div class="crumb">Welkom terug</div>
+  <div class="head"><div><h1>Start</h1><p class="sub">Vandaag, woensdag 9 december · vestiging Café De Hoek</p></div>
+   <button class="btn light">Kassa openen</button></div>
+  <div class="alert">Je proefperiode loopt nog 6 dagen. <b>Start het abonnement</b> om zonder onderbreking verder te werken.</div>
+  <div class="stats">
+   <div class="card stat"><small>Omzet vandaag</small><b>€ 1 284,50</b><em>+12% t.o.v. vorige woensdag</em></div>
+   <div class="card stat"><small>Tickets</small><b>186</b></div>
+   <div class="card stat"><small>Open tafels</small><b>7</b></div>
+   <div class="card stat"><small>Gemiddeld ticket</small><b>€ 6,91</b></div>
+  </div>
+  <div class="grid2">
+   <div class="card"><h2>Omzet laatste 7 dagen</h2>
+    <div class="bars"><i style="height:45%"></i><i style="height:60%"></i><i style="height:38%"></i><i style="height:52%"></i><i style="height:95%"></i><i style="height:88%"></i><i class="t" style="height:70%"></i></div>
+    <div class="legend"><span>do</span><span>vr</span><span>za</span><span>zo</span><span>ma</span><span>di</span><span>wo</span></div></div>
+   <div class="card"><h2>Aan de slag</h2>
+    <div class="check"><span class="dot ok"></span><span>Producten en prijzen</span></div>
+    <div class="check"><span class="dot ok"></span><span>Personeel met PIN</span></div>
+    <div class="check"><span class="dot ok"></span><span>Kassa gekoppeld</span></div>
+    <div class="check"><span class="dot"></span><span>Printer testen</span><a href="#">Open</a></div>
+    <div class="check"><span class="dot"></span><span>Abonnement starten</span><a href="#">Open</a></div>
+   </div>
+  </div>
+ </section>
+</main>
+</div>
+<script>
+const p=new URLSearchParams(location.search);if(p.get('v')==='b')document.body.classList.add('b');if(p.get('open'))document.body.classList.add('open');
+const page=p.get('p')||'users';document.querySelector('[data-page="'+page+'"]').classList.add('show');document.querySelector('[data-go="'+page+'"]').classList.add('active');
+document.querySelector('[data-toggle]').onclick=()=>document.body.classList.toggle('open');
+</script>
+</body>
+</html>
