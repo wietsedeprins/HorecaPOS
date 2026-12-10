@@ -162,12 +162,13 @@ final class PaymentsController
         $device = $this->device($request);
         $this->require($request, Permission::REPORTS_VIEW);
 
-        return JsonResponse::data($this->reports->x($device['organization_id'], $device['location_id']));
+        return JsonResponse::data($this->reports->x($device['organization_id'], $device['location_id'], (int) $device['id']));
     }
 
     public function z(Request $request): JsonResponse
     {
-        return JsonResponse::data($this->reports->z($this->device($request), $this->staff($request)), 201);
+        // Sprint 21B: confirm_offline = toch afsluiten terwijl een toestel offline verkopen kan hebben.
+        return JsonResponse::data($this->reports->z($this->device($request), $this->staff($request), $request->input('confirm_offline') === true), 201);
     }
 
     /** @return array<string, mixed> */

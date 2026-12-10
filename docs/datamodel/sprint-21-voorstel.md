@@ -1,6 +1,6 @@
 # Sprint 21: kassa zonder internet — voorstel
 
-Status: **goedgekeurd (2026-12-10)**, in twee delen. Antwoorden:
+Status: **goedgekeurd (2026-12-10)** en **opgeleverd** (21A en 21B, nog niet live), in twee delen. Antwoorden:
 1. **(b)** offline wisselen met PIN voor wie de laatste 24 uur op dit toestel aanmeldde (niet
    eigenaars en managers);
 2. **Cash en Kaart (manueel)**;

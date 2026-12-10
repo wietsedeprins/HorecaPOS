@@ -9,7 +9,17 @@
    - zodra de server weer antwoordt, gaat de wachtrij in volgorde naar POST /api/v1/pos/offline.
    Elke handeling houdt de UUID van de kassa: twee keer doorsturen boekt niets dubbel.
 
-   Wat níet zonder internet kan (bewust): PIN-wissel (Sprint 21B), korting, terugbetalen,
+   Sprint 21B:
+   - wisselen met PIN zonder internet, voor wie de laatste 24 uur op dit toestel met PIN aanmeldde
+     (niet eigenaars en managers). Het toestel bewaart daarvoor een afgeleide van de PIN
+     (PBKDF2-SHA-256, eigen zout), nooit de PIN zelf; 5 foute pogingen = wachten op internet;
+   - is het internet terug na een offline wissel, dan vergrendelt de kassa ook op de server en
+     meldt de medewerker zich opnieuw aan (anders zou de server een andere naam gebruiken);
+   - elke aanvraag vermeldt hoeveel er nog te versturen is (kop X-Offline-Pending), zodat de
+     dagafsluiting kan waarschuwen;
+   - bij een offline bestelling zegt de kassa wat de keuken en de bar mondeling moeten horen.
+
+   Wat níet zonder internet kan (bewust): eigenaar/manager aanmelden, korting, terugbetalen,
    drankkaart/saldo, betaalterminal, lade, X/Z, tafels verplaatsen/samenvoegen. */
 (function () {
     'use strict';
@@ -17,13 +27,15 @@
     var api = window.HorecaApi;
     if (!api || !window.indexedDB) { return; }
 
-    var raw = { get: api.get, post: api.post, getConditional: api.getConditional };
+    var raw = { get: api.get, post: api.post, getConditional: api.getConditional, put: api.put, patch: api.patch, del: api.del };
     var GET_TIMEOUT = 8000;
     var POST_TIMEOUT = 10000;
     var BATCH = 50;
     var MAX_ORDERS = 80;
+    var PIN_ITERATIONS = 100000;
+    var PIN_MAX_FAILS = 5;
 
-    var mem = { device: null, catalog: null, catalogEtag: null, floor: null, favorites: null, orders: {}, local: {}, tickets: {}, queue: [], seq: 0 };
+    var mem = { device: null, catalog: null, catalogEtag: null, floor: null, favorites: null, orders: {}, local: {}, tickets: {}, queue: [], seq: 0, pins: {}, stale: false };
     var status = { offline: false, syncing: false, waitStaff: false, error: null, last: null, otherDevice: false };
     var listeners = [];
 
@@ -37,7 +49,7 @@
         req.onerror = function () { resolve(null); }; // privé-venster e.d.: alleen in het geheugen
     });
 
-    var KEYS = ['device', 'catalog', 'catalogEtag', 'floor', 'favorites', 'orders', 'local', 'tickets', 'queue', 'seq'];
+    var KEYS = ['device', 'catalog', 'catalogEtag', 'floor', 'favorites', 'orders', 'local', 'tickets', 'queue', 'seq', 'pins', 'stale'];
 
     var ready = dbp.then(function (db) {
         if (!db) { return; }
@@ -52,7 +64,7 @@
             tx.onerror = resolve;
             tx.onabort = resolve;
         });
-    }).then(function () { render(); });
+    }).then(function () { updateHeader(); render(); });
 
     /** Bewaart de gegeven sleutels; de belofte is pas vervuld als het écht op schijf staat. */
     function save(keys) {
@@ -100,7 +112,143 @@
         var was = status.offline;
         status.offline = false;
         if (was) { emit(); }
+        if (mem.stale) { reconcile(); return; }
         if (mem.queue.length) { sync(); }
+    }
+
+    // ---------------------------------------------------------------- PIN zonder internet (Sprint 21B)
+
+    function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+    function unb64(text) { return Uint8Array.from(atob(text), function (c) { return c.charCodeAt(0); }); }
+
+    function derivePin(pin, salt, iterations) {
+        var enc = new TextEncoder();
+        return crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits']).then(function (key) {
+            return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iterations }, key, 256);
+        });
+    }
+
+    function sameBytes(a, b) {
+        var x = new Uint8Array(a);
+        var y = new Uint8Array(b);
+        if (x.length !== y.length) { return false; }
+        var d = 0;
+        for (var i = 0; i < x.length; i++) { d |= x[i] ^ y[i]; }
+        return d === 0;
+    }
+
+    /** Na een geslaagde aanmelding met internet: bewaren wat nodig is om offline de PIN na te gaan. */
+    function storePin(staff, pin) {
+        if (!staff || !staff.id) { return; }
+        if (!staff.offline_until || !pin || !window.crypto || !crypto.subtle || !window.TextEncoder) {
+            if (mem.pins[staff.id]) { delete mem.pins[staff.id]; save(['pins']); }
+            return;
+        }
+        var salt = crypto.getRandomValues(new Uint8Array(16));
+        derivePin(pin, salt, PIN_ITERATIONS).then(function (bits) {
+            mem.pins[staff.id] = {
+                id: staff.id, display_name: staff.display_name, permissions: staff.permissions || [],
+                until: staff.offline_until, tag: staff.offline_tag, salt: b64(salt), hash: b64(bits), iterations: PIN_ITERATIONS, fails: 0
+            };
+            save(['pins']);
+        }, function () { /* geen WebCrypto: alleen met internet aanmelden */ });
+    }
+
+    function pinUsable(entry) {
+        return !!entry && Date.parse(entry.until) > Date.now() && (entry.fails || 0) < PIN_MAX_FAILS;
+    }
+
+    /** Met de lijst van de server (met internet): wie gewijzigd of verdwenen is, mag niet meer offline. */
+    function prunePins(tiles) {
+        var changed = false;
+        var byId = {};
+        (tiles || []).forEach(function (t) { byId[t.id] = t; });
+        Object.keys(mem.pins).forEach(function (id) {
+            var e = mem.pins[id];
+            var t = byId[id];
+            if (!t || !t.offline_tag || t.offline_tag !== e.tag || !(Date.parse(e.until) > Date.now())) { delete mem.pins[id]; changed = true; }
+        });
+        if (changed) { save(['pins']); }
+    }
+
+    function offlineLogin(data) {
+        return ready.then(function () {
+            var entry = mem.pins[data.user_id];
+            if (!entry || !(Date.parse(entry.until) > Date.now())) {
+                throw apiError(403, 'offline_not_allowed', 'Zonder internet kan alleen wie de laatste 24 uur op dit toestel met PIN aanmeldde (geen eigenaar of manager). Wacht tot het internet terug is.');
+            }
+            if ((entry.fails || 0) >= PIN_MAX_FAILS) {
+                throw apiError(429, 'too_many_attempts', 'Te veel foute PIN\'s zonder internet. Aanmelden kan weer zodra het internet terug is.');
+            }
+            return derivePin(data.pin, unb64(entry.salt), entry.iterations || PIN_ITERATIONS).then(function (bits) {
+                if (!sameBytes(bits, unb64(entry.hash))) {
+                    entry.fails = (entry.fails || 0) + 1;
+                    return save(['pins']).then(function () {
+                        throw apiError(401, 'invalid_credentials', entry.fails >= PIN_MAX_FAILS ? 'Onjuiste PIN. Te veel pogingen: aanmelden kan weer zodra het internet terug is.' : 'Onjuiste PIN.');
+                    });
+                }
+                entry.fails = 0;
+                var staff = { id: entry.id, display_name: entry.display_name, permissions: entry.permissions, offline_login: true };
+                if (mem.device) { mem.device.staff = staff; }
+                mem.stale = true; // de server kent deze aanmelding niet
+                return save(['pins', 'device', 'stale']).then(function () { emit(); return { staff: staff, csrf_token: null }; });
+            });
+        });
+    }
+
+    function offlineLock() {
+        if (mem.device) { mem.device.staff = null; }
+        mem.stale = true; // op de server is de vorige medewerker nog aangemeld
+        return save(['device', 'stale']).then(function () { emit(); return { locked: true }; });
+    }
+
+    var reconciling = null;
+
+    /**
+     * Internet terug na een offline wissel of vergrendeling: ook op de server vergrendelen, zodat
+     * niets op naam van de vorige medewerker gebeurt. De kassa toont dan de naam-tegels.
+     */
+    function reconcile() {
+        if (!mem.stale) { return Promise.resolve(); }
+        if (reconciling) { return reconciling; }
+        reconciling = raw.post('/api/v1/device/staff/lock').then(function () {
+            mem.stale = false;
+            var had = mem.device && mem.device.staff;
+            if (mem.device) { mem.device.staff = null; }
+            return save(['device', 'stale']).then(function () {
+                reconciling = null;
+                status.waitStaff = mem.queue.length > 0;
+                emit({ relogin: !!had });
+            });
+        }, function (err) {
+            reconciling = null;
+            if (isNetwork(err)) { goOffline(); }
+            throw err;
+        });
+        return reconciling;
+    }
+
+    function reloginError() {
+        return apiError(401, 'relogin', 'Het internet is terug: meld je opnieuw aan met je PIN.');
+    }
+
+    /** Schrijven naar de server terwijl de server een andere medewerker kent: eerst opnieuw aanmelden. */
+    function guarded(fn) {
+        return function (path, data) {
+            if (mem.stale) { return reconcile().then(function () { throw reloginError(); }); }
+            return fn(path, data).then(function (d) { goOnline(); return d; }, function (err) { if (isNetwork(err)) { goOffline(); } throw err; });
+        };
+    }
+    api.put = guarded(raw.put);
+    api.patch = guarded(raw.patch);
+    api.del = guarded(function (path) { return raw.del(path); });
+
+    // ---------------------------------------------------------------- wachtrij melden (kop)
+
+    function updateHeader() {
+        var n = mem.queue.length;
+        var oldest = n ? Math.floor(Date.parse(mem.queue[0].occurred_at) / 1000) : 0;
+        api.headers['X-Offline-Pending'] = n ? n + (oldest > 0 ? ';' + oldest : '') : '0';
     }
 
     // ---------------------------------------------------------------- bewaren wat de server zegt
@@ -114,6 +262,8 @@
             if (mem.device && data && mem.device.device && data.device && mem.device.device.id !== data.device.id && mem.queue.length) {
                 status.otherDevice = true; // wachtrij hoort bij een ander (vroeger gekoppeld) toestel
             }
+            if (data) { prunePins(data.tiles); }
+            if (mem.stale && mem.device && data) { data.staff = mem.device.staff || null; } // de kassa weet wie er echt aan de toog staat
             mem.device = data; save(['device']);
         } else if (path === '/api/v1/catalog') {
             mem.catalog = data; mem.catalogEtag = etag || null; save(['catalog', 'catalogEtag']);
@@ -193,11 +343,39 @@
     api.post = function (path, data) {
         var m = SEND.exec(path);
         var isPay = path === '/api/v1/pos/tickets';
+        if (path === '/api/v1/device/staff/login') {
+            if (status.offline) { return offlineLogin(data); }
+            return raw.post(path, data).then(function (d) {
+                mem.stale = false; // nieuwe sessie op de server
+                if (d && d.staff && mem.device) { mem.device.staff = d.staff; }
+                save(['device', 'stale']);
+                if (d && d.staff) { storePin(d.staff, data.new_pin || data.pin); }
+                goOnline();
+                return d;
+            }, function (err) {
+                if (!isNetwork(err)) { throw err; }
+                goOffline();
+                return offlineLogin(data);
+            });
+        }
+        if (path === '/api/v1/device/staff/lock') {
+            if (status.offline) { return offlineLock(); }
+            return raw.post(path, data).then(function (d) {
+                mem.stale = false;
+                if (mem.device) { mem.device.staff = null; }
+                save(['device', 'stale']);
+                goOnline();
+                return d;
+            }, function (err) {
+                if (!isNetwork(err)) { throw err; }
+                goOffline();
+                return offlineLock();
+            });
+        }
         if (!m && !isPay) {
+            if (mem.stale && !status.offline) { return reconcile().then(function () { throw reloginError(); }); }
             return raw.post(path, data).then(function (d) {
                 goOnline();
-                if (path === '/api/v1/device/staff/login' && d && d.staff && mem.device) { mem.device.staff = d.staff; save(['device']); }
-                if (path === '/api/v1/device/staff/lock' && mem.device) { mem.device.staff = null; save(['device']); }
                 return d;
             }, function (err) {
                 if (isNetwork(err)) { goOffline(); }
@@ -205,7 +383,7 @@
             });
         }
         return ready.then(function () {
-            var offlineNow = status.offline || mem.queue.length > 0;
+            var offlineNow = status.offline || mem.queue.length > 0 || mem.stale;
             var queue = function () { return m ? queueSend(m[1], data) : queuePay(data); };
             if (offlineNow) { return queue(); }
             return withTimeout(raw.post(path, data), POST_TIMEOUT).then(function (d) {
@@ -334,7 +512,7 @@
             lines: payload.lines.map(function (l) {
                 return { uuid: l.uuid, variant_id: l.variant_id, quantity: l.quantity, modifier_ids: l.modifier_ids || [], note: l.note || null, course: l.course || null, charged_unit_cents: l.charged_unit_cents };
             }),
-            occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: null
+            occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: null, offline_login: !!staff.offline_login
         });
         mem.local[uuid] = view;
         return save(['queue', 'local']).then(function () {
@@ -342,6 +520,16 @@
             var out = clone(view);
             out.created = created;
             out.offline = true; // in de wachtrij (ook bij een bestaande rekening)
+            // Sprint 21B: wat de keuken en de bar nu mondeling moeten horen (geen bon zonder internet).
+            out.call_out = order.filter(function (k) { return groups[k].area; }).map(function (k) {
+                return {
+                    area: groups[k].area, course: groups[k].course,
+                    lines: groups[k].lines.map(function (l) {
+                        return l.quantity + ' × ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '')
+                            + (l.modifiers.length ? ' (' + l.modifiers.map(function (x) { return x.name; }).join(', ') + ')' : '') + (l.note ? ' — ' + l.note : '');
+                    })
+                };
+            });
             return out;
         });
     }
@@ -442,7 +630,7 @@
                     : { method: 'card', amount_cents: p.amount_cents, tip_cents: p.tip_cents || 0, reference: p.reference || null };
             }),
             total_cents: total + rounding,
-            occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: ref
+            occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: ref, offline_login: !!staff.offline_login
         });
 
         var ticket = {
@@ -502,6 +690,7 @@
     // ---------------------------------------------------------------- doorsturen
 
     function sync() {
+        if (mem.stale) { reconcile().catch(function () {}); return; }
         if (status.syncing || !mem.queue.length || status.otherDevice) { render(); return; }
         status.syncing = true;
         status.error = null;
@@ -540,11 +729,12 @@
 
     /** Elke 15 s kijken of de server er weer is (zolang er iets wacht of we offline zijn). */
     function probe() {
-        if (!status.offline && !mem.queue.length) { return; }
+        if (!status.offline && !mem.queue.length && !mem.stale) { return; }
         if (status.syncing) { return; }
         withTimeout(raw.get('/api/v1/device'), GET_TIMEOUT).then(function (d) {
             remember('/api/v1/device', d);
             status.offline = false;
+            if (mem.stale) { emit(); reconcile().catch(function () {}); return; }
             if (d && !d.staff && mem.queue.length) { status.waitStaff = true; emit(); return; }
             status.waitStaff = false;
             emit();
@@ -595,6 +785,7 @@
     }
 
     function emit(detail) {
+        updateHeader();
         render();
         listeners.forEach(function (f) { try { f(detail || null); } catch (e) { /* luisteraar mag niets breken */ } });
     }
@@ -617,6 +808,10 @@
         active: function () { return status.offline || mem.queue.length > 0; },
         offline: function () { return status.offline; },
         pending: function () { return mem.queue.length; },
+        /** Sprint 21B: kan deze medewerker hier zonder internet aanmelden? */
+        canLogin: function (userId) { return pinUsable(mem.pins[userId]); },
+        /** Kan er na vergrendelen zonder internet nog iemand aanmelden? */
+        anyLogin: function () { return Object.keys(mem.pins).some(function (k) { return pinUsable(mem.pins[k]); }); },
         onChange: function (f) { listeners.push(f); },
         sync: probe,
         ready: ready

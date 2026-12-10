@@ -43,7 +43,7 @@ product (SaaS) voor meerdere organisaties.
 | 19 *(afgerond; update-kit klaar, nog niet live)* | Beheer v2 (zijbalk, dashboard op Start), dagtabel voor snelle rapporten, één update-kit van Sprint 9 + Live naar 19 (getest op het live-schema met een jaar gegevens) | Professionele uitstraling; in één keer up-to-date |
 | 20 *(afgerond; update-kit klaar, nog niet live)* | Automatische back-up in stappen met download in platformbeheer, bewaking met e-mail, uitgebreide handleiding (beheer, kassa, bediening) met schermafdrukken en PDF, testlijst Epson, één update-kit van Sprint 9 + Live naar 20 | Gegevens veilig; iedereen weet hoe het werkt |
 | 21A *(afgerond; update-kit klaar, nog niet live)* | Kassa zonder internet: kassa opent offline, bestellen en afrekenen (cash, kaart manueel) met voorlopig ticketnummer, later doorsturen zonder dubbels, conflicten markeren, Beheer → Offline verkopen | Verder werken als het internet wegvalt |
-| 21B *(gepland)* | Offline PIN-wissel (laatste 24 u op dit toestel, niet voor eigenaar/manager), keukenhint "roep af", waarschuwing bij het Z-rapport, handleiding en terugvalplan | Ook bij een lange storing vlot verder |
+| 21B *(afgerond; update-kit klaar, nog niet live)* | Wisselen met PIN zonder internet (laatste 24 u op dit toestel, niet eigenaar/manager), "Roep af" voor keuken en bar, waarschuwing bij de dagafsluiting, handleiding en terugvalplan | Ook bij een lange storing vlot verder |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;

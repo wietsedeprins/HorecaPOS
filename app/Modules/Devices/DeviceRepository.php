@@ -38,7 +38,7 @@ final class DeviceRepository
     public function findActiveByTokenHash(string $tokenHash): ?array
     {
         $row = $this->db->query(
-            "SELECT d.id, d.organization_id, d.location_id, d.name, d.type, d.last_seen_at,
+            "SELECT d.id, d.organization_id, d.location_id, d.name, d.type, d.last_seen_at, d.offline_pending, d.offline_pending_since,
                     l.name AS location_name, l.staff_auto_lock_seconds
                FROM POS_devices d
                JOIN POS_locations l ON l.organization_id = d.organization_id AND l.id = d.location_id AND l.status = 'active'
@@ -139,6 +139,15 @@ final class DeviceRepository
             return;
         }
         $this->db->query('UPDATE POS_devices SET last_seen_at = ? WHERE id = ?', [SystemClock::toDb($now), $id]);
+    }
+
+    /**
+     * Sprint 21B: hoeveel offline handelingen nog op het toestel wachten (kop X-Offline-Pending).
+     * Alleen schrijven als het verandert.
+     */
+    public function reportPending(int $id, int $pending, ?string $since): void
+    {
+        $this->db->query('UPDATE POS_devices SET offline_pending = ?, offline_pending_since = ? WHERE id = ?', [$pending, $pending > 0 ? $since : null, $id]);
     }
 
     /** Sprint 13: echt wissen (nooit gekoppeld); een verwijzing elders laat de database weigeren (23000). */

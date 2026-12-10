@@ -63,15 +63,26 @@ final class OfflineSyncService
         $ops = $in->list('ops', true, self::MAX_OPS) ?? [];
         $in->validate();
         $results = [];
+        $offlineLogins = [];
         foreach ($ops as $op) {
             try {
-                $results[] = $this->one($device, is_array($op) ? $op : []);
+                $results[] = $result = $this->one($device, is_array($op) ? $op : []);
+                // Sprint 21B: wie zonder internet met zijn PIN aanmeldde (op het toestel gecontroleerd).
+                if (is_array($op) && ($op['offline_login'] ?? false) === true && is_int($op['user_id'] ?? null) && empty($result['replayed'])) {
+                    $offlineLogins[$op['user_id']] = ($offlineLogins[$op['user_id']] ?? 0) + 1;
+                }
             } catch (Throwable $e) {
                 // Onverwachte fout (bv. database): de rest later opnieuw, in dezelfde volgorde.
                 if ($results === []) {
                     throw $e;
                 }
                 break;
+            }
+        }
+
+        foreach ($offlineLogins as $userId => $count) {
+            if ($this->users->find((int) $device['organization_id'], (int) $userId) !== null) {
+                $this->audit->record((int) $device['organization_id'], 'auth.pin.offline', (int) $device['location_id'], (int) $userId, (int) $device['id'], 'user', (int) $userId, ['operations' => $count]);
             }
         }
 
@@ -110,10 +121,21 @@ final class OfflineSyncService
         if ($user['status'] !== 'active') {
             $ctx->flag('staff_inactive', ['user_id' => $userId]);
         }
+        $locations = $this->access->locationsForUser($org, $userId);
+        if (($op['offline_login'] ?? false) === true) {
+            // Sprint 21B: eigenaars en managers kunnen niet offline aanmelden; gebeurde het toch
+            // (oude of aangepaste kassa), dan boeken en laten nakijken.
+            foreach ($locations as $location) {
+                if (in_array($location['role_code'], \App\Services\Security\PinHasher::ELEVATED_ROLES, true)) {
+                    $ctx->flag('permission', ['permission' => 'offline_login', 'user_id' => $userId]);
+                    break;
+                }
+            }
+        }
         $staff = [
             'id' => $userId,
             'display_name' => (string) $user['display_name'],
-            'permissions' => $this->access->locationsForUser($org, $userId)[$device['location_id']]['permissions'] ?? [],
+            'permissions' => $locations[$device['location_id']]['permissions'] ?? [],
         ];
 
         return $type === 'send' ? $this->send($device, $staff, $op, $id, $ctx) : $this->pay($device, $staff, $op, $id, $ctx);

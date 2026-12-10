@@ -159,6 +159,11 @@ Menu ☰ → **X/Z-rapport** (manager of eigenaar). Het **X-rapport** toont de c
 
 ![Het Z-rapport nr. 1.](img/kassa-z-rapport.jpg)
 
+Heeft een ander toestel nog verkopen zonder internet die niet doorgestuurd zijn, of liet het al
+een paar minuten niets meer van zich horen, dan zegt het X-rapport dat (bv. *Terras: 3 verkopen
+zonder internet nog niet doorgestuurd*). Verbind dat toestel eerst met internet en meld je daar aan.
+Sluit je toch af, dan komen die verkopen op de volgende bedrijfsdag.
+
 Een bedrijfsdag loopt tot de **sluitingstijd** die in Beheer staat (bv. 5 uur 's nachts). Een verkoop om 1 uur 's nachts hoort dus nog bij de avond ervoor.
 
 ## 10. Als iets niet lukt
@@ -171,5 +176,6 @@ Een bedrijfsdag loopt tot de **sluitingstijd** die in Beheer staat (bv. 5 uur 's
 | De printer drukt niet af | Bovenaan verschijnt een melding. Zie het hulpartikel over de printer. Het ticket staat altijd op het scherm (Ticket bekijken). |
 | Terminal reageert niet | Kies **Kaart manueel** en reken af op de terminal zelf. Bevestig pas als die "geslaagd" toont. |
 | "Dit toestel is niet gekoppeld" | Vraag een nieuwe koppelcode aan de beheerder. |
+| Oranje balk **Geen internet** | De kassa werkt verder: zie het hulpartikel "Storing", deel *Internet of wifi weg*. |
 
 Zie ook het hulpartikel "Storing".

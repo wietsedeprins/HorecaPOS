@@ -26,6 +26,9 @@ final class TestClient
     public ?Response $last = null;
 
     /** @param Closure(ArraySessionStore): \App\Core\Application $appFactory */
+    /** @var array<string, string> extra koppen bij elke aanvraag (bv. X-Offline-Pending) */
+    public array $headers = [];
+
     public function __construct(private Closure $appFactory, public string $ip = '198.51.100.10')
     {
         $this->session = new ArraySessionStore();
@@ -34,7 +37,7 @@ final class TestClient
     /** @param array<string, mixed> $body @return array<string, mixed>|null */
     public function json(string $method, string $path, array $body = [], bool $withCsrf = true): ?array
     {
-        $headers = ['Accept' => 'application/json', 'Content-Type' => 'application/json'];
+        $headers = ['Accept' => 'application/json', 'Content-Type' => 'application/json'] + $this->headers;
         if ($method !== 'GET' && $withCsrf) {
             $headers['X-CSRF-Token'] = $this->csrfToken();
         }

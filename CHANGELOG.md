@@ -5,6 +5,34 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 21B: kassa zonder internet, deel 2
+- **Wisselen met PIN zonder internet** (keuze 1b):
+  - wie zich met internet op een kassa, tablet of handheld aanmeldt (niet eigenaar of manager),
+    kan daarna nog **24 uur** op **dat toestel** zonder internet aanmelden (nooit langer dan de
+    einddatum van een vrijwilliger);
+  - het toestel bewaart een afgeleide van de PIN (PBKDF2-SHA-256, 100 000 rondes, eigen zout),
+    nooit de PIN zelf; 5 foute pogingen zonder internet = wachten op internet;
+  - de server geeft per medewerker een kenmerk (`offline_tag`, HMAC van PIN-hash,
+    sessieversie, einddatum en toestel): nieuwe PIN, gedeactiveerd of andere rol = de kassa wist
+    die gegevens bij de volgende verbinding;
+  - zonder internet staan wie niet mag aanmelden grijs; vergrendelen (ook automatisch) kan als
+    iemand terug kan aanmelden;
+  - internet terug na een wissel zonder internet: de kassa vergrendelt ook op de server en vraagt
+    opnieuw aan te melden, zodat niets op naam van de vorige medewerker gebeurt;
+  - doorgestuurde handelingen vermelden `offline_login`; audit `auth.pin.offline` per medewerker;
+    een eigenaar of manager die toch zo binnenkwam: markering `permission`.
+- **Roep af** (keuze 4): na een bestelling zonder internet toont de kassa per keuken/bar wat er
+  mondeling moet doorgegeven worden.
+- **Dagafsluiting waarschuwt** (keuze 3):
+  - elke aanvraag van de kassa vermeldt hoeveel er nog te versturen is (kop `X-Offline-Pending`);
+    migratie `2026_12_13_000001`: `POS_devices.offline_pending`, `offline_pending_since`;
+  - het X-rapport toont toestellen met wachtende verkopen of die de laatste 6 uur gebruikt werden
+    maar al 3 minuten niets lieten horen; het Z-rapport vraagt dan een bevestiging
+    (`confirm_offline`, anders 409 `offline_pending`).
+- Hulpartikels *Storing* en *Handleiding kassa*, `docs/TERUGVALPLAN.md` bijgewerkt.
+- **Update in één keer**: kit `installatiekit/sprint-21b` met `21b-migraties-10-tot-21b.sql` en
+  `docs/UPDATE-SPRINT-21B.md` (Sprint 9 + Live → 21B, 39 migraties).
+
 ### Sprint 21A: kassa zonder internet
 - Keuzes uitbater: (1b) offline PIN-wissel alleen voor wie de laatste 24 u op dit toestel
   aanmeldde, niet voor eigenaar/manager (komt in 21B); (2) offline afrekenen met cash en kaart

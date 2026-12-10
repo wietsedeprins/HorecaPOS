@@ -85,7 +85,7 @@ final class UserRepository
     public function tilesForLocation(int $organizationId, int $locationId, string $permission): array
     {
         $rows = $this->db->query(
-            "SELECT DISTINCT u.id, u.display_name
+            "SELECT DISTINCT u.id, u.display_name, u.pin_hash, u.session_version, u.valid_until
                FROM POS_users u
                JOIN POS_user_location_roles ulr ON ulr.organization_id = u.organization_id AND ulr.user_id = u.id AND ulr.location_id = ?
                JOIN POS_role_permissions rp ON rp.role_id = ulr.role_id AND rp.permission = ?
@@ -94,7 +94,11 @@ final class UserRepository
             [$locationId, $permission, $organizationId, SystemClock::toDb($this->clock->now())],
         )->fetchAll();
 
-        return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'display_name' => (string) $r['display_name']], $rows);
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'], 'display_name' => (string) $r['display_name'],
+            // Sprint 21B: alleen intern (offline-kenmerk), niet naar de kassa.
+            'pin_hash' => (string) $r['pin_hash'], 'session_version' => (int) $r['session_version'], 'valid_until' => $r['valid_until'],
+        ], $rows);
     }
 
     public function create(int $organizationId, string $displayName, ?string $fullName, ?string $email, ?string $passwordHash, ?string $pinHash): int

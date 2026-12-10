@@ -89,6 +89,37 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 21B (kassa zonder internet, deel 2)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **324 tests, 19 517 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **324 tests, 19 517 controles: OK** |
+| `Sprint21BTest` (3): offline-gegevens alleen voor bediening op een kassatoestel (niet manager, eigenaar of keukenscherm), 24 uur of tot de einddatum, geen PIN of PIN-hash in de antwoorden, kenmerk per toestel en anders na een nieuwe PIN; doorsturen met `offline_login`: audit per medewerker (niet opnieuw bij een tweede poging), manager offline = markering `permission`; kop `X-Offline-Pending` opgeslagen (rommel genegeerd), X-rapport toont het toestel, Z geweigerd (409) tot bevestigd, toestel 5 min stil = waarschuwing, na 6 uur niet meer | OK |
+| `UpgradePathTest`: Sprint 20 → 21A → 21B (39 migraties, toestellen zonder wachtrij) | OK |
+| Playwright e2e `s21b-e2e.js` (Chromium, netwerk uitgezet): toestel bewaart alleen voor Tom (bediening) een afgeleide, niet de PIN en niets voor manager Mia; zonder internet "Roep af: Tafel 1" met Keuken 1 × Steak en Bar 2 × Pils; vergrendelen: Tom mag, Mia en Lies (nooit hier aangemeld) grijs met uitleg; foute PIN geweigerd; Tom aangemeld, bestelt en rekent af; internet terug: kassa vergrendelt en vraagt opnieuw aan te melden, server kent "3 te versturen"; tablet: X-rapport waarschuwt, Z vraagt bevestiging (geweigerd = geen Z); Tom meldt aan: alles doorgestuurd, bestellingen en ticket op de juiste naam, audit, keukenbon, server kent Tom, waarschuwing weg, journaal intact | **OK** |
+| Playwright e2e 21A (aangepast: sluit het nieuwe "Roep af"-venster), Sprint 18 en Sprint 17 (regressie) | **OK** (Sprint 18 faalde één keer op een keuzelijst die nog niet geladen was; de herhaling liep volledig door) |
+| PBKDF2 met 100 000 rondes in Chromium (pc) | 25 ms |
+
+Gevonden en opgelost tijdens het testen: na het doorsturen bleef de waarschuwing op het
+X-rapport staan (de melding werd niet leeggemaakt).
+
+### Update in één keer (Sprint 9 + Live → 21B)
+
+| Controle | Resultaat |
+|---|---|
+| Import `21b-migraties-10-tot-21b.sql` op de kopie van het live-schema (36 500 tickets) | OK, 3,4 s, 39 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals in Sprint 19) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** |
+
+**Niet getest**: een echte tablet, iPad of gsm (Safari/iOS kan opslag wissen, WebCrypto-snelheid op
+een goedkope tablet); `/kassa-sw` en de kop `X-Offline-Pending` door Apache bij one.com; een
+toestel met het scherm uit tijdens de dienst (geeft bij het Z-rapport de waarschuwing "niet
+verbonden"; bedoeld, maar niet in de praktijk bekeken); de keukenprinter na het doorsturen.
+
 ## Resultaten Sprint 21A (kassa zonder internet)
 
 Uitgevoerd op 2026-12-10.

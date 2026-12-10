@@ -5,15 +5,17 @@ telt maar één keer.
 
 ## Internet of wifi weg
 Bovenaan staat een oranje balk **Geen internet**. De kassa werkt verder:
-1. **Blijf aangemeld** en vergrendel de kassa niet (zonder internet kan niemand zich aanmelden).
-2. Bestel zoals altijd. **Roep bestellingen voor keuken en bar af**: de bonnen printen pas als
-   het internet terug is.
-3. Afrekenen: alleen **Cash** of **Kaart (manueel)**. Kaart: laat betalen op de losse terminal
+1. Bestel zoals altijd. Na elke bestelling verschijnt **Roep af**: zeg aan keuken en bar wat er
+   staat (zij krijgen geen bon) en tik **Afgeroepen**.
+2. Afrekenen: alleen **Cash** of **Kaart (manueel)**. Kaart: laat betalen op de losse terminal
    (of de SumUp-app) en bevestig daarna. Het ticket krijgt een voorlopig nummer (bv. T1-0007).
+3. Wisselen van medewerker kan, maar alleen wie zich de laatste 24 uur **op dit toestel** aanmeldde.
+   **Eigenaar en manager: blijf aangemeld** (zonder internet kunnen jullie niet opnieuw aanmelden).
 4. Een rekening van een ander toestel gaat niet open: begin een **aparte rekening** voor die tafel.
-5. Is het internet terug: alles gaat vanzelf door, zonder dubbels. De balk verdwijnt als alles
-   verstuurd is. Daarna: Beheer → Cijfers → **Offline verkopen** nakijken.
-6. Ontkoppel geen toestel zolang de balk er staat.
+5. Is het internet terug: meld je opnieuw aan met je PIN als de kassa erom vraagt. Alles gaat dan
+   vanzelf door, zonder dubbels. Daarna: Beheer → Cijfers → **Offline verkopen** nakijken.
+6. Ontkoppel geen toestel zolang de balk er staat. Doe het Z-rapport pas als geen enkel toestel nog
+   iets te versturen heeft (de kassa waarschuwt).
 
 Werkt de kassa ook offline niet (nog nooit online gebruikt op dit toestel, toestel stuk):
 **noteer op papier** (tafel, wat, hoeveel, cash of kaart) en geef het later in met *Cash* of

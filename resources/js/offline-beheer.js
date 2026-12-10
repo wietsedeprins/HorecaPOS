@@ -53,6 +53,7 @@
                 if (f === 'unavailable') { return x.product || ''; }
                 if (f === 'amount_mismatch') { return 'kassa ' + api.euro(x.charged_cents || 0) + ', ticket ' + api.euro(x.ticket_cents || 0); }
                 if (f === 'no_drawer') { return 'cash ' + api.euro(x.cash_cents || 0); }
+                if (f === 'permission' && x.permission === 'offline_login') { return 'zonder internet aangemeld als eigenaar of manager (hoort niet te kunnen)'; }
                 if (f === 'table_conflict') { return x.table_part ? 'als extra rekening, deel ' + x.table_part : 'aan de toog gezet'; }
                 return '';
             }).filter(Boolean).join('; ');

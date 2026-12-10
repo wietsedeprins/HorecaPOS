@@ -55,8 +55,35 @@ final class DeviceAuth
             $device[$key] = (int) $device[$key];
         }
         $this->devices->touch($device['id'], $device['last_seen_at']);
+        $this->reportPending($request, $device);
 
         return $this->resolved = $device;
+    }
+
+    /**
+     * Sprint 21B: de kassa vermeldt bij elke aanvraag hoeveel offline handelingen nog wachten,
+     * als "aantal" of "aantal;unix-seconden van de oudste". De dagafsluiting waarschuwt daarmee.
+     *
+     * @param array<string, mixed> $device
+     */
+    private function reportPending(Request $request, array $device): void
+    {
+        $header = $request->header('X-Offline-Pending');
+        if ($header === null || !preg_match('/^(\d{1,6})(?:;(\d{9,11}))?$/', trim($header), $m)) {
+            return;
+        }
+        $pending = (int) $m[1];
+        $since = null;
+        if ($pending > 0 && isset($m[2])) {
+            $ts = min((int) $m[2], time());
+            $since = gmdate('Y-m-d H:i:s', $ts);
+        }
+        $stored = (int) ($device['offline_pending'] ?? 0);
+        $storedSince = isset($device['offline_pending_since']) ? substr((string) $device['offline_pending_since'], 0, 19) : null;
+        if ($pending === $stored && ($pending === 0 || $since === null || $since === $storedSince)) {
+            return;
+        }
+        $this->devices->reportPending((int) $device['id'], $pending, $since ?? $storedSince ?? gmdate('Y-m-d H:i:s'));
     }
 
     /**

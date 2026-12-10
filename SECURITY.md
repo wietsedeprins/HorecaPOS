@@ -272,6 +272,34 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
 - Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
   van.
 
+## Wisselen met PIN zonder internet (Sprint 21B)
+
+- Keuze van de uitbater (1b), met het risico erbij: wie het toestel in handen heeft én de opslag
+  van de browser kan uitlezen, kan een PIN van 4 cijfers offline raden (10 000 mogelijkheden; met
+  PBKDF2 met 100 000 rondes: gemeten 25 ms per poging in Chromium, dus alle PIN's van 4 cijfers
+  in ongeveer 4 minuten op één pc-kern). Die persoon heeft dan wel al het toestel,
+  en kan daarmee alleen offline verkopen op naam van die medewerker boeken, die pas binnenkomen als
+  iemand zich **met internet** aanmeldt.
+- Beperkingen: alleen bediening/vrijwilligers (niet eigenaar of manager), alleen op het toestel
+  waar ze de laatste 24 uur online aanmeldden, nooit na de einddatum van een vrijwilliger; 5 foute
+  pogingen offline = geblokkeerd tot er internet is.
+- Op het toestel: zout, afgeleide (PBKDF2-SHA-256), naam, rechten, geldig-tot en het kenmerk.
+  Nooit de PIN. Het kenmerk (`offline_tag`) is een HMAC met een afgeleide van `APP_KEY` over
+  toestel-id, gebruiker, PIN-hash, sessieversie en einddatum (16 hex-tekens): het verraadt niets
+  over de PIN, verschilt per toestel en verandert bij een nieuwe PIN, een nieuwe sessieversie of
+  een andere einddatum. Bij elke verbinding wist de kassa gegevens met een ander of ontbrekend
+  kenmerk: ook wie gedeactiveerd is, het kassarecht verloor of manager werd (geen kenmerk meer).
+  Andere rechtenwijzigingen gelden offline pas na de volgende aanmelding met internet (hoogstens
+  24 uur); de server markeert bij het doorsturen wat iemand niet (meer) mocht.
+- De lijst met naam-tegels stuurt geen PIN-hash of andere interne velden (test).
+- Na een wissel zonder internet weet de server dat niet: zodra het internet terug is, vergrendelt
+  de kassa eerst op de server en vraagt opnieuw aan te melden. Tot dan gaan schrijfacties niet naar
+  de server (ze komen in de wachtrij met de juiste naam, of geven "meld je opnieuw aan").
+- Audit: `auth.pin.offline` (wie, hoeveel handelingen); `permission`-markering als een eigenaar of
+  manager toch offline aanmeldde.
+- `X-Offline-Pending` is alleen een getal (en een tijdstip) van een gekoppeld toestel; ongeldige
+  waarden worden genegeerd. Het beïnvloedt alleen de waarschuwing bij de dagafsluiting.
+
 ## Kassa zonder internet (Sprint 21A)
 
 - **Doorsturen vraagt een aangemelde medewerker**: `POST /api/v1/pos/offline` zit achter
@@ -289,8 +317,8 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
   in handen heeft, ziet de open bestellingen; dat was online al zo.
 - **Service worker** `/kassa-sw` wordt via PHP geserveerd (met de gewone CSP en `no-cache`), en
   bewaart alleen `/kassa` en `/assets/` (geen API-antwoorden).
-- Zolang de kassa offline is, vergrendelt ze niet automatisch en kan de medewerker niet
-  wisselen (een PIN kan offline niet gecontroleerd worden). Offline PIN-wissel komt in 21B.
+- Zolang de kassa offline is, vergrendelt ze niet automatisch, tenzij de medewerker offline terug
+  kan aanmelden (Sprint 21B).
 - **Nagekeken** zetten vraagt het recht Dagafsluiting en komt in de audit-log
   (`offline.resolved`); een geweigerde handeling geeft `offline.rejected`.
 

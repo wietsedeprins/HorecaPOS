@@ -285,6 +285,14 @@ Ontwerpprincipes voor volgende sprints:
 - `POS_offline_issues` hoort bij de organisatie: in `OrganizationData::TABLES` (export,
   verwijderen) en in de nulstelling van proefgegevens.
 
+### Sprint 21B: wachtrij per toestel
+
+- `POS_devices.offline_pending` (aantal offline handelingen die nog op het toestel wachten) en
+  `offline_pending_since` (oudste, volgens het toestel). De kassa stuurt dat bij elke aanvraag mee
+  (kop `X-Offline-Pending: aantal;unix-seconden`); de server schrijft alleen bij een verandering.
+  Het X-rapport en de dagafsluiting lezen het, samen met `last_seen_at`.
+- Geen PIN-gegevens in de database: de offline-gegevens staan alleen op het toestel (IndexedDB).
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

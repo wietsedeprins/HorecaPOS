@@ -84,7 +84,7 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertCount(1, $sprint18);
         self::assertCount(1, $sprint19);
         self::assertCount(1, $sprint20);
-        self::assertCount(1, $sprint21);
+        self::assertCount(2, $sprint21); // 21A en 21B
         self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
@@ -293,11 +293,12 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_backups')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_error_events')->fetchColumn());
 
-        // Sprint 21A: offline verkoop; bestaande tickets krijgen lege offline-kolommen.
+        // Sprint 21A en 21B: offline verkoop; bestaande tickets en toestellen krijgen lege offline-kolommen.
         $this->runScript(Migrator::buildManualScript($sprint21));
         self::assertSame([], $migrator->pending());
         self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
-        self::assertSame(38, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_devices WHERE offline_pending <> 0 OR offline_pending_since IS NOT NULL')->fetchColumn());
+        self::assertSame(39, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_offline_issues')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_tickets WHERE offline_ref IS NOT NULL OR sold_at IS NOT NULL OR offline_flags IS NOT NULL')->fetchColumn());
     }

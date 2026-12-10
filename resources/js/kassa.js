@@ -7,7 +7,7 @@
     var api = window.HorecaApi;
     var el = api.el;
     // Sprint 21A: kassa zonder internet (offline.js); ontbreekt het, dan gewoon altijd online.
-    var offline = window.HorecaOffline || { active: function () { return false; }, offline: function () { return false; }, pending: function () { return 0; }, onChange: function () {} };
+    var offline = window.HorecaOffline || { active: function () { return false; }, offline: function () { return false; }, pending: function () { return 0; }, onChange: function () {}, canLogin: function () { return false; }, anyLogin: function () { return false; } };
     var $ = function (s) { return document.querySelector(s); };
     var msg = $('[data-bind="message"]');
     var PHONE = window.matchMedia('(max-width: 760px)');
@@ -140,7 +140,21 @@
     function renderTiles() {
         var box = $('[data-bind="tiles"]');
         box.textContent = '';
-        state.info.tiles.forEach(function (t) { box.appendChild(button(t.display_name, 'tile', function () { choose(t); })); });
+        var off = offline.offline();
+        state.info.tiles.forEach(function (t) {
+            // Sprint 21B: zonder internet alleen wie hier de laatste 24 uur aanmeldde (niet eigenaar/manager).
+            var can = !off || offline.canLogin(t.id);
+            var b = button(t.display_name, 'tile' + (can ? '' : ' tile-offline-no'), function () {
+                if (offline.offline() && !offline.canLogin(t.id)) {
+                    api.message(msg, t.display_name + ' kan zich pas aanmelden als het internet terug is (alleen wie de laatste 24 uur op dit toestel aanmeldde, en geen eigenaar of manager).');
+                    api.buzz();
+                    return;
+                }
+                choose(t);
+            });
+            if (!can) { b.setAttribute('aria-disabled', 'true'); b.title = 'Pas met internet'; }
+            box.appendChild(b);
+        });
         $('[data-bind="no-tiles"]').hidden = state.info.tiles.length > 0;
         show('tiles');
     }
@@ -251,8 +265,8 @@
     }
 
     function lock() {
-        if (offline.offline()) {
-            api.message(msg, 'Vergrendelen kan niet zonder internet: daarna kan niemand zich aanmelden tot de verbinding terug is.');
+        if (offline.offline() && !offline.anyLogin()) {
+            api.message(msg, 'Vergrendelen kan nu niet zonder internet: daarna kan niemand zich aanmelden tot de verbinding terug is.');
             api.buzz();
             resetLockTimer();
             return;
@@ -269,7 +283,8 @@
         if (!state.info || !state.staff) { return; }
         clearTimeout(state.lockTimer);
         state.lockTimer = setTimeout(function () {
-            if (offline.offline()) { resetLockTimer(); return; } // Sprint 21A: zonder internet niet automatisch vergrendelen
+            // Sprint 21A/21B: zonder internet alleen automatisch vergrendelen als deze medewerker offline terug kan.
+            if (offline.offline() && !(state.staff && offline.canLogin(state.staff.id))) { resetLockTimer(); return; }
             if (state.order && state.order.draft.length) {
                 // Niet stil weggooien: waarschuwen en nog één termijn wachten.
                 api.message(msg, 'Er staan nog niet-verstuurde regels open. Versturen of verwijderen; het toestel vergrendelt anders.');
@@ -919,6 +934,7 @@
         api.post('/api/v1/pos/orders/' + o.uuid + '/sends', payload).then(function (view) {
             ok(view.offline ? 'Bewaard zonder internet; wordt doorgestuurd zodra de verbinding terug is.' : 'Verstuurd: bestelling #' + view.number + '.');
             showFloor();
+            if (view.offline && view.call_out && view.call_out.length) { callOut(view); }
         }, function (err) {
             $('[data-action="send"]').disabled = false;
             $('[data-action="order-bar-send"]').disabled = false;
@@ -2208,13 +2224,35 @@
         wrap.appendChild(receipt.report(report));
         $('[data-action="close-day"]').hidden = report.kind !== 'X' || !can('reports.close_day');
         show('report');
+        api.message(msg, offlineWarning(report)); // ook leegmaken als er niets (meer) is
+    }
+
+    /** Sprint 21B: toestellen die nog verkopen zonder internet kunnen hebben (X-rapport). */
+    function offlineWarning(report) {
+        var list = (report && report.offline_devices) || [];
+        if (!list.length) { return ''; }
+        var time = function (at) {
+            var t = Date.parse(String(at).replace(' ', 'T') + 'Z');
+            return isNaN(t) ? '' : new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+        };
+        return '⚠ ' + list.map(function (d) {
+            return d.reason === 'pending'
+                ? d.name + ': ' + d.pending + ' ' + (d.pending === 1 ? 'verkoop' : 'verkopen') + ' zonder internet nog niet doorgestuurd' + (d.pending_since ? ' (sinds ' + time(d.pending_since) + ')' : '')
+                : d.name + ': sinds ' + time(d.last_seen_at) + ' niet meer verbonden';
+        }).join('; ') + '. Verbind die toestellen eerst met internet en meld je daar aan; anders komen hun verkopen op de volgende dag.';
     }
 
     function loadX() { api.get('/api/v1/pos/reports/x').then(showReport, fail); }
 
     function closeDay() {
-        if (!window.confirm('Bedrijfsdag ' + state.report.business_date + ' afsluiten met een Z-rapport? Daarna kan er vandaag niet meer afgerekend worden.')) { return; }
-        api.post('/api/v1/pos/reports/z').then(function (z) { ok('Dag afgesloten: Z-rapport #' + z.number + '.'); showReport(z); }, fail);
+        var warn = offlineWarning(state.report);
+        if (!window.confirm('Bedrijfsdag ' + state.report.business_date + ' afsluiten met een Z-rapport? Daarna kan er vandaag niet meer afgerekend worden.'
+            + (warn ? '\n\n' + warn + '\n\nToch afsluiten?' : ''))) { return; }
+        api.post('/api/v1/pos/reports/z', warn ? { confirm_offline: true } : {}).then(function (z) { ok('Dag afgesloten: Z-rapport #' + z.number + '.'); showReport(z); }, function (err) {
+            // Intussen viel een toestel weg: het X-rapport opnieuw tonen met de waarschuwing.
+            if (err && err.code === 'offline_pending') { api.message(msg, api.errorText(err)); loadX(); return; }
+            fail(err);
+        });
     }
 
     // ---------------------------------------------------------------- tafels samenvoegen (zonder afrekenen)
@@ -2484,7 +2522,30 @@
     };
     if (PHONE.addEventListener) { PHONE.addEventListener('change', onResize); } else if (PHONE.addListener) { PHONE.addListener(onResize); }
 
+    /** Sprint 21B: zonder internet komt er geen bon in keuken of bar: zeg wat er moet gebeuren. */
+    function callOut(view) {
+        var where = view.table ? 'Tafel ' + (view.table.display || view.table.name) : 'Toog';
+        openModal('Roep af: ' + where, function (body) {
+            body.appendChild(el('p', 'Geen internet: keuken en bar krijgen geen bon. Zeg het hen nu.', 'muted'));
+            view.call_out.forEach(function (g) {
+                body.appendChild(el('h3', g.area + (g.course ? ' · gang ' + g.course : '')));
+                var ul = el('ul', null, 'call-out');
+                g.lines.forEach(function (t) { ul.appendChild(el('li', t)); });
+                body.appendChild(ul);
+            });
+        }, function () { /* sluit */ }, 'Afgeroepen');
+    }
+
     offline.onChange(function (d) {
+        if (d && d.relogin && state.staff) {
+            // Sprint 21B: na een wissel zonder internet ook op de server opnieuw aanmelden.
+            clearTimeout(state.termTimer);
+            clearInterval(state.printerTimer);
+            clearTimeout(state.qrTimer);
+            state.order = null;
+            toTiles();
+            api.message(msg, 'Het internet is terug. Meld je opnieuw aan met je PIN' + (offline.pending() ? ' om de offline verkopen door te sturen.' : '.'));
+        }
         if (d && d.synced) {
             var c = d.synced;
             var text = 'Offline verkopen doorgestuurd: ' + ((c.done || 0) + (c.flagged || 0)) + ' geboekt' + (c.flagged ? ' (' + c.flagged + ' met opmerking)' : '') + (c.rejected ? ', ' + c.rejected + ' niet geboekt — zie Beheer → Offline verkopen' : '') + '.';
