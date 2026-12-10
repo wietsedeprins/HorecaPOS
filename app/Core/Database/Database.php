@@ -133,10 +133,9 @@ final class Database
             throw new DatabaseConnectionException('Databaseverbinding mislukt (SQLSTATE ' . $e->getCode() . ').', 0, $e);
         }
 
-        $pdo->exec(sprintf("SET NAMES %s COLLATE %s", $this->ident($charset), $this->ident($collation)));
-        $pdo->exec("SET time_zone = '+00:00'");
         $sqlMode = (string) ($c['sql_mode'] ?? 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE');
-        $pdo->exec('SET SESSION sql_mode = ' . $pdo->quote($sqlMode));
+        // Sprint 18: één rondreis naar de (aparte) databaseserver in plaats van drie.
+        $pdo->exec(sprintf("SET NAMES %s COLLATE %s, time_zone = '+00:00', SESSION sql_mode = %s", $this->ident($charset), $this->ident($collation), $pdo->quote($sqlMode)));
 
         return $pdo;
     }

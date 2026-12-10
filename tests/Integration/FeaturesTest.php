@@ -34,7 +34,7 @@ final class FeaturesTest extends ApiTestCase
         foreach ($this->db->query('SELECT p.name, v.id FROM POS_product_variants v JOIN POS_products p ON p.id = v.product_id WHERE v.organization_id = ?', [$this->o['org']])->fetchAll() as $r) {
             $this->ids[strtolower($r['name'])] = (int) $r['id'];
         }
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', 'mia@example.test', '593712', true);
     }
 
     private function device(): TestClient
@@ -42,7 +42,7 @@ final class FeaturesTest extends ApiTestCase
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('192.0.2.84');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
         $d->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
 
         return $d;

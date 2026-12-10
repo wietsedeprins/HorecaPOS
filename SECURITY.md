@@ -244,6 +244,46 @@ pakket, aankomst nog te testen), rotatie van apparaattokens.
   audit-log (`billing.price_changed`, oud en nieuw bedrag) en komt per e-mail bij de eigenaar.
 - De isolatietest dekt de nieuwe routes (`/api/v1/organization/locations/{id}/…`).
 
+## Verharding na de audit (Sprint 18)
+
+Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
+- **B1 Grootte van aanvragen**: `LimitRequestBody` 12 MB in `public/.htaccess`; in PHP een 413
+  boven 12 MB of boven `post_max_size` (wat lager is), zonder de inhoud te lezen.
+- **B2 QR-bestellen**: hoogstens 10 per uur per tafel en IP-adres, 60 per uur per IP-adres.
+- **B3 PIN**:
+  - blokkade na 5 foute PIN's, oplopend 5 min → 30 min → 4 uur (blokkades in 24 uur sinds de
+    laatste opheffing, uit de audit-log);
+  - vanaf de 3e blokkade een e-mail aan de eigenaar(s);
+  - opheffen in Beheer (`POST /api/v1/users/{id}/pin-unlock`, recht `users.manage`), voor alle
+    toestellen, in de audit-log (`auth.pin.unlocked`);
+  - eigenaars en managers: PIN van precies 6 cijfers. Een oudere, kortere PIN geeft
+    `409 pin_change_required` en moet bij die aanmelding vervangen worden (`new_pin`).
+- **B4 Aanmelden in Beheer**: blokkade per e-mailadres + IP-adres (5 per 15 min), plus 50 per
+  uur per e-mailadres (1 uur blokkade), plus de bestaande limiet per IP-adres. Een aanvaller kan
+  de eigenaar dus niet buitensluiten vanaf een ander adres.
+- **B5 CSV**: alle exports via `Csv::build` (formules geneutraliseerd, BOM voor Excel).
+- **B6 Statische bestanden**: ook CSP en HSTS.
+- **B9 Dagmelding**: taak `security.digest` (dagelijks): blokkades per vereniging naar de
+  eigenaar(s), één samenvatting naar platformbeheer; geen IP-adressen, PIN's of wachtwoorden in de
+  e-mail. Tabblad Start toont het aantal van de laatste 7 dagen.
+- **Wachtwoorden**: `PasswordPolicy` weigert de ± 10 000 meest gebruikte wachtwoorden (ook met
+  cijfers of tekens ervoor of erna, herhaalde tekens, alleen cijfers), overal waar een wachtwoord
+  gekozen wordt (aanmelden, setup, wachtwoord vergeten, platform, personeel, scripts).
+- Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
+  van.
+
+## Beheer v2 en dagtabel (Sprint 19)
+
+- Geen nieuwe aanvalsoppervlakte buiten `GET /api/v1/analytics/dashboard`: aangemeld, recht
+  `reports.view` voor die vestiging (anders 403), alleen eigen organisatie (test met een vestiging
+  van een andere organisatie).
+- De zijbalk is CSP-veilig: iconen als inline SVG-sprite (`<use href="#…">`), balkhoogtes als
+  klassen (`h0`…`h100`), geen `style=`, inline scripts of `on…`-attributen (test
+  `Sprint19Test`). De CSP is niet versoepeld.
+- Initialen van personeel komen via `data-initials` en CSS `attr()`: geen HTML uit gegevens.
+- De dagtabel bevat dezelfde gegevens als de tickets (geen persoonsgegevens) en zit in de export,
+  het verwijderen en de nulstelling per organisatie.
+
 ## Hardware en printen zonder pc (Sprint 16)
 
 - **Printen zonder pc**: de printer gebruikt een adres met een geheime sleutel van 192 bits; in de

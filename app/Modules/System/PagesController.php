@@ -20,19 +20,21 @@ final class PagesController
 
     public function beheer(Request $request): Response
     {
-        return $this->page('pages/beheer', ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js', 'activity.js', 'stock.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js']);
+        // Sprint 18: één gebundeld script (zie AssetBundles) als het gepubliceerd is.
+        // Sprint 19: eigen stijl voor Beheer (zijbalk), zie resources/css/admin.css.
+        return $this->page('pages/beheer', \App\Core\AssetBundles::scripts('beheer.bundle.js', dirname(__DIR__, 3) . '/public'), 'admin-app', ['styles' => ['admin.css']]);
     }
 
     /** Sprint 10: zelf aanmelden (vereniging) en bevestigen via de link uit de e-mail. */
     public function aanmelden(Request $request): Response
     {
-        return $this->page('pages/aanmelden', ['api.js', 'aanmelden.js']);
+        return $this->page('pages/aanmelden', ['api.js', 'aanmelden.js'], 'admin-app', ['styles' => ['admin.css']]);
     }
 
     /** Sprint 10: platformbeheer (eigen accounts, verplichte tweestapsverificatie). */
     public function platform(Request $request): Response
     {
-        return $this->page('pages/platform', ['api.js', 'platform-hardware.js', 'platform.js']);
+        return $this->page('pages/platform', ['api.js', 'platform-hardware.js', 'platform.js'], 'admin-app', ['styles' => ['admin.css']]);
     }
 
     /** Sprint 10: voorwaarden, privacyverklaring, verwerkersovereenkomst, subverwerkers (publiek). */

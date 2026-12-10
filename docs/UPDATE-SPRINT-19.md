@@ -1,0 +1,262 @@
+# Update naar Sprint 19 in één keer (van Sprint 9 + Live): stappenplan
+
+Duur: ongeveer 45 minuten, buiten de openingsuren. Je gegevens blijven behouden. **Café De Hoek
+blijft gratis.**
+
+Deze kit brengt een installatie die op **Sprint 9 + Live** staat in één keer naar **Sprint 19**.
+De kits van Sprint 10 tot en met 18 heb je dus niet meer nodig.
+
+## Wat er verandert (kort)
+
+- **Beheer in een nieuwe stijl**:
+  - een donkergroene zijbalk met alle onderdelen;
+  - **Start** toont de omzet van vandaag, de vergelijking met vorige week, de open bestellingen
+    en de laatste 7 dagen;
+  - op een gsm opent het menu met de knop linksboven.
+- **Sneller**:
+  - rapporten over een jaar zijn meteen klaar, ook na jaren. Afgesloten dagen (met een Z) worden
+    één keer samengevat;
+  - afrekenen, zaalplan en keukenscherm blijven snel;
+  - de kassa pauzeert als het scherm uit staat.
+- **Veiliger**:
+  - **eigenaars en managers krijgen een PIN van 6 cijfers** (zie stap 5);
+  - foute PIN's: een oplopende blokkade, met een knop **Blokkade opheffen** in Beheer;
+  - veelgebruikte wachtwoorden worden geweigerd (bestaande blijven werken);
+  - **Wachtwoord vergeten** per e-mail.
+- **Nieuw in Beheer**:
+  - **Functies** aan/uit: drankkaart, ledenbeheer, evenementen, voorraad;
+  - **Ledenbeheer** (ledenlijst, lidgeld, lidkaarten, digitale drankkaart);
+  - **QR-bestellen** aan tafel of aan een QR-punt (staat uit tot je het aanzet);
+  - **tafels splitsen** (rekening A/B);
+  - **Vestigingen**, **Hardware** en printen zonder pc (Epson Server Direct Print);
+  - **Abonnement**: status (*Gratis*), alles exporteren (ZIP), tijdelijke toegang voor
+    ondersteuning;
+  - personeel, toestellen en catalogusitems **verwijderen** (de historiek blijft).
+- **Voor later (staat uit)**:
+  - zelf aanmelden van nieuwe verenigingen;
+  - abonnementen en facturen via Mollie;
+  - platformbeheer;
+  - de publieke startpagina.
+
+Alle details per sprint staan in `docs/UPDATE-SPRINT-10.md` tot `docs/UPDATE-SPRINT-18.md` en in
+`CHANGELOG.md` (in de release-zip).
+
+## Wanneer?
+
+- **Na sluiting**, als niemand de kassa gebruikt.
+- Liefst **na het Z-rapport** van die dag, zonder open bestellingen.
+- Doe stap 2 en 3 direct na elkaar. Tussen die twee stappen werkt de kassa niet betrouwbaar.
+
+## Voorwaarde
+
+Sprint 9 + Live staat online. Controle (phpMyAdmin, tabblad SQL):
+
+```sql
+SELECT COUNT(*) FROM POS_schema_migrations;
+```
+
+Verwacht nu: **26**. Zie je een ander getal? Stop en meld het getal.
+
+## Wat je nodig hebt
+
+- De update-kit:
+  - `horecapos-release-….zip`;
+  - `20-migraties-10-tot-19.sql`.
+- phpMyAdmin en Cyberduck, zoals bij de vorige updates.
+- Een e-mailadres op je eigen domein voor de afzender, bijvoorbeeld `noreply@omewiet.be`.
+
+---
+
+## Stap 1: Back-up
+
+phpMyAdmin → je database → **Exporteren**:
+
+1. Kies **Aangepast**.
+2. Kies bij *Compressie* **gzip**.
+3. Klik **Starten**.
+
+Bewaar het bestand (`….sql.gz`) op twee plaatsen. Met gzip blijft het bestand klein genoeg om
+het later via phpMyAdmin terug te zetten, ook als je al veel tickets hebt.
+
+## Stap 2: Database
+
+phpMyAdmin → **Importeren** → `20-migraties-10-tot-19.sql` → **Starten**.
+
+Dit zijn alle databasewijzigingen van Sprint 10 tot en met 19 (tien stappen) in één bestand. Wacht
+tot phpMyAdmin klaar is. Bij veel bestelregels kan dat een minuut duren.
+
+Controle (tabblad SQL; je mag alles in één keer plakken):
+
+```sql
+SELECT COUNT(*) FROM POS_schema_migrations;
+SELECT organization_id, complimentary, module_qr_complimentary FROM POS_subscriptions;
+SELECT name, feature_tokens, feature_members, feature_events, feature_stock FROM POS_organizations;
+SELECT driver, COUNT(*) FROM POS_printers GROUP BY driver;
+SELECT COUNT(*) FROM POS_daily_sales;
+```
+
+Verwacht:
+- **36**;
+- voor Café De Hoek `complimentary` = **1** en `module_qr_complimentary` = **1** (gratis);
+- drankkaart en ledenbeheer **0**, evenementen en voorraad **1**. Dat zet je in stap 5 goed;
+- je printers met driver **bridge**;
+- **0**. De dagtabel vult zich vanzelf na de update.
+
+Stopt de import met een fout? Ga dan **niet** verder. Lees "Als er iets misgaat" onderaan.
+
+## Stap 3: Bestanden
+
+Pak de release-zip uit op je computer. Upload met Cyberduck **alleen** de mappen `app`,
+`config`, `database`, `docs`, `public`, `resources`, `scripts`, `vendor` (kies
+**Overschrijven**).
+
+**Niet**: `.env` en `storage`.
+
+Let op: `public/.htaccess` is gewijzigd. Overschrijf hem ook.
+
+## Stap 4: `.env` aanvullen
+
+Open met Cyberduck het bestand `.env` op de server (rechtsklik → *Bewerken*). Voeg onderaan toe:
+
+```
+MAIL_DRIVER=mail
+MAIL_FROM_ADDRESS=noreply@omewiet.be
+MAIL_FROM_NAME=HorecaPOS
+SIGNUP_ENABLED=false
+SITE_PUBLIC=false
+MAINTENANCE_MODE=false
+```
+
+- `MAIL_FROM_ADDRESS`: een adres dat bestaat op je eigen domein. Anders komt de mail vaak in de
+  spam.
+- `SIGNUP_ENABLED=false` en `SITE_PUBLIC=false`: zelf aanmelden en de publieke startpagina blijven
+  dicht.
+- Kijk ook of `APP_URL` met **https://** begint (bv. `APP_URL=https://pos.omewiet.be`). Die link
+  komt in de QR-codes en in de e-mails.
+
+Bewaar het bestand.
+
+Niet nodig voor Café De Hoek, en dus niet toevoegen:
+- `MOLLIE_PLATFORM_API_KEY`;
+- de `INVOICE_SELLER_…`-regels.
+
+Die horen bij abonnementen en facturen voor andere verenigingen (zie "Later" onderaan).
+
+## Stap 5: Controle
+
+1. Open `https://pos.omewiet.be/api/health`. Verwacht: `"status":"ok"`.
+   - Zie je een witte pagina met **500 Internal Server Error**? Zie de tabel onderaan.
+2. Meld je aan in Beheer: je ziet de **donkergroene zijbalk** en **Start** met de cijfers.
+   - Ziet het er vreemd uit? Herlaad met **Ctrl+F5**.
+3. **Functies**: zijbalk → **Instellingen** → **Organisatie en functies** → onderaan *Functies*.
+   - Vink aan wat je gebruikt, bv. **Drankkaart** (die staat na de update uit).
+   - Klik **Functies bewaren**.
+4. **Herlaad de kassa op elk toestel** (en op het keukenscherm).
+5. **PIN van 6 cijfers**:
+   - meld je op een **kassa** aan als **eigenaar of manager** met je huidige PIN;
+   - de kassa vraagt een nieuwe PIN van **6 cijfers**: tik hem twee keer;
+   - doe dat voor elke eigenaar en manager. Kelners en vrijwilligers houden hun PIN.
+6. Bestel een pils op een testtafel en reken af zoals altijd (of annuleer de regel als je niets
+   wilt verkopen).
+7. Zijbalk → **Rapporten**: de cijfers van vorige maand verschijnen meteen.
+8. Optioneel: open Beheer in een privévenster en klik op het aanmeldscherm op **Wachtwoord
+   vergeten?**. De mail komt van het adres uit stap 4.
+
+Klaar. Bewaar de back-up van stap 1 nog minstens een maand.
+
+---
+
+## Goed om te weten
+
+- **Rapporten en de dagtabel**:
+  - na elk Z-rapport wordt die dag één keer samengevat;
+  - de eerste keren na de update vult HorecaPOS de vorige dagen bij, in kleine stukken. Dat
+    merk je niet;
+  - rapporten tonen altijd dezelfde cijfers als vroeger.
+- **Periodieke taken** (e-mails opnieuw proberen, opruimen, statistieken van de databank, de
+  dagtabel) lopen vanzelf mee met gewone aanvragen. Er is geen cron nodig.
+- **Abonnement**: Café De Hoek staat op *Gratis* (`complimentary = 1`). Ook QR-bestellen en extra
+  vestigingen zijn gratis.
+- **Verwijderen** in Beheer: wat nooit gebruikt werd, wordt gewist; de rest wordt verborgen. Je
+  ziet het terug met *Toon verwijderd*.
+
+## Later (optioneel, elk apart)
+
+| Wat | Waar staat de uitleg |
+|---|---|
+| Betaalterminal van Mollie (naast SumUp) | `docs/UPDATE-SPRINT-10.md`, deel D |
+| Platformbeheerder aanmaken (`/platform`) | `docs/UPDATE-SPRINT-10.md`, deel C, manier 1 |
+| Testmail lukt niet: SMTP gebruiken | `docs/UPDATE-SPRINT-12B.md` |
+| Ledenlijst, lidgeld, lidkaarten | `docs/UPDATE-SPRINT-12.md`, deel B |
+| QR-bestellen aanzetten | `docs/UPDATE-SPRINT-14.md`, deel C, en `docs/UPDATE-SPRINT-15.md`, deel B |
+| Printen zonder pc (Epson TM-m30III) | `docs/UPDATE-SPRINT-16.md`, deel B |
+| Een tweede vestiging | `docs/UPDATE-SPRINT-17.md`, stap 4 |
+| Facturen voor andere verenigingen | `docs/UPDATE-SPRINT-11.md`, "Later: facturen aanzetten" |
+
+## Als er iets misgaat
+
+| Probleem | Oplossing |
+|---|---|
+| Stap 2 geeft een ander getal dan **26** vóór de import | Niet importeren. Meld het getal. |
+| Import stopt met een fout | Niet opnieuw importeren: de database is dan half bijgewerkt. Zet de back-up terug (hieronder) en stuur de foutmelding (geen wachtwoorden). |
+| **500 Internal Server Error** op elke pagina na stap 3 | De hosting staat een regel in `public/.htaccess` niet toe. Open `public/.htaccess` in Cyberduck (Bewerken), verwijder de regel `LimitRequestBody 12582912` en bewaar. |
+| Alles toont "onderhoud" | `MAINTENANCE_MODE=true` staat in `.env`: zet het op `false`. |
+| Kassa: "kies een nieuwe PIN van 6 cijfers" | Normaal voor eigenaar en manager: tik twee keer dezelfde nieuwe PIN van 6 cijfers. |
+| Keukenscherm: "Je PIN moet 6 cijfers worden" | Meld je één keer aan op een kassa; daarna werkt de nieuwe PIN ook op het keukenscherm. |
+| Geen **Drankkaart** bij afrekenen | Stap 5.3: zet de functie aan en herlaad de kassa. |
+| "Abonnement niet actief" (402) op de kassa | Mag niet gebeuren. Controleer `SELECT * FROM POS_subscriptions;` → `complimentary` moet 1 zijn. Meld het. |
+| Geen mail bij "Wachtwoord vergeten" | Spam bekijken. Klopt `MAIL_FROM_ADDRESS`? Zie `docs/UPDATE-SPRINT-12B.md` (SMTP). |
+| Beheer ziet er vreemd uit | Herlaad met **Ctrl+F5**. |
+
+### Terug naar de vorige versie
+
+Doe dit alleen als het echt niet lukt. De kassagegevens van na de update gaan dan verloren.
+Noteer ze dus op papier.
+
+1. phpMyAdmin → je database → tabblad **Structuur**:
+   1. onderaan **Alles aanvinken**;
+   2. kies *Met geselecteerd:* **Verwijderen**;
+   3. vink **Controle externe sleutels** *uit*;
+   4. klik **Ja**.
+
+   Alle tabellen zijn nu weg, ook die van een halve import.
+2. **Importeren** → je back-up van stap 1 (`….sql.gz`) → **Starten**.
+3. Controle: `SELECT COUNT(*) FROM POS_schema_migrations;` → **26**.
+4. Upload met Cyberduck de mappen van de **vorige** release-zip (kit van Sprint 9:
+   `horecapos-release-20261124-1748dbf.zip`), ook `public/.htaccess`.
+5. De regels die je in stap 4 aan `.env` toevoegde, mogen blijven staan.
+6. Herlaad de kassa op elk toestel.
+
+Zie ook `docs/TERUGVALPLAN.md` voor wat je aan de toog doet als de kassa niet werkt.
+
+---
+
+## Hoe deze kit getest werd
+
+- Op een kopie van het **live-schema** (de 26 migraties tot Sprint 9 + Live), gevuld met een jaar
+  realistische gegevens:
+  - 36 500 tickets, 109 477 bestelregels, 365 Z-rapporten;
+  - 9 medewerkers, 2 printers.
+- Na de import:
+  - 36 migraties;
+  - het schema is **identiek** aan een verse installatie van Sprint 19;
+  - **alle bestaande gegevens ongewijzigd** (controlesom per tabel). Alleen nieuw: het recht
+    *leden registreren* voor eigenaar en manager;
+  - de import duurde 1,4 s (MariaDB lokaal).
+- Daarna:
+  - de dagtabel vulde zich (365 dagen);
+  - elk dagtotaal is gelijk aan de berekening uit de tickets;
+  - rapporten over 1 en 12 maanden geven **hetzelfde resultaat** als zonder dagtabel;
+  - in de browser: aanmelden in Beheer, Start, Rapporten (36 500 tickets), Dagafsluiting,
+    Abonnement (*Gratis*), printers behouden;
+  - op de kassa: een manager met een oude PIN van 4 cijfers kiest een nieuwe van 6 en is
+    aangemeld.
+- Terugzetten getest:
+  - een import die halverwege stopte (31 van 36);
+  - alle tabellen verwijderen en de back-up terugzetten gaf de gegevens identiek terug (26);
+  - daarna lukte de volledige import.
+
+**Niet getest**:
+- op one.com zelf: echte phpMyAdmin, uploadlimiet, tijdslimiet, Apache met `.htaccess`;
+- met jouw echte databank. Die heb ik niet;
+- `mail()` van one.com.

@@ -22,7 +22,7 @@ use App\Services\Security\PinHasher;
  */
 final class UserService
 {
-    public const MIN_PASSWORD_LENGTH = 12;
+    public const MIN_PASSWORD_LENGTH = \App\Services\Security\PasswordPolicy::MIN_LENGTH;
 
     public function __construct(
         private Database $db,
@@ -34,6 +34,7 @@ final class UserService
         private PinHasher $pins,
         private AuditLogger $audit,
         private ClubService $club,
+        private ?\App\Core\Clock\ClockInterface $clock = null,
     ) {
     }
 
@@ -41,8 +42,32 @@ final class UserService
     public function list(AuthContext $ctx, bool $includeArchived = false): array
     {
         $this->authz->require($ctx, Permission::USERS_VIEW);
+        $users = $this->users->listForOrganization($ctx->organizationId, $includeArchived);
+        // Sprint 18 (B3): wie de laatste 4 uur een PIN-blokkade had (en sindsdien niet opgeheven werd).
+        $recent = [];
+        foreach ($this->db->query(
+            "SELECT subject_id, MAX(CASE WHEN action = 'auth.pin.locked' THEN occurred_at END) AS locked, MAX(CASE WHEN action <> 'auth.pin.locked' THEN occurred_at END) AS cleared
+               FROM POS_audit_log WHERE organization_id = ? AND occurred_at >= ? AND subject_type = 'user'
+                AND action IN ('auth.pin.locked', 'auth.pin.unlocked', 'auth.pin.succeeded', 'user.pin.set')
+              GROUP BY subject_id",
+            [$ctx->organizationId, \App\Core\Clock\SystemClock::toDb(($this->clock?->now() ?? new \DateTimeImmutable('now'))->modify('-' . max(\App\Modules\Auth\StaffAuth::PIN_LOCK_STEPS) . ' seconds'))],
+        )->fetchAll() as $r) {
+            if ($r['locked'] !== null && ($r['cleared'] === null || $r['cleared'] < $r['locked'])) {
+                $recent[(int) $r['subject_id']] = true;
+            }
+        }
+        foreach ($users as &$u) {
+            $u['pin_locked_recently'] = isset($recent[(int) $u['id']]);
+        }
 
-        return $this->users->listForOrganization($ctx->organizationId, $includeArchived);
+        return $users;
+    }
+
+    /** Sprint 18 (B3): PIN-blokkade opheffen op alle toestellen (Beheer → Personeel). */
+    public function unlockPin(AuthContext $ctx, int $userId, \App\Modules\Auth\StaffAuth $staff): void
+    {
+        $this->manageableTarget($ctx, $userId);
+        $staff->unlock($ctx->organizationId, $userId, $ctx->userId);
     }
 
     /**
@@ -88,6 +113,9 @@ final class UserService
         $this->authz->require($ctx, Permission::USERS_MANAGE);
         $assignments = $this->resolveAssignments($ctx, $data['roles']);
         $this->validateCredentials($data['email'], $data['password'], $data['pin']);
+        if ($data['pin'] !== null) {
+            PinHasher::assertAcceptableFor($data['pin'], $this->assignmentsElevated($ctx->organizationId, $assignments));
+        }
         if ($data['email'] !== null && $this->users->emailInUse($data['email'])) {
             throw ValidationException::field('email', 'Dit e-mailadres is al in gebruik.');
         }
@@ -174,7 +202,8 @@ final class UserService
             $this->manageableTarget($ctx, $userId);
         }
         if ($pin !== null) {
-            PinHasher::assertAcceptable($pin);
+            // Sprint 18: eigenaars en managers een PIN van 6 cijfers.
+            PinHasher::assertAcceptableFor($pin, $this->assignmentsElevated($ctx->organizationId, $this->access->assignments($ctx->organizationId, $userId)));
         }
         $this->users->setPinHash($ctx->organizationId, $userId, $pin !== null ? $this->pins->hash($pin) : null);
         $this->audit->record($ctx->organizationId, $pin !== null ? 'user.pin.set' : 'user.pin.removed', null, $ctx->userId, null, 'user', $userId);
@@ -303,11 +332,22 @@ final class UserService
         }
     }
 
+    /** @param array<int, int> $assignments vestiging => rol */
+    private function assignmentsElevated(int $org, array $assignments): bool
+    {
+        foreach ($assignments as $roleId) {
+            $role = $this->access->findRole($org, (int) $roleId);
+            if ($role !== null && in_array($role['code'], PinHasher::ELEVATED_ROLES, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function assertPasswordStrength(string $password): void
     {
-        if (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
-            throw ValidationException::field('password', 'Minimaal ' . self::MIN_PASSWORD_LENGTH . ' tekens.');
-        }
+        \App\Services\Security\PasswordPolicy::assertStrong($password); // Sprint 18: ook geen veelgebruikt wachtwoord
     }
 
     private function assertNotSelf(AuthContext $ctx, int $userId, string $message): void

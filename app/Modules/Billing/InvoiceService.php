@@ -184,19 +184,15 @@ final class InvoiceService
     public function csv(int $year, int $quarter): string
     {
         $eur = static fn (int $c): string => ($c < 0 ? '-' : '') . number_format(abs($c) / 100, 2, ',', '');
-        $lines = ["\xEF\xBB\xBF" . 'Nummer;Soort;Datum;Klant;Ondernemingsnummer;Btw-nummer;Omschrijving;Maatstaf;Btw;Totaal;Btw-regeling;Krediteert'];
+        $lines = [['Nummer', 'Soort', 'Datum', 'Klant', 'Ondernemingsnummer', 'Btw-nummer', 'Omschrijving', 'Maatstaf', 'Btw', 'Totaal', 'Btw-regeling', 'Krediteert']];
         foreach ($this->forQuarter($year, $quarter) as $i) {
             $cells = [$i['number'], $i['kind'] === 'invoice' ? 'factuur' : 'creditnota', substr((string) $i['issued_at'], 0, 10), $i['customer']['name'] ?? '',
                 $i['customer']['company_number'] ?? '', $i['customer']['vat_number'] ?? '', str_replace("\n", ' + ', (string) $i['description']), $eur($i['net_cents']), $eur($i['vat_cents']),
                 $eur($i['total_cents']), $i['vat_mode'] === 'liable' ? '21%' : 'vrijgesteld', $i['credits'] ?? ''];
-            $lines[] = implode(';', array_map(static function (string $v): string {
-                $v = preg_match('/^[=+\-@]/', $v) === 1 && !is_numeric(str_replace(',', '.', $v)) ? "'" . $v : $v; // geen formules in Excel
-
-                return str_contains($v, ';') || str_contains($v, '"') ? '"' . str_replace('"', '""', $v) . '"' : $v;
-            }, array_map('strval', $cells)));
+            $lines[] = array_map('strval', $cells);
         }
 
-        return implode("\r\n", $lines) . "\r\n";
+        return \App\Modules\Analytics\Csv::build($lines); // Sprint 18 (B5)
     }
 
     /** Facturatiegegevens van de klant (Beheer → Instellingen → Abonnement). @param array<string, mixed> $data */

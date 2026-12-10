@@ -20,7 +20,16 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400, 'daily.sales' => 3600];
+
+    /**
+     * Sprint 18 (P9): statistieken van de grote tabellen wekelijks bijwerken. MariaDB doet dat zelf
+     * pas na veel wijzigingen; met verouderde statistieken koos het een plan dat 1 000 keer trager was.
+     */
+    public const ANALYZE_TABLES = ['POS_orders', 'POS_order_lines', 'POS_order_sends', 'POS_tickets', 'POS_ticket_lines',
+        'POS_ticket_vat', 'POS_ticket_payments', 'POS_fiscal_journal', 'POS_stock_movements', 'POS_audit_log'];
+    /** ANALYZE bij voorkeur 's nachts (Brusselse tijd), behalve als het al meer dan 10 dagen geleden is. */
+    private const ANALYZE_HOURS = [2, 7];
     private const LOCK_SECONDS = 300;
 
     public function __construct(
@@ -33,6 +42,8 @@ final class TaskRunner
         private ?\App\Modules\Qr\DemoService $demo = null,
         private ?\App\Modules\Hardware\RentalService $rentals = null,
         private ?\App\Modules\Hardware\HardwareService $hardware = null,
+        private ?\App\Modules\Auth\SecurityDigest $digest = null,
+        private ?\App\Modules\Analytics\DailySales $daily = null,
     ) {
     }
 
@@ -40,7 +51,17 @@ final class TaskRunner
     public function runDue(): array
     {
         $done = [];
+        // Sprint 18: eerst één SELECT; alleen voor taken die aan de beurt zijn wordt er geschreven.
+        $now = $this->clock->now();
+        $runs = [];
+        foreach ($this->db->query('SELECT task, last_run_at, locked_until FROM POS_task_runs')->fetchAll() as $r) {
+            $runs[$r['task']] = $r;
+        }
         foreach (self::TASKS as $task => $interval) {
+            $run = $runs[$task] ?? null;
+            if ($run !== null && !$this->isDue($task, $interval, $run, $now)) {
+                continue;
+            }
             if (!$this->acquire($task, $interval)) {
                 continue;
             }
@@ -53,6 +74,14 @@ final class TaskRunner
                     'demo.reset' => $this->demo?->reset() ?? 0,
                     // Sprint 16: verlopen huurreserveringen vrijgeven, herinneren om terug te brengen.
                     'hardware' => $this->rentals?->housekeeping() ?? 0,
+                    'db.analyze' => $this->analyze(),
+                    // Sprint 19 (D): dagtabel van de omzet bijvullen (de eerste keer: de hele historiek, in stukken).
+                    'daily.sales' => $this->daily?->catchUp() ?? 0,
+                    // Sprint 18 (B9): blokkades sinds de vorige run (eerste keer: laatste 24 uur).
+                    'security.digest' => $this->digest?->run(
+                        $run !== null && $run['last_run_at'] !== null ? new \DateTimeImmutable($run['last_run_at'] . ' UTC') : $now->modify('-1 day'),
+                        $now,
+                    ) ?? 0,
                 };
             } catch (\Throwable $e) {
                 $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);
@@ -63,6 +92,41 @@ final class TaskRunner
         }
 
         return $done;
+    }
+
+    /** @param array{last_run_at: ?string, locked_until: ?string} $run */
+    private function isDue(string $task, int $interval, array $run, \DateTimeImmutable $now): bool
+    {
+        $nowDb = SystemClock::toDb($now);
+        if ($run['locked_until'] !== null && $run['locked_until'] >= $nowDb) {
+            return false;
+        }
+        if ($run['last_run_at'] === null) {
+            return true;
+        }
+        if ($run['last_run_at'] > SystemClock::toDb($now->modify("-$interval seconds"))) {
+            return false;
+        }
+        if ($task === 'db.analyze' && $run['last_run_at'] > SystemClock::toDb($now->modify('-10 days'))) {
+            $hour = (int) $now->setTimezone(new \DateTimeZone('Europe/Brussels'))->format('G');
+
+            return $hour >= self::ANALYZE_HOURS[0] && $hour < self::ANALYZE_HOURS[1];
+        }
+
+        return true;
+    }
+
+    /** @return int aantal bijgewerkte tabellen */
+    private function analyze(): int
+    {
+        $n = 0;
+        foreach (self::ANALYZE_TABLES as $table) {
+            // Vaste lijst hierboven, geen invoer van buiten.
+            $this->db->query('ANALYZE TABLE ' . $table)->fetchAll();
+            $n++;
+        }
+
+        return $n;
     }
 
     private function acquire(string $task, int $interval): bool

@@ -52,7 +52,7 @@ final class LiveSprintTest extends ApiTestCase
             $this->ids['t' . $n] = (int) $id;
         }
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Vrijwilliger', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '5937', true);
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '593712', true);
     }
 
     private function device(): TestClient
@@ -66,7 +66,7 @@ final class LiveSprintTest extends ApiTestCase
 
     private function as(TestClient $d, string $who): void
     {
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $d->status(), "Aanmelden als $who");
     }
 
@@ -211,7 +211,7 @@ final class LiveSprintTest extends ApiTestCase
         $r = $o->json('GET', '/api/v1/start?location_id=' . $this->o['location'])['data'];
         self::assertTrue($r['can_edit_settings']);
         $items = array_column($r['items'], null, 'key');
-        self::assertSame(['mfa', 'vat', 'catalog', 'floor', 'devices', 'staff', 'printers', 'terminal', 'stock', 'archive', 'https', 'data'], array_keys($items));
+        self::assertSame(['mfa', 'vat', 'catalog', 'floor', 'devices', 'staff', 'printers', 'terminal', 'stock', 'archive', 'https', 'security', 'data'], array_keys($items));
         self::assertSame('ok', $items['vat']['status']);
         self::assertStringContainsString('Supportersclub De Hoek vzw', $items['vat']['detail']);
         self::assertSame('ok', $items['catalog']['status']);

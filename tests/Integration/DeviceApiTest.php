@@ -74,7 +74,7 @@ final class DeviceApiTest extends ApiTestCase
     {
         $o = $this->bootstrapOrganization();
         $this->createUser($o['org'], $o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->createUser($o['org'], $o['location'], 'kitchen', 'Kok', null, '5937');
+        $this->createUser($o['org'], $o['location'], 'kitchen', 'Kok', null, '593712');
         $this->createUser($o['org'], $o['location'], 'waiter', 'Zonder PIN');
         $owner = $this->login('eigenaar@example.test');
 
@@ -155,9 +155,9 @@ final class DeviceApiTest extends ApiTestCase
     public function testKitchenStaffCannotLogInOnPosDevice(): void
     {
         $o = $this->bootstrapOrganization();
-        $cook = $this->createUser($o['org'], $o['location'], 'kitchen', 'Kok', null, '5937');
+        $cook = $this->createUser($o['org'], $o['location'], 'kitchen', 'Kok', null, '593712');
         [$device] = $this->pairedDevice($this->login('eigenaar@example.test'), $o['location'], 'pos');
-        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $cook, 'pin' => '5937']);
+        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $cook, 'pin' => '593712']);
         self::assertSame(401, $device->status());
     }
 

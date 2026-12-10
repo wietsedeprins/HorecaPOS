@@ -28,11 +28,11 @@ final class OrganizationDataTest extends ApiTestCase
             'tax_label_eat_in' => 'D', 'tax_label_take_away' => 'D', 'variants' => [['price_cents' => 200]]]);
         self::assertSame(201, $owner->status(), $owner->last->content());
         $variant = (int) $this->db->query('SELECT id FROM POS_product_variants WHERE organization_id = ?', [$o['org']])->fetchColumn();
-        $staff = $this->createUser($o['org'], $o['location'], 'manager', 'Kassa ' . $name, null, '5937');
+        $staff = $this->createUser($o['org'], $o['location'], 'manager', 'Kassa ' . $name, null, '593712');
         $code = $owner->json('POST', '/api/v1/devices', ['location_id' => $o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client($ip);
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '593712']);
         $d->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
         $order = $d->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'],
             'lines' => [['variant_id' => $variant, 'quantity' => 2]]])['data'];

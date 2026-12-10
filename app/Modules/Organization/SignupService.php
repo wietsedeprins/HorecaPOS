@@ -13,7 +13,6 @@ use App\Core\Http\ValidationException;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Auth\EmailTokens;
 use App\Modules\Users\UserRepository;
-use App\Modules\Users\UserService;
 use App\Services\Mail\MailQueue;
 use App\Services\Security\PasswordHasher;
 use App\Services\Security\RateLimiter;
@@ -61,9 +60,7 @@ final class SignupService
         if (($data['accept_terms'] ?? false) !== true) {
             throw ValidationException::field('accept_terms', 'Ga akkoord met de voorwaarden en de privacyverklaring.');
         }
-        if (mb_strlen($password) < UserService::MIN_PASSWORD_LENGTH) {
-            throw ValidationException::field('password', 'Minimaal ' . UserService::MIN_PASSWORD_LENGTH . ' tekens.');
-        }
+        \App\Services\Security\PasswordPolicy::assertStrong((string) $password); // Sprint 18: ook geen veelgebruikt wachtwoord
         $ip = $request->ip((bool) $this->config->get('app.trust_proxy', false));
         if ($this->limiter->hit('signup:ip:' . $ip, 5, 3600, 3600)) {
             throw HttpException::tooManyAttempts(3600);

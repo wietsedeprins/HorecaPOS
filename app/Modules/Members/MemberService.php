@@ -316,18 +316,14 @@ final class MemberService
 
     public function exportCsv(int $org): string
     {
-        $out = ["\xEF\xBB\xBF" . 'Lidnummer;Voornaam;Naam;E-mail;Telefoon;Geboortejaar;Lid sinds;Lid tot;Status;Saldo (vakjes)'];
+        // Sprint 18 (B5): via Csv::build (zelfde regels voor formules, aanhalingstekens en regeleinden).
+        $out = [['Lidnummer', 'Voornaam', 'Naam', 'E-mail', 'Telefoon', 'Geboortejaar', 'Lid sinds', 'Lid tot', 'Status', 'Saldo (vakjes)']];
         foreach ($this->list($org) as $m) {
-            $out[] = implode(';', array_map(static function ($v): string {
-                $v = (string) $v;
-                $v = preg_match('/^[=+\-@]/', $v) === 1 ? "'" . $v : $v;
-
-                return str_contains($v, ';') || str_contains($v, '"') ? '"' . str_replace('"', '""', $v) . '"' : $v;
-            }, [$m['number'], $m['first_name'], $m['last_name'], $m['email'], $m['phone'], $m['birth_year'], $m['member_since'], $m['valid_until'],
-                ['active' => 'actief', 'left' => 'uitgeschreven'][$m['status']] ?? $m['status'], $m['token_balance']]));
+            $out[] = array_map('strval', [$m['number'], $m['first_name'], $m['last_name'], $m['email'], $m['phone'], $m['birth_year'], $m['member_since'], $m['valid_until'],
+                ['active' => 'actief', 'left' => 'uitgeschreven'][$m['status']] ?? $m['status'], $m['token_balance']]);
         }
 
-        return implode("\r\n", $out) . "\r\n";
+        return \App\Modules\Analytics\Csv::build($out);
     }
 
     // ---------------------------------------------------------------- seizoen en geldigheid

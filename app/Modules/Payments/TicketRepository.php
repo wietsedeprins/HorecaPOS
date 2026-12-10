@@ -119,40 +119,58 @@ final class TicketRepository
     /** @return list<array<string, mixed>> */
     public function lines(int $org, int $ticketId): array
     {
-        return array_map(static function (array $r): array {
-            foreach (['id', 'order_line_id', 'refund_of_ticket_line_id', 'quantity', 'unit_gross_cents', 'gross_cents', 'discount_cents', 'total_cents', 'tax_rate_basis_points'] as $k) {
-                $r[$k] = $r[$k] !== null ? (int) $r[$k] : null;
-            }
-
-            return $r;
-        }, $this->db->query(
-            'SELECT id, order_line_id, refund_of_ticket_line_id, quantity, product_name, variant_name, modifiers_text, unit_gross_cents, gross_cents, discount_cents, total_cents,
-                    tax_label, tax_rate_basis_points
-               FROM POS_ticket_lines WHERE organization_id = ? AND ticket_id = ? ORDER BY id',
+        return array_map(self::castLine(...), $this->db->query(
+            'SELECT ' . self::LINE_COLUMNS . ' FROM POS_ticket_lines WHERE organization_id = ? AND ticket_id = ? ORDER BY id',
             [$org, $ticketId],
         )->fetchAll());
+    }
+
+    private const LINE_COLUMNS = 'id, order_line_id, refund_of_ticket_line_id, quantity, product_name, variant_name, modifiers_text, unit_gross_cents, gross_cents, discount_cents, total_cents,
+                    tax_label, tax_rate_basis_points';
+
+    /** @param array<string, mixed> $r @return array<string, mixed> */
+    private static function castLine(array $r): array
+    {
+        unset($r['ticket_id']);
+        foreach (['id', 'order_line_id', 'refund_of_ticket_line_id', 'quantity', 'unit_gross_cents', 'gross_cents', 'discount_cents', 'total_cents', 'tax_rate_basis_points'] as $k) {
+            $r[$k] = $r[$k] !== null ? (int) $r[$k] : null;
+        }
+
+        return $r;
     }
 
     /** @return list<array<string, mixed>> */
     public function vat(int $org, int $ticketId): array
     {
-        return array_map(static fn (array $r): array => [
+        return array_map(self::castVat(...), $this->db->query('SELECT tax_label, tax_rate_basis_points, total_cents, net_cents, vat_cents FROM POS_ticket_vat WHERE organization_id = ? AND ticket_id = ? ORDER BY tax_label, tax_rate_basis_points', [$org, $ticketId])->fetchAll());
+    }
+
+    /** @param array<string, mixed> $r @return array<string, mixed> */
+    private static function castVat(array $r): array
+    {
+        return [
             'tax_label' => $r['tax_label'], 'tax_rate_basis_points' => (int) $r['tax_rate_basis_points'],
             'total_cents' => (int) $r['total_cents'], 'net_cents' => (int) $r['net_cents'], 'vat_cents' => (int) $r['vat_cents'],
-        ], $this->db->query('SELECT tax_label, tax_rate_basis_points, total_cents, net_cents, vat_cents FROM POS_ticket_vat WHERE organization_id = ? AND ticket_id = ? ORDER BY tax_label, tax_rate_basis_points', [$org, $ticketId])->fetchAll());
+        ];
     }
 
     /** @return list<array<string, mixed>> */
     public function payments(int $org, int $ticketId): array
     {
+        return array_map(self::castPayment(...),
+            $this->db->query('SELECT method, amount_cents, tokens, member_id, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
+    }
+
+    /** @param array<string, mixed> $r @return array<string, mixed> */
+    private static function castPayment(array $r): array
+    {
         // 'tokens' alleen bij een drankkaartbetaling (Sprint 9): zo blijft de journaalinhoud van oudere tickets ongewijzigd.
-        return array_map(static fn (array $r): array => [
+        return [
             'method' => $r['method'], 'amount_cents' => (int) $r['amount_cents'],
             'tendered_cents' => $r['tendered_cents'] !== null ? (int) $r['tendered_cents'] : null,
             'change_cents' => $r['change_cents'] !== null ? (int) $r['change_cents'] : null,
             'tip_cents' => (int) $r['tip_cents'], 'reference' => $r['reference'],
-        ] + ($r['method'] === 'tokens' ? ['tokens' => (int) $r['tokens']] : []) + ($r['member_id'] !== null ? ['from_balance' => true] : []),
-            $this->db->query('SELECT method, amount_cents, tokens, member_id, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id = ? ORDER BY id', [$org, $ticketId])->fetchAll());
+        ] + ($r['method'] === 'tokens' ? ['tokens' => (int) $r['tokens']] : []) + ($r['member_id'] !== null ? ['from_balance' => true] : []);
     }
 
     /**
@@ -169,6 +187,64 @@ final class TicketRepository
         }
         $refundOf = $t['refund_of_ticket_id'] !== null ? $this->find($org, $t['refund_of_ticket_id']) : null;
 
+        return self::payload($t, $refundOf, $this->lines($org, $ticketId), $this->vat($org, $ticketId), $this->payments($org, $ticketId));
+    }
+
+    /**
+     * Sprint 18 (P3): journaalinhoud van veel tickets tegelijk, met vijf query's in plaats van vier
+     * à vijf per ticket (journaalcontrole en archief). Zelfde resultaat als journalPayload().
+     *
+     * @param list<int> $ticketIds
+     * @return array<int, array<string, mixed>> per ticket-id (ontbrekende tickets ontbreken)
+     */
+    public function journalPayloads(int $org, array $ticketIds): array
+    {
+        $ticketIds = array_values(array_unique(array_map('intval', $ticketIds)));
+        if ($ticketIds === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($ticketIds), '?'));
+        $params = array_merge([$org], $ticketIds);
+        $tickets = [];
+        foreach ($this->db->query("SELECT * FROM POS_tickets WHERE organization_id = ? AND id IN ($in)", $params)->fetchAll() as $row) {
+            $tickets[(int) $row['id']] = $this->cast($row);
+        }
+        $refundIds = array_values(array_unique(array_filter(array_map(static fn (array $t) => $t['refund_of_ticket_id'], $tickets), static fn ($v) => $v !== null)));
+        $originals = [];
+        if ($refundIds !== []) {
+            foreach ($this->db->query('SELECT * FROM POS_tickets WHERE organization_id = ? AND id IN (' . implode(',', array_fill(0, count($refundIds), '?')) . ')', array_merge([$org], $refundIds))->fetchAll() as $row) {
+                $originals[(int) $row['id']] = $this->cast($row);
+            }
+        }
+        $lines = $vat = $payments = array_fill_keys(array_keys($tickets), []);
+        foreach ($this->db->query('SELECT ticket_id, ' . self::LINE_COLUMNS . " FROM POS_ticket_lines WHERE organization_id = ? AND ticket_id IN ($in) ORDER BY ticket_id, id", $params)->fetchAll() as $r) {
+            $lines[(int) $r['ticket_id']][] = self::castLine($r);
+        }
+        foreach ($this->db->query("SELECT ticket_id, tax_label, tax_rate_basis_points, total_cents, net_cents, vat_cents FROM POS_ticket_vat WHERE organization_id = ? AND ticket_id IN ($in) ORDER BY ticket_id, tax_label, tax_rate_basis_points", $params)->fetchAll() as $r) {
+            $vat[(int) $r['ticket_id']][] = self::castVat($r);
+        }
+        foreach ($this->db->query("SELECT ticket_id, method, amount_cents, tokens, member_id, tendered_cents, change_cents, tip_cents, reference FROM POS_ticket_payments WHERE organization_id = ? AND ticket_id IN ($in) ORDER BY ticket_id, id", $params)->fetchAll() as $r) {
+            $payments[(int) $r['ticket_id']][] = self::castPayment($r);
+        }
+        $out = [];
+        foreach ($tickets as $id => $t) {
+            $refundOf = $t['refund_of_ticket_id'] !== null ? ($originals[$t['refund_of_ticket_id']] ?? null) : null;
+            $out[$id] = self::payload($t, $refundOf, $lines[$id], $vat[$id], $payments[$id]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $t
+     * @param array<string, mixed>|null $refundOf
+     * @param list<array<string, mixed>> $lines
+     * @param list<array<string, mixed>> $vat
+     * @param list<array<string, mixed>> $payments
+     * @return array<string, mixed>
+     */
+    private static function payload(array $t, ?array $refundOf, array $lines, array $vat, array $payments): array
+    {
         return [
             'ticket' => [
                 'uuid' => Uuid::toString($t['uuid']), 'type' => $t['ticket_type'], 'number' => $t['number'], 'business_date' => $t['business_date'],
@@ -182,9 +258,9 @@ final class TicketRepository
                 'name' => trim($l['product_name'] . ' ' . ($l['variant_name'] ?? '')), 'modifiers' => $l['modifiers_text'],
                 'unit_gross_cents' => $l['unit_gross_cents'], 'gross_cents' => $l['gross_cents'], 'discount_cents' => $l['discount_cents'],
                 'total_cents' => $l['total_cents'], 'tax_label' => $l['tax_label'], 'tax_rate_basis_points' => $l['tax_rate_basis_points'],
-            ], $this->lines($org, $ticketId)),
-            'vat' => $this->vat($org, $ticketId),
-            'payments' => $this->payments($org, $ticketId),
+            ], $lines),
+            'vat' => $vat,
+            'payments' => $payments,
         ];
     }
 
@@ -263,13 +339,18 @@ final class TicketRepository
         return $out;
     }
 
-    /** @return list<int> id's van bestelregels met nog openstaande hoeveelheid */
+    /**
+     * @return list<int> id's van bestelregels met nog openstaande hoeveelheid
+     *
+     * Sprint 18 (P1): FORCE INDEX, anders kiest MariaDB met verouderde statistieken soms
+     * (organization_id, id) en doorzoekt het alle ticketregels van de vereniging.
+     */
     public function unpaidLineIds(int $org, int $orderId): array
     {
         return array_map('intval', $this->db->query(
             "SELECT l.id FROM POS_order_lines l
               WHERE l.organization_id = ? AND l.order_id = ? AND l.voided_at IS NULL
-                AND l.quantity > COALESCE((SELECT SUM(tl.quantity) FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+                AND l.quantity > COALESCE((SELECT SUM(tl.quantity) FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line) JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
                                             WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id), 0)
               ORDER BY l.id",
             [$org, $orderId],
@@ -282,6 +363,9 @@ final class TicketRepository
     }
 
     /**
+     * Sprint 18: STRAIGHT_JOIN zodat MariaDB bij de tickets begint (nieuwste eerst, LIMIT). Anders
+     * begon het soms bij de gebruikers en sorteerde het alle tickets (een jaar: 172 → 2 ms).
+     *
      * @return list<array<string, mixed>> tickets (kort) van een vestiging, nieuwste eerst
      */
     public function list(int $org, int $locationId, ?string $businessDate, int $limit = 200): array
@@ -295,7 +379,7 @@ final class TicketRepository
         $rows = $this->db->query(
             "SELECT t.id, t.uuid, t.ticket_type, t.number, t.business_date, t.issued_at, t.total_cents, t.rounding_cents, t.tip_cents, t.discount_cents, u.display_name AS issued_by,
                     (SELECT GROUP_CONCAT(DISTINCT p.method ORDER BY p.method) FROM POS_ticket_payments p WHERE p.organization_id = t.organization_id AND p.ticket_id = t.id) AS methods
-               FROM POS_tickets t JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+               FROM POS_tickets t STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
               WHERE t.organization_id = ? AND t.location_id = ?$where ORDER BY t.id DESC LIMIT " . max(1, min($limit, 500)),
             $params,
         )->fetchAll();

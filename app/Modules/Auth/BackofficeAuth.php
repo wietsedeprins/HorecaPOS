@@ -36,7 +36,13 @@ final class BackofficeAuth
     public const STATE_ENROLLMENT_REQUIRED = 'mfa_enrollment_required';
 
     // Limieten uit het goedgekeurde voorstel (§ 4.9).
+    // Sprint 18 (B4): 5 fouten per e-mailadres én IP-adres blokkeren alleen dat IP-adres voor dat
+    // account. Zo kan iemand van buiten de eigenaar niet meer buitensluiten door fout te raden. Per
+    // e-mailadres (alle IP-adressen samen) blijft een ruimere grens: 50 per uur, dan 1 uur dicht.
     private const EMAIL_MAX = 5;
+    private const EMAIL_TOTAL_MAX = 50;
+    private const EMAIL_TOTAL_WINDOW = 3600;
+    private const EMAIL_TOTAL_LOCK = 3600;
     private const IP_MAX = 30;
     private const WINDOW = 900;
     private const LOCK = 900;
@@ -69,10 +75,11 @@ final class BackofficeAuth
     {
         $email = mb_strtolower(trim($email));
         $ip = $request->ip((bool) $this->config->get('app.trust_proxy', false));
-        $emailKey = 'login:email:' . $email;
+        $emailKey = 'login:email-ip:' . $email . '|' . $ip;
+        $totalKey = 'login:email:' . $email;
         $ipKey = 'login:ip:' . $ip;
 
-        $locked = max($this->limiter->lockedFor($emailKey), $this->limiter->lockedFor($ipKey));
+        $locked = max($this->limiter->lockedFor($emailKey), $this->limiter->lockedFor($totalKey), $this->limiter->lockedFor($ipKey));
         if ($locked > 0) {
             throw HttpException::tooManyAttempts($locked);
         }
@@ -91,6 +98,7 @@ final class BackofficeAuth
 
         if (!$valid) {
             $emailLocked = $this->limiter->hit($emailKey, self::EMAIL_MAX, self::WINDOW, self::LOCK);
+            $emailLocked = $this->limiter->hit($totalKey, self::EMAIL_TOTAL_MAX, self::EMAIL_TOTAL_WINDOW, self::EMAIL_TOTAL_LOCK) || $emailLocked;
             $this->limiter->hit($ipKey, self::IP_MAX, self::WINDOW, self::LOCK);
             if ($user !== null) {
                 $this->audit->record((int) $user['organization_id'], $emailLocked ? 'auth.login.locked' : 'auth.login.failed', null, null, null, 'user', (int) $user['id']);

@@ -43,7 +43,7 @@ final class AnalyticsApiTest extends ApiTestCase
             $this->ids['t' . $n] = (int) $id;
         }
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
     }
 
     private function device(): TestClient
@@ -57,7 +57,7 @@ final class AnalyticsApiTest extends ApiTestCase
 
     private function as(TestClient $d, string $who): void
     {
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $d->status(), "Aanmelden als $who");
     }
 
@@ -231,6 +231,66 @@ final class AnalyticsApiTest extends ApiTestCase
     }
 
     // ---------------------------------------------------------------- E
+
+    // ---------------------------------------------------------------- Sprint 19 (D): dagtabel en Start
+
+    public function testDailyTableIsFilledAfterZAndUsedByReportsAndDashboard(): void
+    {
+        $this->setUpShop();
+        $d = $this->device();
+        $r = $this->twoDays($d);
+        $o = $this->owner;
+        $org = $this->o['org'];
+        $loc = $this->o['location'];
+
+        // Na het Z-rapport van 11/11 staat die dag in de dagtabel; 12/11 is nog open en staat er niet in.
+        $rows = $this->db->query('SELECT business_date, sale_count, sales_cents, refunds_cents, void_count, voids_cents, tips_cents, prepaid_cents FROM POS_daily_sales WHERE organization_id = ?', [$org])->fetchAll();
+        self::assertSame([['business_date' => '2026-11-11', 'sale_count' => 2, 'sales_cents' => 3366, 'refunds_cents' => 333, 'void_count' => 1, 'voids_cents' => 2400, 'tips_cents' => 100, 'prepaid_cents' => 0]],
+            array_map(static fn (array $x): array => array_map(static fn ($v) => is_numeric($v) && !str_contains((string) $v, '-') ? (int) $v : $v, $x), $rows));
+        $products = $this->db->query('SELECT product_id, variant_name, quantity, total_cents FROM POS_daily_product_sales WHERE organization_id = ? ORDER BY product_id', [$org])->fetchAll();
+        self::assertSame([[$this->ids['product:Pils'], 2], [$this->ids['product:Steak'], 1]], array_map(static fn (array $x): array => [(int) $x['product_id'], (int) $x['quantity']], $products), 'Pils: 2 + 1 verkocht, 1 terugbetaald');
+
+        // De dagtabel en de tickets geven hetzelfde: dag 1 uit de tabel, dag 2 uit de tickets.
+        $daily = $this->app(new \App\Core\Session\ArraySessionStore())->container()->get(\App\Modules\Analytics\DailySales::class);
+        $live = $daily->compute($org, $loc, '2026-11-11', '2026-11-11')['2026-11-11'];
+        $stored = $this->db->query('SELECT ' . implode(', ', \App\Modules\Analytics\DailySales::FIELDS) . ' FROM POS_daily_sales WHERE organization_id = ? AND business_date = ?', [$org, '2026-11-11'])->fetch();
+        self::assertSame($live, array_map('intval', $stored));
+        $both = $o->json('GET', $this->q('/api/v1/analytics/overview', '2026-11-11', '2026-11-12'))['data'];
+        self::assertSame(3366 + 1000 - 333, $both['net_cents']);
+        $p = array_column($o->json('GET', $this->q('/api/v1/analytics/products', '2026-11-11', '2026-11-12'))['data']['products'], null, 'product');
+        self::assertSame([2, 1, 2], [$p['Pils']['quantity'], $p['Steak']['quantity'], $p['Wijn']['quantity']]);
+
+        // Bewijs dat de rapporten de dagtabel lezen voor afgesloten dagen (en niet de tickets).
+        $this->db->query('UPDATE POS_daily_sales SET sales_cents = sales_cents + 100000 WHERE organization_id = ?', [$org]);
+        $day1 = $o->json('GET', $this->q('/api/v1/analytics/overview', '2026-11-11', '2026-11-11'))['data'];
+        self::assertSame($r['z']['net_total_cents'] + 100000, $day1['net_cents']);
+        $this->db->query('UPDATE POS_daily_sales SET sales_cents = sales_cents - 100000 WHERE organization_id = ?', [$org]);
+
+        // Leeg maken: het volgende rapport of de achtergrondtaak vult ze opnieuw aan.
+        $this->db->query('DELETE FROM POS_daily_product_sales WHERE organization_id = ?', [$org]);
+        $this->db->query('DELETE FROM POS_daily_sales WHERE organization_id = ?', [$org]);
+        self::assertSame(1, $daily->catchUp());
+        self::assertSame('2026-11-11', $daily->boundary($org, $loc));
+        self::assertSame(0, $daily->catchUp(), 'Al bij');
+
+        // Start: kerncijfers van de bedrijfsdag van nu (12/11) en de omzet van 7 dagen.
+        $dash = $o->json('GET', '/api/v1/analytics/dashboard?location_id=' . $loc)['data'];
+        self::assertSame(200, $o->status());
+        self::assertSame(['2026-11-12', false, 1000, 1, 1000], [$dash['business_date'], $dash['day_closed'], $dash['today']['net_cents'], $dash['today']['sale_count'], $dash['today']['average_cents']]);
+        self::assertSame(['2026-11-05', 0], [$dash['week_ago']['date'], $dash['week_ago']['net_cents']]);
+        self::assertSame(0, $dash['open_orders']);
+        self::assertCount(7, $dash['days']);
+        self::assertSame(['2026-11-11', 3366 - 333], [$dash['days'][5]['date'], $dash['days'][5]['net_cents']]);
+        self::assertSame(['2026-11-12', 1000], [$dash['days'][6]['date'], $dash['days'][6]['net_cents']]);
+
+        // Zonder rapportenrecht of zonder aanmelding: geen kerncijfers.
+        $anon = $this->client('192.0.2.82');
+        $anon->json('GET', '/api/v1/analytics/dashboard?location_id=' . $loc);
+        self::assertSame(401, $anon->status());
+        $other = $this->bootstrapOrganization('Andere vereniging', 'andere@example.test');
+        $o->json('GET', '/api/v1/analytics/dashboard?location_id=' . $other['location']);
+        self::assertSame(403, $o->status(), 'Vestiging van een andere organisatie');
+    }
 
     public function testActivityShowsWhoDidWhatAndWhoServedWhichTable(): void
     {

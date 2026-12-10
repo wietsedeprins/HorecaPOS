@@ -292,7 +292,7 @@ final class OrderRepository
             return [];
         }
         $rows = $this->db->query(
-            "SELECT tl.order_line_id, SUM(tl.quantity) FROM POS_ticket_lines tl
+            "SELECT tl.order_line_id, SUM(tl.quantity) FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line)
                JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
               WHERE tl.organization_id = ? AND tl.order_line_id IN (" . implode(',', array_fill(0, count($lineIds), '?')) . ')
               GROUP BY tl.order_line_id',
@@ -437,6 +437,9 @@ final class OrderRepository
     /**
      * Meest verkochte producten van de vestiging (stuks, niet-geannuleerde regels) sinds $since.
      *
+     * Sprint 18: FORCE INDEX (PRIMARY) op de varianten. Anders koos MariaDB de index op product en las
+     * het per bestelregel alle varianten (een jaar data: 186 → ± 18 ms).
+     *
      * @return list<int> product-id's, meest verkocht eerst
      */
     public function bestSellers(int $org, int $locationId, string $since, int $limit): array
@@ -445,7 +448,7 @@ final class OrderRepository
             'SELECT v.product_id, SUM(l.quantity) AS qty
                FROM POS_order_lines l
                JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
-               JOIN POS_product_variants v ON v.organization_id = l.organization_id AND v.id = l.variant_id
+               JOIN POS_product_variants v FORCE INDEX (PRIMARY) ON v.organization_id = l.organization_id AND v.id = l.variant_id
               WHERE l.organization_id = ? AND o.location_id = ? AND l.voided_at IS NULL AND l.created_at >= ?
               GROUP BY v.product_id ORDER BY qty DESC, v.product_id LIMIT ' . max(1, min(50, $limit)),
             [$org, $locationId, $since],
@@ -471,7 +474,7 @@ final class OrderRepository
                     (SELECT COUNT(*) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id AND s.status = 'ready') AS ready_sends,
                     (SELECT MAX(s.sent_at) FROM POS_order_sends s WHERE s.organization_id = o.organization_id AND s.order_id = o.id) AS last_sent_at,
                     COALESCE((SELECT SUM((l.unit_price_cents + l.modifiers_price_cents) * GREATEST(CAST(l.quantity AS SIGNED) - COALESCE((
-                                  SELECT SUM(tl.quantity) FROM POS_ticket_lines tl
+                                  SELECT SUM(tl.quantity) FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line)
                                     JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
                                    WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id), 0), 0))
                                FROM POS_order_lines l
@@ -536,6 +539,10 @@ final class OrderRepository
      * @param list<int>|null $areaIds null = alle afdelingen
      * @return list<array<string, mixed>>
      */
+    // Sprint 18 (P2): vertrekt van de open bestellingen (index op status). Rondes die nooit op een
+    // keukenscherm zijn afgevinkt, blijven 'new'; die worden zo niet meer allemaal doorlopen.
+    // De telling van tafeldelen gebruikt de index op open_table_id; MariaDB koos anders de index op
+    // organisatie en las per ronde alle bestellingen (een jaar: 139 → 0,6 ms).
     public function kdsSends(int $org, int $locationId, ?array $areaIds): array
     {
         $params = [$org, $locationId];
@@ -550,12 +557,13 @@ final class OrderRepository
         $sends = $this->db->query(
             "SELECT s.id, s.order_id, s.sequence, s.course, s.status, s.sent_at, s.status_changed_at, s.production_area_id,
                     a.name AS area_name, o.order_number, o.order_type, o.service_mode, o.label, t.name AS table_name, o.table_part,
-                    (SELECT COUNT(*) FROM POS_orders p WHERE p.organization_id = o.organization_id AND p.table_id = o.table_id AND p.status = 'open') AS parts
-               FROM POS_order_sends s
-               JOIN POS_orders o ON o.organization_id = s.organization_id AND o.id = s.order_id AND o.status = 'open'
+                    (SELECT COUNT(*) FROM POS_orders p FORCE INDEX (uq_pos_orders_open_table_part) WHERE p.organization_id = o.organization_id AND p.open_table_id = o.table_id) AS parts
+               FROM POS_orders o
+               STRAIGHT_JOIN POS_order_sends s ON s.organization_id = o.organization_id AND s.order_id = o.id
                LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
                LEFT JOIN POS_production_areas a ON a.organization_id = s.organization_id AND a.id = s.production_area_id
-              WHERE s.organization_id = ? AND s.location_id = ? AND s.status IN ('new', 'in_progress', 'ready') AND $areaFilter
+              WHERE o.organization_id = ? AND o.location_id = ? AND o.status = 'open'
+                AND s.status IN ('new', 'in_progress', 'ready') AND $areaFilter
               ORDER BY s.sent_at, s.id LIMIT 200",
             $params,
         )->fetchAll();

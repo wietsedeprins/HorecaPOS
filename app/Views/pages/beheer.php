@@ -1,14 +1,76 @@
 <?php /** @var callable $e */ /** @var string $appName */ ?>
-<header class="topbar">
-    <span class="brand"><?= $e($appName) ?> · Beheer</span>
-    <span class="topbar-actions" hidden data-when="auth">
-        <a class="btn btn-light" href="help" target="_blank" rel="noopener" data-bind="help-link" title="Hulp bij dit tabblad">? Hulp</a>
-        <button type="button" class="btn btn-light" data-bind="user-name" data-action="my-account" title="Mijn account: wachtwoord, PIN, tweestapsverificatie"></button>
-        <button type="button" class="btn btn-light" data-action="logout">Afmelden</button>
-    </span>
-</header>
+<?php require __DIR__ . '/../partials/admin-icons.php'; ?>
+<div class="admin-shell">
+    <!-- Sprint 19: zijbalk met de onderdelen per groep. data-main/data-group/data-tab blijven de haakjes voor beheer.js. -->
+    <aside class="sidebar" id="beheer-nav" data-when="auth" hidden>
+        <div class="side-logo">
+            <span class="side-mark" aria-hidden="true" data-bind="org-initial">H</span>
+            <span class="side-logo-text"><b data-bind="org-name"><?= $e($appName) ?></b><small><?= $e($appName) ?> · Beheer</small></span>
+        </div>
+        <nav class="side-nav" aria-label="Beheer">
+            <div class="side-group" data-group="start">
+                <button type="button" class="side-item" data-tab="start" data-main="start"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Start</span></button>
+            </div>
+            <div class="side-group" data-group="verkoop">
+                <button type="button" class="side-label" data-main="verkoop">Verkoop</button>
+                <button type="button" class="side-item" data-tab="catalog"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg><span>Catalogus</span></button>
+                <button type="button" class="side-item" data-tab="floor"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Zaalplan</span></button>
+                <button type="button" class="side-item" data-tab="stock"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Voorraad</span></button>
+                <button type="button" class="side-item" data-tab="qr"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg><span>QR-bestellen</span></button>
+            </div>
+            <div class="side-group" data-group="cijfers">
+                <button type="button" class="side-label" data-main="cijfers">Cijfers</button>
+                <button type="button" class="side-item" data-tab="reports"><svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg><span>Dagafsluiting (X/Z)</span></button>
+                <button type="button" class="side-item" data-tab="analytics"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Rapporten</span></button>
+                <button type="button" class="side-item" data-tab="activity"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Activiteit</span></button>
+            </div>
+            <div class="side-group" data-group="vereniging">
+                <button type="button" class="side-label" data-main="vereniging">Vereniging</button>
+                <button type="button" class="side-item" data-tab="club"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><span>Leden en drankkaarten</span></button>
+            </div>
+            <div class="side-group" data-group="team">
+                <button type="button" class="side-label" data-main="team">Team</button>
+                <button type="button" class="side-item" data-tab="users"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>Personeel</span></button>
+                <button type="button" class="side-item" data-tab="roles"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span>Rollen</span></button>
+            </div>
+            <div class="side-group" data-group="toestellen">
+                <button type="button" class="side-label" data-main="toestellen">Toestellen</button>
+                <button type="button" class="side-item" data-tab="devices"><svg class="ico" aria-hidden="true"><use href="#i-tablet"/></svg><span>Kassa's en schermen</span></button>
+                <button type="button" class="side-item" data-tab="printers"><svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg><span>Printers</span></button>
+                <button type="button" class="side-item" data-tab="terminals"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg><span>Betaalterminal</span></button>
+                <button type="button" class="side-item" data-tab="hardware"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg><span>Hardware</span></button>
+            </div>
+            <div class="side-group" data-group="instellingen">
+                <button type="button" class="side-label" data-main="instellingen">Instellingen</button>
+                <button type="button" class="side-item" data-tab="settings"><svg class="ico" aria-hidden="true"><use href="#i-cog"/></svg><span>Organisatie en functies</span></button>
+                <button type="button" class="side-item" data-tab="locations"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span>Vestigingen</span></button>
+                <button type="button" class="side-item" data-tab="billing"><svg class="ico" aria-hidden="true"><use href="#i-euro"/></svg><span>Abonnement</span></button>
+                <button type="button" class="side-item" data-tab="audit"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Audit-log</span></button>
+            </div>
+            <div class="side-group" data-group="account" hidden>
+                <button type="button" class="side-item" data-tab="account" hidden><span>Mijn account</span></button>
+            </div>
+        </nav>
+        <div class="side-user">
+            <button type="button" class="side-me" data-action="my-account" title="Mijn account: wachtwoord, PIN, tweestapsverificatie">
+                <span class="avatar" aria-hidden="true" data-bind="user-initials"></span>
+                <span class="side-me-text"><b data-bind="user-name"></b><small data-bind="user-sub"></small></span>
+            </button>
+            <a class="icon-btn" href="help" target="_blank" rel="noopener" data-bind="help-link" title="Hulp bij dit onderdeel" aria-label="Hulp bij dit onderdeel"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></a>
+            <button type="button" class="icon-btn" data-action="logout" title="Afmelden" aria-label="Afmelden"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg></button>
+        </div>
+    </aside>
+    <button type="button" class="nav-backdrop" data-action="nav-close" aria-label="Menu sluiten" tabindex="-1"></button>
 
-<main class="container">
+    <div class="admin-body">
+        <header class="admin-topbar" data-when="auth" hidden>
+            <button type="button" class="icon-btn" data-action="nav-toggle" aria-controls="beheer-nav" aria-expanded="false" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <span class="side-mark small-mark" aria-hidden="true" data-bind="org-initial">H</span>
+            <b class="admin-topbar-title" data-bind="org-name"><?= $e($appName) ?></b>
+        </header>
+
+<main class="admin-main">
+    <div class="auth-logo"><span class="side-mark" aria-hidden="true"><?= $e(mb_substr($appName, 0, 1)) ?></span><span><b><?= $e($appName) ?></b><small>Beheer</small></span></div>
     <p class="alert" role="alert" hidden data-bind="message"></p>
     <div class="alert printer-alert" role="status" hidden data-bind="billing-alert"></div>
 
@@ -66,61 +128,39 @@
     </section>
 
     <div data-when="auth" hidden>
-        <nav class="tabs" aria-label="Beheer">
-            <button type="button" class="tab" data-main="start">Start</button>
-            <button type="button" class="tab" data-main="verkoop">Verkoop</button>
-            <button type="button" class="tab" data-main="cijfers">Cijfers</button>
-            <button type="button" class="tab" data-main="vereniging">Vereniging</button>
-            <button type="button" class="tab" data-main="team">Team</button>
-            <button type="button" class="tab" data-main="toestellen">Toestellen</button>
-            <button type="button" class="tab" data-main="instellingen">Instellingen</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Onderdelen" data-group="start" hidden>
-            <button type="button" class="tab" data-tab="start">Start</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Verkoop" data-group="verkoop" hidden>
-            <button type="button" class="tab" data-tab="catalog">Catalogus</button>
-            <button type="button" class="tab" data-tab="floor">Zaalplan</button>
-            <button type="button" class="tab" data-tab="stock">Voorraad</button>
-            <button type="button" class="tab" data-tab="qr">QR-bestellen</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Cijfers" data-group="cijfers" hidden>
-            <button type="button" class="tab" data-tab="reports">Dagafsluiting (X/Z)</button>
-            <button type="button" class="tab" data-tab="analytics">Rapporten</button>
-            <button type="button" class="tab" data-tab="activity">Activiteit</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Vereniging" data-group="vereniging" hidden>
-            <button type="button" class="tab" data-tab="club">Vereniging</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Team" data-group="team" hidden>
-            <button type="button" class="tab" data-tab="users">Personeel</button>
-            <button type="button" class="tab" data-tab="roles">Rollen</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Toestellen" data-group="toestellen" hidden>
-            <button type="button" class="tab" data-tab="devices">Kassa's en schermen</button>
-            <button type="button" class="tab" data-tab="printers">Printers</button>
-            <button type="button" class="tab" data-tab="terminals">Betaalterminal</button>
-            <button type="button" class="tab" data-tab="hardware">Hardware</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Instellingen" data-group="instellingen" hidden>
-            <button type="button" class="tab" data-tab="settings">Organisatie en functies</button>
-            <button type="button" class="tab" data-tab="locations">Vestigingen</button>
-            <button type="button" class="tab" data-tab="billing">Abonnement</button>
-            <button type="button" class="tab" data-tab="audit">Audit-log</button>
-        </nav>
-        <nav class="tabs subtabs" aria-label="Mijn account" data-group="account" hidden>
-            <button type="button" class="tab" data-tab="account">Mijn account</button>
-        </nav>
+        <header class="page-head">
+            <p class="page-crumb" data-bind="page-crumb"></p>
+            <h1 class="page-title" data-bind="page-title">Beheer</h1>
+        </header>
 
-        <section class="panel" data-panel="start" hidden>
+        <div data-panel="start" hidden>
             <h2>Start</h2>
-            <p class="muted small">Een overzicht om te zien of alles klaar is om de kassa te gebruiken. Deze lijst wijzigt niets; tik op een punt om het op te lossen.</p>
             <div class="toolbar">
                 <label class="inline">Vestiging <select data-bind="sc-location"></select></label>
-                <button type="button" class="btn btn-small btn-secondary" data-action="sc-refresh">Opnieuw controleren</button>
+                <span class="muted small" data-bind="dash-day"></span>
             </div>
-            <ul class="check-list" data-bind="sc-items"></ul>
-        </section>
+            <!-- Sprint 19: kerncijfers van vandaag (alleen met het recht om rapporten te zien). -->
+            <div data-bind="dash" hidden>
+                <div class="kpi-grid">
+                    <div class="kpi"><small>Omzet vandaag</small><b data-bind="dash-net">—</b><em data-bind="dash-compare"></em></div>
+                    <div class="kpi"><small>Tickets</small><b data-bind="dash-count">—</b><em data-bind="dash-count-compare"></em></div>
+                    <div class="kpi"><small>Gemiddeld ticket</small><b data-bind="dash-average">—</b><em data-bind="dash-tips"></em></div>
+                    <div class="kpi"><small>Open bestellingen</small><b data-bind="dash-open">—</b><em data-bind="dash-open-tables"></em></div>
+                </div>
+            </div>
+            <div class="dash-grid" data-bind="dash-grid">
+                <section class="panel" data-bind="dash-chart-card" hidden>
+                    <h3 class="dash-card-title">Omzet laatste 7 dagen</h3>
+                    <div class="bars" data-bind="dash-bars" role="img"></div>
+                </section>
+                <section class="panel">
+                    <h3 class="dash-card-title">Klaar om te verkopen?</h3>
+                    <p class="muted small">Deze lijst wijzigt niets; tik op een punt om het op te lossen.</p>
+                    <ul class="check-list" data-bind="sc-items"></ul>
+                    <p><button type="button" class="btn btn-small btn-secondary" data-action="sc-refresh">Opnieuw controleren</button></p>
+                </section>
+            </div>
+        </div>
 
         <section class="panel" data-panel="settings" hidden>
             <h2>Organisatie en functies</h2>
@@ -227,7 +267,7 @@
                 <label>Volledige naam (optioneel) <input name="full_name" maxlength="150"></label>
                 <label>Vestiging <select name="location_id" data-bind="location-options" required></select></label>
                 <label>Rol <select name="role_id" data-bind="role-options" required></select></label>
-                <label>Kassa-PIN (4-6 cijfers, optioneel) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off"></label>
+                <label>Kassa-PIN (4-6 cijfers; eigenaar en manager: 6; optioneel) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off"></label>
                 <label>E-mail (alleen voor beheer) <input type="email" name="email"></label>
                 <label>Wachtwoord beheer (min. 12 tekens) <input type="password" name="password" minlength="12" autocomplete="new-password"></label>
                 <button type="submit" class="btn">Toevoegen</button>
@@ -420,7 +460,7 @@
             </div>
             <form data-form="own-pin" class="form narrow">
                 <h3>Kassa-PIN</h3>
-                <label>Nieuwe PIN (4-6 cijfers) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off" required></label>
+                <label>Nieuwe PIN (4-6 cijfers; eigenaar en manager: 6) <input name="pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" autocomplete="off" required></label>
                 <button type="submit" class="btn">PIN opslaan</button>
             </form>
             <form data-form="own-password" class="form narrow">
@@ -432,3 +472,5 @@
         </section>
     </div>
 </main>
+    </div>
+</div>

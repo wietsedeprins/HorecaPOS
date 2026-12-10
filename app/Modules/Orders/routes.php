@@ -17,6 +17,8 @@ return static function (Router $router): void {
 
     $router->get('/api/v1/pos/floor', [P::class, 'floor'], $read);
     $router->get('/api/v1/pos/favorites', [P::class, 'favorites'], $read);
+    // Sprint 18: printers, terminal en lage voorraad in één aanvraag (met ETag).
+    $router->get('/api/v1/pos/status', [\App\Modules\Orders\PosStatusController::class, 'status'], $read);
     $router->get("/api/v1/pos/orders/$uuid", [P::class, 'show'], $read);
     $router->post("/api/v1/pos/orders/$uuid/sends", [P::class, 'send'], $write);
     $router->post("/api/v1/pos/orders/$uuid/cancel", [P::class, 'cancel'], $write);

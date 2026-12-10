@@ -1,6 +1,6 @@
 <?php /** @var callable $e */ /** @var string $appName */ ?>
-<header class="topbar"><span class="brand"><?= $e($appName) ?> · Vereniging aanmelden</span></header>
-<main class="container">
+<main class="admin-main">
+    <div class="auth-logo"><span class="side-mark" aria-hidden="true"><?= $e(mb_substr($appName, 0, 1)) ?></span><span><b><?= $e($appName) ?></b><small>Vereniging aanmelden</small></span></div>
     <section class="panel narrow">
         <p class="alert" role="alert" hidden data-bind="message"></p>
 

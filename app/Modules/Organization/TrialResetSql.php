@@ -21,6 +21,9 @@ final class TrialResetSql
 
     /** Tabellen in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     private const DELETES = [
+        // Sprint 19: dagtabel van de omzet (afgeleid van de tickets).
+        'POS_daily_product_sales' => null,
+        'POS_daily_sales' => null,
         // Sprint 12: logboek van de digitale drankkaart en lidgeld (verwijzen naar tickets).
         'POS_member_token_movements' => null,
         'POS_member_fees' => null,

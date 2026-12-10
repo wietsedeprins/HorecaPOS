@@ -43,7 +43,7 @@ final class QrOrderingTest extends ApiTestCase
         foreach ($this->db->query('SELECT name, id FROM POS_tables WHERE location_id = ?', [$this->o['location']])->fetchAll(\PDO::FETCH_KEY_PAIR) as $n => $id) {
             $this->ids['t' . $n] = (int) $id;
         }
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '5937');
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', null, '593712');
     }
 
     private function device(string $ip = '192.0.2.150'): TestClient
@@ -51,7 +51,7 @@ final class QrOrderingTest extends ApiTestCase
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $this->o['location'], 'name' => 'Toog', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client($ip);
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
 
         return $d;
     }
@@ -80,6 +80,28 @@ final class QrOrderingTest extends ApiTestCase
         }
 
         return $guest->json('POST', "/api/v1/guest/$code/orders", ['lines' => $lines] + $extra, false);
+    }
+
+    /** Sprint 18 (B2): 10 per uur per tafel en IP-adres, 60 per uur per IP-adres (wifi van het café). */
+    public function testQrLimitsPerTableAndIpAndPerIp(): void
+    {
+        $this->setUpCafe();
+        $codes = $this->codes();
+        $this->owner->json('PUT', '/api/v1/qr/settings?location_id=' . $this->o['location'], ['enabled' => true, 'requires_confirmation' => true]);
+        $d = $this->device();
+        $d->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
+        $wifi = $this->client('203.0.113.77');
+        for ($i = 1; $i <= 10; $i++) {
+            $this->place($wifi, $codes['1'], ['pils' => 1]);
+            self::assertSame(201, $wifi->status(), "Bestelling $i: " . $wifi->last->content());
+            $this->clock->advance(31);
+        }
+        $this->place($wifi, $codes['1'], ['pils' => 1]);
+        self::assertSame(429, $wifi->status(), 'Elfde bestelling van hetzelfde toestel aan dezelfde tafel binnen het uur');
+        // Andere gasten op dezelfde wifi aan een andere tafel: niet geblokkeerd (vroeger wel, na 10 per IP-adres).
+        $this->place($wifi, $codes['2'], ['cola' => 1]);
+        self::assertSame(201, $wifi->status(), $wifi->last->content());
+        self::assertSame(60, \App\Modules\Qr\QrService::MAX_PER_IP_HOUR);
     }
 
     public function testGuestOrdersAndStaffAcceptsOrRejects(): void

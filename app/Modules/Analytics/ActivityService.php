@@ -177,8 +177,9 @@ final class ActivityService
                                   WHERE l.organization_id = o.organization_id AND l.order_id = o.id AND l.voided_at IS NULL), 0) AS total
                   FROM POS_orders o
                   LEFT JOIN POS_tables t ON t.organization_id = o.organization_id AND t.id = o.table_id
-                  JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
+                  STRAIGHT_JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
                  WHERE o.organization_id = ? AND o.location_id = ? AND o.business_date BETWEEN ? AND ?";
+        // Sprint 18: STRAIGHT_JOIN: anders begon MariaDB soms bij de gebruikers (1 maand: 45 → 10 ms).
         $params = [$org, $loc, $from, $to];
         if ($table !== null && $table !== '') {
             $sql .= ' AND t.name = ?';
@@ -200,11 +201,13 @@ final class ActivityService
         }
         $payers = [];
         foreach ($this->db->query(
-            "SELECT DISTINCT ol.order_id, t.issued_by_user_id uid, u.display_name, t.number FROM POS_ticket_lines tl
-               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
-               JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
-               JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
-              WHERE tl.organization_id = ? AND ol.order_id IN ($in) ORDER BY t.number",
+            // Sprint 18: vaste volgorde (bestelregels → ticketregels → tickets); anders begon MariaDB soms
+            // bij de gebruikers en las het alle tickets (1 maand: 215 → 5 ms).
+            "SELECT DISTINCT ol.order_id, t.issued_by_user_id uid, u.display_name, t.number FROM POS_order_lines ol
+               STRAIGHT_JOIN POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line) ON tl.organization_id = ol.organization_id AND tl.order_line_id = ol.id
+               STRAIGHT_JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
+               STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+              WHERE ol.organization_id = ? AND ol.order_id IN ($in) ORDER BY t.number",
             array_merge([$org], $ids),
         )->fetchAll() as $r) {
             $payers[(int) $r['order_id']]['users'][(int) $r['uid']] = $r['display_name'];
@@ -249,7 +252,7 @@ final class ActivityService
             "SELECT l.id, l.product_name, l.variant_name, l.quantity, l.note, l.created_at, l.voided_at, l.void_reason,
                     (l.unit_price_cents + l.modifiers_price_cents) * l.quantity AS total,
                     sb.display_name AS sent_by, vb.display_name AS voided_by, ab.display_name AS approved_by, pa.name AS area,
-                    (SELECT GROUP_CONCAT(DISTINCT CONCAT('#', t.number, ' ', tu.display_name) ORDER BY t.number SEPARATOR ', ') FROM POS_ticket_lines tl
+                    (SELECT GROUP_CONCAT(DISTINCT CONCAT('#', t.number, ' ', tu.display_name) ORDER BY t.number SEPARATOR ', ') FROM POS_ticket_lines tl FORCE INDEX (ix_pos_ticket_lines_order_line)
                        JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id AND t.ticket_type = 'sale'
                        JOIN POS_users tu ON tu.organization_id = t.organization_id AND tu.id = t.issued_by_user_id
                       WHERE tl.organization_id = l.organization_id AND tl.order_line_id = l.id) AS paid

@@ -5,6 +5,91 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 19: Beheer v2, dagtabel, update in één keer
+- Keuze uitbater: variant B (donkergroene zijbalk) uit `docs/mockups/beheer-v2.html`; de
+  prijszetting (voorstel B) wacht nog.
+- **Beheer v2 (A)**:
+  - zijbalk met iconen per groep (Verkoop, Cijfers, Vereniging, Team, Toestellen, Instellingen),
+    je naam en initialen onderaan, hulp en afmelden;
+  - paginakop met groep en titel;
+  - kaarten, rustige knoppen in tabellen, initialen en statuslabels bij Personeel;
+  - donkere modus;
+  - op een gsm: menu met de knop linksboven.
+  - Iconen als SVG-sprite en balkhoogtes als klassen: geen inline stijl of script (CSP blijft
+    strikt). Nieuw stijlblad `resources/css/admin.css`, alleen voor Beheer, platform en
+    aanmelden; de kassa verandert niet.
+  - **Start**: omzet van vandaag met vergelijking met dezelfde weekdag vorige week, tickets,
+    gemiddeld ticket, fooien, open bestellingen en tafels, de laatste 7 dagen als staafjes, en
+    de startcontrole ernaast. Nieuw: `GET /api/v1/analytics/dashboard` (recht `reports.view`).
+  - Platformbeheer en `/aanmelden` in dezelfde stijl.
+- **Dagtabel (D)**:
+  - migratie `2026_12_10_000001`: `POS_daily_sales` en `POS_daily_product_sales`;
+  - een dag tot en met het laatste Z-rapport (die kan niet meer veranderen) wordt één keer
+    samengevat: meteen na de Z, en de achterstand per 31 dagen via de taak `daily.sales`
+    (elk uur);
+  - rapporten (overzicht, per dag, producten) en Start lezen de tabel en rekenen alleen de dagen
+    na de laatste Z live. Resultaten identiek aan vroeger; productrapport 12 maanden ± 0,6 s →
+    ± 50 ms.
+- **Update in één keer (C)**: kit `installatiekit/sprint-19` met `20-migraties-10-tot-19.sql`
+  (Sprint 10 tot 19 samen) en `docs/UPDATE-SPRINT-19.md`, getest op een kopie van het
+  live-schema met een jaar gegevens, inclusief terugzetten.
+- Opgelost: bij "Alle vestigingen" in Rapporten kon de tabel twee keer verschijnen als twee
+  aanvragen kort na elkaar kwamen; nu telt alleen het antwoord op de laatste aanvraag.
+
+### Sprint 18: snelheid en verharding
+- Gebaseerd op de audits van december 2026 (`docs/audit/`); voorstel en keuzes in
+  `docs/datamodel/sprint-18-voorstel.md`. Geen nieuwe functies; aan de kassa verandert alleen de
+  PIN-wijziging voor eigenaars en managers.
+- **Sneller (A)**:
+  - afrekenen, zaalplan en "geserveerd" gebruiken altijd de juiste index (`FORCE INDEX`);
+  - keukenscherm leest alleen open bestellingen (`STRAIGHT_JOIN` vanuit `POS_orders`);
+  - favorieten en het productrapport (periode tot 3 maanden) gebruiken een vaste index op de
+    varianten: MariaDB las anders soms per bestelregel alle varianten;
+  - vaste index of joinvolgorde waar MariaDB een slecht plan koos: ticketlijst, "Bediend",
+    personeelsrapport, telling van tafeldelen (keukenscherm 255 → 6 ms);
+  - migratie `2026_12_06_000001`: indexen `ix_pos_order_lines_created` en
+    `ix_pos_order_lines_voided` (favorieten, X-rapport, activiteit);
+  - nieuwe taak `db.analyze`: wekelijks 's nachts (02–07 u) `ANALYZE TABLE` op de 10 grootste
+    tabellen;
+  - één `SET` bij het openen van de databankverbinding in plaats van drie.
+- **Hosting (B)** in `public/.htaccess`:
+  - JS, CSS, lettertypes en afbeeldingen een jaar in de cache (`immutable`); hun URL draagt al
+    een versienummer;
+  - gzip via `mod_deflate`;
+  - CSP en HSTS ook op statische bestanden;
+  - `LimitRequestBody` 12 MB.
+  - In PHP: aanvragen boven 12 MB, of boven `post_max_size` als die lager is, krijgen **413**
+    zonder dat de inhoud gelezen wordt.
+- **Minder aanvragen (C)**:
+  - `GET /api/v1/pos/status` (printers, betaalterminal, lage voorraad) vervangt drie aanvragen;
+    met ETag/304;
+  - kassa, keukenscherm en Beheer vragen niets op zolang het scherm verborgen is, en verversen
+    meteen bij terugkeer;
+  - Beheer laadt één gebundeld script (`beheer.bundle.js`) in plaats van 19.
+- **Beheer (D)**:
+  - de dagboekcontrole in het archief leest tickets per 500: 1 maand ging van 12 453 naar
+    ± 30 queries; de inhoud van de ZIP blijft gelijk;
+  - voorraad: "laatste beweging" via de nieuwste id;
+  - ledenrapport: omzet van leden vanuit de tickets van de periode.
+- **Beveiliging (E)**:
+  - QR-bestellen: hoogstens 10 per uur per tafel en IP-adres, 60 per uur per IP-adres;
+  - PIN-blokkade loopt op: 5 min → 30 min → 4 uur. Vanaf de 3e blokkade in 24 uur krijgt de
+    eigenaar een e-mail. In **Team → Personeel** staat dan een knop **Blokkade opheffen**;
+  - eigenaars en managers gebruiken een **PIN van 6 cijfers**. Een kortere PIN werkt nog één
+    keer: de kassa vraagt dan meteen een nieuwe (twee keer intikken). Het keukenscherm verwijst
+    naar de kassa;
+  - aanmelden in Beheer: de blokkade na 5 foute pogingen geldt per e-mailadres **en IP-adres**,
+    zodat een vreemde de eigenaar niet kan buitensluiten; daarnaast hoogstens 50 pogingen per
+    uur per e-mailadres;
+  - de ± 10 000 meest gebruikte wachtwoorden (zxcvbn, MIT-licentie, aangevuld met Nederlandse
+    en Franse woorden) worden geweigerd, ook met cijfers of tekens ervoor of erna;
+  - één CSV-functie overal (X/Z, leden, facturen, vestigingen), met neutralisatie van formules;
+  - dagelijkse e-mail bij blokkades aan de eigenaar(s) en één samenvatting aan platformbeheer,
+    zonder IP-adressen; nieuwe regel "Blokkades bij het aanmelden" op tabblad **Start**.
+- Opgelost: Apache kent status 419 niet en stuurde 500. Daardoor gebeurde de automatische nieuwe
+  poging bij een verlopen beveiligingstoken niet. De statusregel wordt nu volledig gezet, en de
+  schermen proberen ook opnieuw op basis van de foutcode.
+
 ### Sprint 17: meerdere vestigingen
 - Keuze uitbater: € 10/maand per extra vestiging, vanaf de volgende betaling (geen pro rata);
   QR-module per vestiging; niet gratis tijdens de proef (één vestiging); leden en drankkaarten

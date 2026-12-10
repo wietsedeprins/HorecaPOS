@@ -56,7 +56,7 @@ final class ClubApiTest extends ApiTestCase
             $this->ids['t' . $n] = (int) $id;
         }
         $this->ids['waiter'] = $this->createUser($this->o['org'], $this->o['location'], 'waiter', 'Tom', null, '4826');
-        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '5937', true);
+        $this->ids['manager'] = $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Penningmeester', 'pm@example.test', '593712', true);
     }
 
     private function q(string $path, string $extra = ''): string
@@ -75,7 +75,7 @@ final class ClubApiTest extends ApiTestCase
 
     private function as(TestClient $d, string $who, ?string $pin = null): void
     {
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => $pin ?? ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => $pin ?? ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $d->status(), "Aanmelden als $who");
     }
 
@@ -162,11 +162,11 @@ final class ClubApiTest extends ApiTestCase
         // Vakjes teruggeven voor 1 pils; voor een cashticket kan dat niet.
         $pilsLine = array_values(array_filter($t['lines'], static fn (array $l): bool => $l['product_name'] === 'Pils'))[0];
         $refund = $d->json('POST', '/api/v1/pos/tickets/' . $t['id'] . '/refund', ['ticket_uuid' => Uuid::v7(), 'method' => 'tokens', 'reason' => 'Lauw',
-            'lines' => [['ticket_line_id' => $pilsLine['id'], 'quantity' => 1]], 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937'])['data'] ?? null;
+            'lines' => [['ticket_line_id' => $pilsLine['id'], 'quantity' => 1]], 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712'])['data'] ?? null;
         self::assertSame(201, $d->status(), $d->last->content());
         self::assertSame([['tokens', 200, 2]], array_map(static fn (array $p): array => [$p['method'], $p['amount_cents'], $p['tokens'] ?? null], $refund['payments']));
         $cardTicket = (int) $this->db->query("SELECT t.id FROM POS_tickets t JOIN POS_ticket_lines l ON l.ticket_id = t.id WHERE l.product_name = 'Drankkaart 20'")->fetchColumn();
-        $d->json('POST', '/api/v1/pos/tickets/' . $cardTicket . '/refund', ['ticket_uuid' => Uuid::v7(), 'method' => 'tokens', 'reason' => 'Test', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '5937']);
+        $d->json('POST', '/api/v1/pos/tickets/' . $cardTicket . '/refund', ['ticket_uuid' => Uuid::v7(), 'method' => 'tokens', 'reason' => 'Test', 'approver_user_id' => $this->ids['manager'], 'approver_pin' => '593712']);
         self::assertSame(422, $d->status());
 
         // Z-rapport: omzet 1000 - 200 = 800 (zonder de drankkaart), voorverkoop 2000, 4 - 2 = 2 vakjes.

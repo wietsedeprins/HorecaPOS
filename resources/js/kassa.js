@@ -155,6 +155,7 @@
     function choose(tile) {
         state.selected = tile;
         state.pin = '';
+        state.pinChange = null;
         $('[data-bind="pin-name"]').textContent = tile.display_name;
         renderDots();
         api.message(msg, '');
@@ -178,11 +179,51 @@
     }
 
     function submitPin() {
+        if (state.pinChange) { return submitNewPin(); }
         if (state.pin.length < 4) { return; }
         var pin = state.pin;
         state.pin = '';
         renderDots();
-        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: pin }).then(function (d) { loggedIn(d.staff); }, fail);
+        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: pin }).then(function (d) { loggedIn(d.staff); }, function (err) {
+            // Sprint 18: eigenaar of manager met een PIN korter dan 6 cijfers: eerst een nieuwe kiezen.
+            if (err && err.code === 'pin_change_required') {
+                state.pinChange = { old: pin, first: null };
+                $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+                api.message(msg, 'Eigenaars en managers gebruiken voortaan een PIN van 6 cijfers. Tik je nieuwe PIN en druk op OK.');
+                return;
+            }
+            fail(err);
+        });
+    }
+
+    function submitNewPin() {
+        var c = state.pinChange;
+        var pin = state.pin;
+        state.pin = '';
+        renderDots();
+        if (pin.length !== 6) { api.message(msg, 'De nieuwe PIN moet 6 cijfers hebben.'); api.buzz(); return; }
+        if (c.first === null) {
+            c.first = pin;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': herhaal de nieuwe PIN';
+            api.message(msg, 'Tik de nieuwe PIN nog een keer.');
+            return;
+        }
+        if (c.first !== pin) {
+            c.first = null;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+            api.message(msg, 'De twee PIN\'s verschillen. Begin opnieuw.');
+            api.buzz();
+            return;
+        }
+        api.post('/api/v1/device/staff/login', { user_id: state.selected.id, pin: c.old, new_pin: pin }).then(function (d) {
+            state.pinChange = null;
+            ok('Nieuwe PIN opgeslagen.');
+            loggedIn(d.staff);
+        }, function (err) {
+            c.first = null;
+            $('[data-bind="pin-name"]').textContent = state.selected.display_name + ': kies een nieuwe PIN van 6 cijfers';
+            fail(err);
+        });
     }
 
     function loggedIn(staff) {
@@ -197,12 +238,12 @@
         state.favoritesAt = 0;
         loadCatalog().then(loadFavorites).then(showFloor);
         resetLockTimer();
-        loadPrinters();
-        loadTerminal();
-        loadStockLow();
+        state.statusEtag = null;
+        loadStatus();
         api.keepAwake(true); // U13: scherm blijft aan zolang iemand aangemeld is
         clearInterval(state.printerTimer);
-        state.printerTimer = setInterval(function () { if (state.staff) { loadPrinters(); loadTerminal(); loadStockLow(); } }, 20000);
+        // Sprint 18: één aanvraag (met ETag) in plaats van drie; niet als de kassa niet zichtbaar is.
+        state.printerTimer = setInterval(function () { if (state.staff && !document.hidden) { loadStatus(); } }, 20000);
         state.qr = null;
         loadQr();
     }
@@ -267,6 +308,7 @@
 
     function refreshFloor(force) {
         if (!force && Date.now() < state.floorPauseUntil) { return Promise.resolve(); } // hosting vroeg om te wachten
+        if (!force && document.hidden) { return Promise.resolve(); } // Sprint 18: scherm niet zichtbaar
         return api.getConditional('/api/v1/pos/floor', force ? null : state.floorEtag).then(function (r) {
             state.floorPauseUntil = 0;
             if (r.notModified) {
@@ -1016,6 +1058,11 @@
 
     function loadQr() {
         if (!state.staff) { return Promise.resolve(); }
+        if (document.hidden) { // Sprint 18: niet zichtbaar; opnieuw kijken zodra de kassa terug zichtbaar is
+            clearTimeout(state.qrTimer);
+            state.qrTimer = setTimeout(loadQr, 8000);
+            return Promise.resolve();
+        }
         return api.get('/api/v1/pos/guest-orders').then(function (d) {
             var before = state.qr ? state.qr.pending : 0;
             var byTable = {};
@@ -1658,16 +1705,35 @@
     }
 
     /** Weinig voorraad (Sprint 8): alleen op het tafeloverzicht, om bestellen niet te storen. */
-    function loadStockLow() {
-        return api.get('/api/v1/pos/stock/low').then(function (d) {
-            var box = $('[data-bind="stock-alert"]');
-            state.stockLow = d.low;
-            box.textContent = d.low.length ? '📦 Weinig voorraad: ' + d.low.map(function (l) {
-                return l.name + ' (' + (l.on_hand_milli / 1000).toString().replace('.', ',') + ' ' + l.unit + ')';
-            }).join(', ') : '';
-            box.hidden = !d.low.length || state.mode !== 'floor';
+    function renderStockLow(low) {
+        var box = $('[data-bind="stock-alert"]');
+        state.stockLow = low;
+        box.textContent = low.length ? '📦 Weinig voorraad: ' + low.map(function (l) {
+            return l.name + ' (' + (l.on_hand_milli / 1000).toString().replace('.', ',') + ' ' + l.unit + ')';
+        }).join(', ') : '';
+        box.hidden = !low.length || state.mode !== 'floor';
+    }
+
+    /** Sprint 18: printers, terminal en lage voorraad samen; 304 = niets veranderd. */
+    function loadStatus() {
+        return api.getConditional('/api/v1/pos/status', state.statusEtag).then(function (r) {
+            if (r.notModified) { return; }
+            state.statusEtag = r.etag;
+            state.printers = r.data.printers;
+            renderPrinterAlert();
+            state.terminal = r.data.terminal;
+            renderTerminalAlert();
+            renderStockLow(r.data.stock_low);
         }, function () {});
     }
+
+    // Sprint 18: terug zichtbaar (tablet uit slaapstand, ander tabblad): meteen bijwerken.
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden || !state.staff) { return; }
+        loadStatus();
+        loadQr();
+        if (state.mode === 'floor' && state.floorTimer) { refreshFloor(false); }
+    });
 
     function hasTerminal() { return !!(state.terminal && state.terminal.terminal); }
 

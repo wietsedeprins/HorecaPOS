@@ -10,7 +10,6 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Http\ValidationException;
 use App\Core\Logging\Logger;
-use App\Modules\Users\UserService;
 use App\Services\Security\PasswordHasher;
 use App\Services\Security\RateLimiter;
 
@@ -71,9 +70,7 @@ final class SetupService
             $this->logger->warning('Setup: ongeldig token');
             throw ValidationException::field('setup_token', 'Ongeldig installatietoken.');
         }
-        if (mb_strlen($data['password']) < UserService::MIN_PASSWORD_LENGTH) {
-            throw ValidationException::field('password', 'Minimaal ' . UserService::MIN_PASSWORD_LENGTH . ' tekens.');
-        }
+        \App\Services\Security\PasswordPolicy::assertStrong((string) $data['password']); // Sprint 18: ook geen veelgebruikt wachtwoord
 
         // Serialiseren: twee gelijktijdige installaties mogen nooit allebei slagen.
         $pdo = $this->db->pdo();

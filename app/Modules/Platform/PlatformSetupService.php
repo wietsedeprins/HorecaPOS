@@ -10,7 +10,6 @@ use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Http\ValidationException;
 use App\Core\Logging\Logger;
-use App\Modules\Users\UserService;
 use App\Services\Security\PasswordHasher;
 use App\Services\Security\RateLimiter;
 
@@ -69,9 +68,7 @@ final class PlatformSetupService
             $this->audit->record(null, null, 'platform.setup_failed');
             throw ValidationException::field('setup_token', 'Ongeldig token.');
         }
-        if (mb_strlen($data['password']) < UserService::MIN_PASSWORD_LENGTH) {
-            throw ValidationException::field('password', 'Minimaal ' . UserService::MIN_PASSWORD_LENGTH . ' tekens.');
-        }
+        \App\Services\Security\PasswordPolicy::assertStrong((string) $data['password']); // Sprint 18: ook geen veelgebruikt wachtwoord
 
         $pdo = $this->db->pdo();
         $stmt = $pdo->prepare('SELECT GET_LOCK(?, 10)');

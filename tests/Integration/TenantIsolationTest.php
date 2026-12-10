@@ -63,13 +63,13 @@ final class TenantIsolationTest extends ApiTestCase
         $event = $owner->json('POST', '/api/v1/events' . $q, ['name' => 'Fuif Alfa', 'starts_on' => '2026-11-11', 'ends_on' => '2026-11-12'])['data']['id'];
         $owner->json('POST', "/api/v1/events/$event/costs$q", ['amount_cents' => 4000, 'description' => 'Traiteur Alfa']);
         $owner->json('POST', '/api/v1/club/cash-categories' . $q, ['name' => 'Sponsoring Alfa', 'direction' => 'in']);
-        $staff = $this->createUser($org, $o['location'], 'manager', 'Kassa Alfa', null, '5937');
+        $staff = $this->createUser($org, $o['location'], 'manager', 'Kassa Alfa', null, '593712');
         $owner->json('POST', '/api/v1/members', ['first_name' => 'Jan', 'last_name' => 'Alfaman', 'email' => 'jan@alfa.example', 'valid_until' => '2027-08-31']);
         self::assertSame(201, $owner->status(), $owner->last->content());
         $code = $owner->json('POST', '/api/v1/devices', ['location_id' => $o['location'], 'name' => 'Toog Alfa', 'type' => 'tablet'])['data']['pairing_code'];
         $d = $this->client('198.51.100.42');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '593712']);
         $d->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
         $variant = (int) $this->db->query('SELECT id FROM POS_product_variants WHERE organization_id = ?', [$org])->fetchColumn();
         $table = (int) $this->db->query('SELECT id FROM POS_tables WHERE organization_id = ?', [$org])->fetchColumn();

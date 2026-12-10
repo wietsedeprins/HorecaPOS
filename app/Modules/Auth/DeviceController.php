@@ -57,9 +57,10 @@ final class DeviceController
         $in = new Input($request->all());
         $userId = $in->int('user_id', true, 1);
         $pin = $in->secret('pin', true, 6);
+        $newPin = $in->secret('new_pin', false, 6); // Sprint 18: PIN vervangen bij het aanmelden
         $in->validate();
 
-        $staff = $this->staff->login($request->attribute('device'), (int) $userId, (string) $pin);
+        $staff = $this->staff->login($request->attribute('device'), (int) $userId, (string) $pin, $newPin !== null && $newPin !== '' ? (string) $newPin : null);
 
         // Sessie-ID is vernieuwd: nieuw CSRF-token meegeven.
         return JsonResponse::data(['staff' => $staff, 'csrf_token' => $this->session->csrfToken()]);

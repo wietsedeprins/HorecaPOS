@@ -11,6 +11,7 @@
 
     function show(mode) {
         Array.prototype.forEach.call(document.querySelectorAll('[data-when]'), function (n) { n.hidden = n.getAttribute('data-when') !== mode; });
+        document.body.classList.toggle('is-auth', mode === 'auth'); // Sprint 19: zijbalk
     }
     function fail(err) { api.message(msg, api.errorText(err)); }
     function ok(text) { api.message(msg, text, true); }
@@ -194,6 +195,8 @@
             api.post('/api/v1/platform/logout').then(go, go); // ook op de server afmelden
         });
         $('[data-bind="user-name"]').textContent = user.display_name;
+        $('[data-bind="user-sub"]').textContent = user.email || 'Platformbeheer';
+        $('[data-bind="user-initials"]').textContent = String(user.display_name || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
         show('auth');
         loadAll();
     }
@@ -221,6 +224,14 @@
             });
         });
     });
+    // Sprint 19: zijbalk op gsm.
+    function setNav(open) {
+        document.body.classList.toggle('nav-open', open);
+        $('[data-action="nav-toggle"]').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    $('[data-action="nav-toggle"]').addEventListener('click', function () { setNav(!document.body.classList.contains('nav-open')); });
+    $('[data-action="nav-close"]').addEventListener('click', function () { setNav(false); });
+    Array.prototype.forEach.call(document.querySelectorAll('.side-nav a'), function (a) { a.addEventListener('click', function () { setNav(false); }); });
     $('[data-action="logout"]').addEventListener('click', function () { api.stopSessionWatch(); api.post('/api/v1/platform/logout').then(function () { show('guest'); }, fail); });
 
     if (new URLSearchParams(window.location.search).get('sessie') === 'verlopen') {

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Analytics;
 
+use App\Core\Clock\ClockInterface;
 use App\Core\Database\Database;
 use App\Core\Http\HttpException;
 use App\Core\Http\ValidationException;
+use App\Modules\Orders\BusinessDay;
 use App\Modules\Organization\OrganizationRepository;
 use App\Modules\Organization\OrganizationSettings;
 use DateTimeImmutable;
@@ -26,6 +28,8 @@ final class AnalyticsService
         private Database $db,
         private OrganizationRepository $organizations,
         private OrganizationSettings $settings,
+        private DailySales $daily,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -74,43 +78,82 @@ final class AnalyticsService
     /** @return array<string, int> */
     private function summary(int $org, int $loc, string $from, string $to): array
     {
-        $s = ['sale_count' => 0, 'gross_cents' => 0, 'discount_cents' => 0, 'sales_cents' => 0, 'refund_count' => 0, 'refunds_cents' => 0, 'rounding_cents' => 0, 'tips_cents' => 0];
-        foreach ($this->db->query(
-            "SELECT ticket_type, COUNT(*) n, SUM(gross_cents) g, SUM(discount_cents) d, SUM(total_cents) t, SUM(rounding_cents) r, SUM(tip_cents) tip
-               FROM POS_tickets WHERE organization_id = ? AND location_id = ? AND business_date BETWEEN ? AND ? AND ticket_type IN ('sale', 'refund')
-              GROUP BY ticket_type",
-            [$org, $loc, $from, $to],
-        )->fetchAll() as $r) {
-            if ($r['ticket_type'] === 'sale') {
-                $s['sale_count'] = (int) $r['n'];
-                $s['gross_cents'] = (int) $r['g'];
-                $s['discount_cents'] = (int) $r['d'];
-                $s['sales_cents'] = (int) $r['t'];
-                $s['rounding_cents'] += (int) $r['r'];
-                $s['tips_cents'] += (int) $r['tip'];
-            } else {
-                $s['refund_count'] = (int) $r['n'];
-                $s['refunds_cents'] = (int) $r['t'];
-                $s['rounding_cents'] -= (int) $r['r'];
-            }
-        }
-        $voids = $this->db->query(
-            'SELECT COUNT(*) n, COALESCE(SUM((l.unit_price_cents + l.modifiers_price_cents) * l.quantity), 0) a
-               FROM POS_order_lines l JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
-              WHERE l.organization_id = ? AND o.location_id = ? AND o.business_date BETWEEN ? AND ? AND l.voided_at IS NOT NULL',
-            [$org, $loc, $from, $to],
-        )->fetch();
+        // Sprint 19 (D): afgesloten dagen uit de dagtabel, de rest uit de tickets (DailySales).
+        $t = $this->daily->totals($org, $loc, $from, $to);
+        $s = ['sale_count' => $t['sale_count'], 'gross_cents' => $t['gross_cents'], 'discount_cents' => $t['discount_cents'], 'sales_cents' => $t['sales_cents'],
+            'refund_count' => $t['refund_count'], 'refunds_cents' => $t['refunds_cents'], 'rounding_cents' => $t['rounding_cents'], 'tips_cents' => $t['tips_cents']];
         // Sprint 9 (B1): de verkoop van drankkaarten is voorverkoop, geen omzet.
-        $prepaid = $this->prepaid($org, $loc, $from, $to);
+        $prepaid = $t['prepaid_cents'];
         $s['net_cents'] = $s['sales_cents'] - $s['refunds_cents'] - $prepaid;
         if ($prepaid !== 0) {
             $s['prepaid_cents'] = $prepaid;
         }
         $s['average_cents'] = $s['sale_count'] > 0 ? intdiv($s['sales_cents'] + intdiv($s['sale_count'], 2), $s['sale_count']) : 0;
-        $s['void_count'] = (int) $voids['n'];
-        $s['voids_cents'] = (int) $voids['a'];
+        $s['void_count'] = $t['void_count'];
+        $s['voids_cents'] = $t['voids_cents'];
 
         return $s;
+    }
+
+    /**
+     * Sprint 19: kerncijfers voor Start: vandaag (bedrijfsdag van nu), dezelfde dag vorige week,
+     * open bestellingen en de omzet van de laatste 7 dagen.
+     *
+     * @return array<string, mixed>
+     */
+    public function dashboard(int $org, int $loc): array
+    {
+        $l = $this->location($org, $loc);
+        $today = BusinessDay::for($this->clock->now(), (string) $l['timezone'], (string) $l['business_day_starts_at']);
+        $d = new DateTimeImmutable($today);
+        $weekAgo = $d->modify('-7 days')->format('Y-m-d');
+        $days = $this->perDay($org, $loc, $d->modify('-6 days')->format('Y-m-d'), $today);
+        $now = $this->summary($org, $loc, $today, $today);
+        $before = $this->summary($org, $loc, $weekAgo, $weekAgo);
+        $open = $this->db->query(
+            "SELECT COUNT(*) n, COUNT(DISTINCT table_id) t FROM POS_orders WHERE organization_id = ? AND location_id = ? AND status = 'open'",
+            [$org, $loc],
+        )->fetch();
+        $closed = $this->db->query('SELECT 1 FROM POS_z_reports WHERE organization_id = ? AND location_id = ? AND business_date = ? LIMIT 1', [$org, $loc, $today])->fetchColumn() !== false;
+
+        return [
+            'business_date' => $today,
+            'day_closed' => $closed,
+            'today' => ['net_cents' => $now['net_cents'], 'sale_count' => $now['sale_count'], 'average_cents' => $now['average_cents'], 'tips_cents' => $now['tips_cents']],
+            'week_ago' => ['date' => $weekAgo, 'net_cents' => $before['net_cents'], 'sale_count' => $before['sale_count']],
+            'open_orders' => (int) $open['n'],
+            'open_tables' => (int) $open['t'],
+            'days' => $days,
+        ];
+    }
+
+    /**
+     * Sprint 19: omzet per bedrijfsdag (voor de grafiek op Start).
+     *
+     * @return list<array{date: string, net_cents: int, sale_count: int}>
+     */
+    public function perDay(int $org, int $loc, string $from, string $to): array
+    {
+        $days = $this->daily->days($org, $loc, $from, $to);
+        $out = [];
+        for ($d = new DateTimeImmutable($from); $d->format('Y-m-d') <= $to; $d = $d->modify('+1 day')) {
+            $v = $days[$d->format('Y-m-d')] ?? null;
+            $out[] = ['date' => $d->format('Y-m-d'), 'net_cents' => $v === null ? 0 : $v['sales_cents'] - $v['refunds_cents'] - $v['prepaid_cents'], 'sale_count' => $v['sale_count'] ?? 0];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sprint 18: bij een korte periode (tot ± 3 maanden) vertrekt MariaDB anders van de categorieën en
+     * leest het alle bestelregels van elk product (1 maand: 376 → 42 ms). Bij een jaar is dat plan wel
+     * goed, dan geen hint.
+     */
+    private static function variantHint(string $from, string $to): string
+    {
+        $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days;
+
+        return $days <= 92 ? 'FORCE INDEX (PRIMARY)' : '';
     }
 
     // ---------------------------------------------------------------- producten
@@ -118,20 +161,57 @@ final class AnalyticsService
     /** @return array<string, mixed> per product (met varianten) en per categorie */
     public function products(int $org, int $loc, string $from, string $to): array
     {
-        $rows = $this->db->query(
-            "SELECT p.id AS product_id, p.name AS product, c.id AS category_id, c.name AS category, l.variant_name,
-                    SUM(IF(t.ticket_type = 'refund', -l.quantity, l.quantity)) AS qty,
-                    SUM(IF(t.ticket_type = 'refund', -l.total_cents, l.total_cents)) AS total
-               FROM POS_ticket_lines l
-               JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
-               JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
-               JOIN POS_product_variants v ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
-               JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
-               JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
-              WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
-              GROUP BY p.id, p.name, c.id, c.name, l.variant_name",
-            [$org, $loc, $from, $to],
-        )->fetchAll();
+        // Sprint 19 (D): afgesloten dagen uit de dagtabel, de dagen erna uit de tickets.
+        $boundary = $this->daily->refresh($org, $loc);
+        $sums = [];
+        $add = static function (array &$sums, int $pid, ?string $variant, int $qty, int $total): void {
+            $k = $pid . "\0" . ($variant ?? "\1");
+            $sums[$k] ??= ['product_id' => $pid, 'variant_name' => $variant, 'qty' => 0, 'total' => 0];
+            $sums[$k]['qty'] += $qty;
+            $sums[$k]['total'] += $total;
+        };
+        if ($boundary !== null && $from <= $boundary) {
+            foreach ($this->daily->productRows($org, $loc, $from, min($to, $boundary)) as $r) {
+                $add($sums, $r['product_id'], $r['variant_name'], $r['qty'], $r['total']);
+            }
+        }
+        $liveFrom = $boundary !== null && $boundary >= $from ? (new DateTimeImmutable($boundary))->modify('+1 day')->format('Y-m-d') : $from;
+        if ($liveFrom <= $to) {
+            foreach ($this->db->query(
+                "SELECT v.product_id, l.variant_name,
+                        SUM(IF(t.ticket_type = 'refund', -l.quantity, l.quantity)) AS qty,
+                        SUM(IF(t.ticket_type = 'refund', -l.total_cents, l.total_cents)) AS total
+                   FROM POS_ticket_lines l
+                   JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
+                   JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
+                   JOIN POS_product_variants v " . self::variantHint($liveFrom, $to) . " ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
+                  WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
+                  GROUP BY v.product_id, l.variant_name",
+                [$org, $loc, $liveFrom, $to],
+            )->fetchAll() as $r) {
+                $add($sums, (int) $r['product_id'], $r['variant_name'], (int) $r['qty'], (int) $r['total']);
+            }
+        }
+        $names = [];
+        if ($sums !== []) {
+            $ids = array_values(array_unique(array_column($sums, 'product_id')));
+            foreach ($this->db->query(
+                'SELECT p.id, p.name, c.id AS category_id, c.name AS category FROM POS_products p
+                   JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
+                  WHERE p.organization_id = ? AND p.id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+                array_merge([$org], $ids),
+            )->fetchAll() as $p) {
+                $names[(int) $p['id']] = $p;
+            }
+        }
+        $rows = [];
+        foreach ($sums as $x) {
+            $p = $names[$x['product_id']] ?? null;
+            if ($p !== null) {
+                $rows[] = ['product_id' => $x['product_id'], 'product' => $p['name'], 'category_id' => $p['category_id'], 'category' => $p['category'],
+                    'variant_name' => $x['variant_name'], 'qty' => $x['qty'], 'total' => $x['total']];
+            }
+        }
         $products = [];
         $categories = [];
         $total = 0;
@@ -196,6 +276,8 @@ final class AnalyticsService
     // ---------------------------------------------------------------- personeel
 
     /** @return array<string, mixed> */
+    // Sprint 18: STRAIGHT_JOIN naar de gebruikers: MariaDB begon anders soms bij de (weinige)
+    // gebruikers en las alle tickets of bestellingen van de vestiging.
     public function staff(int $org, int $loc, string $from, string $to): array
     {
         $people = [];
@@ -205,7 +287,7 @@ final class AnalyticsService
         };
         foreach ($this->db->query(
             "SELECT t.issued_by_user_id uid, u.display_name, t.ticket_type, COUNT(*) n, SUM(t.total_cents) tot, SUM(t.tip_cents) tip, SUM(t.discount_cents) d
-               FROM POS_tickets t JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
+               FROM POS_tickets t STRAIGHT_JOIN POS_users u ON u.organization_id = t.organization_id AND u.id = t.issued_by_user_id
               WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund')
               GROUP BY t.issued_by_user_id, u.display_name, t.ticket_type",
             [$org, $loc, $from, $to],
@@ -236,7 +318,7 @@ final class AnalyticsService
             $people[(int) $r['uid']]['voids_cents'] = (int) $r['a'];
         }
         foreach ($this->db->query(
-            'SELECT o.opened_by_user_id uid, u.display_name, COUNT(*) n FROM POS_orders o JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
+            'SELECT o.opened_by_user_id uid, u.display_name, COUNT(*) n FROM POS_orders o STRAIGHT_JOIN POS_users u ON u.organization_id = o.organization_id AND u.id = o.opened_by_user_id
               WHERE o.organization_id = ? AND o.location_id = ? AND o.business_date BETWEEN ? AND ? GROUP BY o.opened_by_user_id, u.display_name',
             [$org, $loc, $from, $to],
         )->fetchAll() as $r) {
@@ -393,7 +475,7 @@ final class AnalyticsService
                    FROM POS_ticket_lines l
                    JOIN POS_tickets t ON t.organization_id = l.organization_id AND t.id = l.ticket_id
                    JOIN POS_order_lines ol ON ol.organization_id = l.organization_id AND ol.id = l.order_line_id
-                   JOIN POS_product_variants v ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
+                   JOIN POS_product_variants v " . self::variantHint($from, $to) . " ON v.organization_id = ol.organization_id AND v.id = ol.variant_id
                    JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
                    JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
                    LEFT JOIN POS_categories pc ON pc.organization_id = c.organization_id AND pc.id = c.parent_id

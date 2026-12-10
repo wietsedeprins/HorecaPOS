@@ -33,6 +33,7 @@ final class ReportService
         private AuditLogger $audit,
         private ClockInterface $clock,
         private OrganizationSettings $settings,
+        private \App\Modules\Analytics\DailySales $daily,
     ) {
     }
 
@@ -89,6 +90,12 @@ final class ReportService
 
             return $id;
         });
+        // Sprint 19 (D): de afgesloten dag meteen in de dagtabel. Lukt dat niet, dan gebeurt het
+        // vanzelf bij het volgende rapport; het Z-rapport zelf is al bewaard.
+        try {
+            $this->daily->refresh($org, $locationId);
+        } catch (\Throwable) {
+        }
 
         return (array) $this->find($org, $id);
     }
@@ -176,19 +183,8 @@ final class ReportService
         foreach ($report['drawers'] as $d) {
             $rows[] = ['Lade ' . $d['session_id'], self::eur($d['expected_cents']), self::eur($d['counted_cents']), self::eur($d['difference_cents'])];
         }
-        $out = "\xEF\xBB\xBF";
-        foreach ($rows as $r) {
-            $out .= implode(';', array_map(static function ($v): string {
-                $v = (string) $v;
-                if (preg_match('/^[=+\-@\t\r]/', $v) && !preg_match('/^-?\d/', $v)) {
-                    $v = "'" . $v; // geen formules in Excel
-                }
-
-                return str_contains($v, ';') || str_contains($v, '"') ? '"' . str_replace('"', '""', $v) . '"' : $v;
-            }, $r)) . "\r\n";
-        }
-
-        return $out;
+        // Sprint 18 (B5): één CSV-opbouw voor het hele programma (formules geneutraliseerd).
+        return \App\Modules\Analytics\Csv::build($rows);
     }
 
     // ---------------------------------------------------------------- intern

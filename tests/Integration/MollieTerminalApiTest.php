@@ -29,7 +29,7 @@ final class MollieTerminalApiTest extends ApiTestCase
         $zaal = (int) $this->db->query('SELECT id FROM POS_floor_areas WHERE location_id = ?', [$this->o['location']])->fetchColumn();
         $this->owner->json('POST', '/api/v1/floor/tables/bulk', ['floor_area_id' => $zaal, 'from' => 1, 'to' => 3]);
         $this->ids['t1'] = (int) $this->db->query("SELECT id FROM POS_tables WHERE location_id = ? AND name = '1'", [$this->o['location']])->fetchColumn();
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
     }
 
     private function device(): TestClient
@@ -38,7 +38,7 @@ final class MollieTerminalApiTest extends ApiTestCase
         $device = $this->client('192.0.2.44');
         $device->json('POST', '/api/v1/device/pair', ['code' => $data['pairing_code']]);
         $this->ids['device'] = (int) $data['device_id'];
-        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '5937']);
+        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids['manager'], 'pin' => '593712']);
         $device->json('POST', '/api/v1/pos/cash/open', ['opening_float_cents' => 5000]);
 
         return $device;

@@ -111,7 +111,7 @@ final class InvoiceApiTest extends ApiTestCase
         $other = $this->login('ander@example.test', self::PASSWORD, '198.51.100.71');
         $other->json('GET', '/api/v1/billing/invoices/' . $id);
         self::assertSame(404, $other->status());
-        $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', 'mia@example.test', '5937', true);
+        $this->createUser($this->o['org'], $this->o['location'], 'manager', 'Mia', 'mia@example.test', '593712', true);
         $mia = $this->login('mia@example.test', self::PASSWORD, '198.51.100.72');
         $mia->json('GET', '/api/v1/billing/invoices/' . $id);
         self::assertSame(403, $mia->status());

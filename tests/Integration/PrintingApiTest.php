@@ -40,7 +40,7 @@ final class PrintingApiTest extends ApiTestCase
         $this->owner->json('POST', '/api/v1/floor/tables/bulk', ['floor_area_id' => $zaal, 'from' => 1, 'to' => 3]);
         $this->ids['t1'] = (int) $this->db->query("SELECT id FROM POS_tables WHERE name = '1'")->fetchColumn();
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Sarah', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Mia', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Mia', null, '593712');
     }
 
     /** @return array{0: TestClient, 1: int} */
@@ -75,7 +75,7 @@ final class PrintingApiTest extends ApiTestCase
 
     private function as(TestClient $device, string $who): void
     {
-        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => $who === 'waiter' ? '4826' : '5937']);
+        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => $who === 'waiter' ? '4826' : '593712']);
         self::assertSame(200, $device->status());
     }
 

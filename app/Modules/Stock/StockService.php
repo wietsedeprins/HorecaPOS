@@ -147,7 +147,7 @@ final class StockService
         $rows = $this->db->query(
             "SELECT p.id, p.name, c.name AS category, COALESCE(s.unit, 'stuk') AS unit, COALESCE(s.on_hand_milli, 0) AS on_hand, s.min_milli, COALESCE(s.auto_soldout, 0) AS auto_soldout,
                     s.last_counted_at,
-                    (SELECT MAX(m.created_at) FROM POS_stock_movements m WHERE m.location_id = ? AND m.product_id = p.id) AS last_movement
+                    (SELECT m.created_at FROM POS_stock_movements m WHERE m.location_id = ? AND m.product_id = p.id ORDER BY m.id DESC LIMIT 1) AS last_movement
                FROM POS_products p
                JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
                LEFT JOIN POS_stock_items s ON s.organization_id = p.organization_id AND s.location_id = ? AND s.product_id = p.id

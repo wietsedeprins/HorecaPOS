@@ -142,10 +142,10 @@ final class LocationsTest extends ApiTestCase
 
         // Verkopen in de feestzaal (toestel, kassa, ticket).
         $code = $this->owner->json('POST', '/api/v1/devices', ['location_id' => $b, 'name' => 'Kassa feestzaal', 'type' => 'tablet'])['data']['pairing_code'];
-        $staff = $this->createUser($this->o['org'], $b, 'manager', 'Kassa B', null, '5937');
+        $staff = $this->createUser($this->o['org'], $b, 'manager', 'Kassa B', null, '593712');
         $d = $this->client('198.51.100.70');
         $d->json('POST', '/api/v1/device/pair', ['code' => $code]);
-        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '5937']);
+        $d->json('POST', '/api/v1/device/staff/login', ['user_id' => $staff, 'pin' => '593712']);
         self::assertSame(200, $d->status(), $d->last->content());
         $bar = (int) $this->db->query("SELECT id FROM POS_production_areas WHERE organization_id = ? AND name = 'Bar'", [$this->o['org']])->fetchColumn();
         $cat = $this->owner->json('POST', '/api/v1/catalog/categories', ['name' => 'Dranken'])['data']['id'];

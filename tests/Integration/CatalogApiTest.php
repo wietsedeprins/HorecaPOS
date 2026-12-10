@@ -256,7 +256,7 @@ final class CatalogApiTest extends ApiTestCase
         $id = $owner->json('POST', '/api/v1/catalog/products', $this->beer($b['category'], $b['bar']))['data']['id'];
         $variant = (int) $this->db->query('SELECT id FROM POS_product_variants WHERE product_id = ? ORDER BY id LIMIT 1', [$id])->fetchColumn();
         $waiter = $this->createUser($o['org'], $o['location'], 'waiter', 'Kelner', null, '4826');
-        $barman = $this->createUser($o['org'], $o['location'], 'bar', 'Barman', null, '5937');
+        $barman = $this->createUser($o['org'], $o['location'], 'bar', 'Barman', null, '593712');
         [$device] = $this->pairedDevice($owner, $o['location']);
 
         $device->json('POST', "/api/v1/device/catalog/variants/$variant/availability", ['is_available' => false]);
@@ -267,7 +267,7 @@ final class CatalogApiTest extends ApiTestCase
         self::assertSame(403, $device->status(), 'Bediening mag dit niet');
 
         $device->json('POST', '/api/v1/device/staff/lock');
-        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $barman, 'pin' => '5937']);
+        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $barman, 'pin' => '593712']);
         $device->json('POST', "/api/v1/device/catalog/variants/$variant/availability", ['is_available' => false]);
         self::assertSame(200, $device->status());
         self::assertFalse($device->json('GET', '/api/v1/catalog')['data']['products'][0]['variants'][0]['is_available']);

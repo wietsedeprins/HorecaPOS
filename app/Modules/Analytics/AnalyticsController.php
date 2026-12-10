@@ -31,6 +31,11 @@ final class AnalyticsController
         if ($kind === 'locations') {
             return $this->allLocations($request);
         }
+        if ($kind === 'dashboard') { // Sprint 19: kerncijfers op Start
+            [$org, $loc] = $this->location($request);
+
+            return JsonResponse::data($this->analytics->dashboard($org, $loc));
+        }
         if (!in_array($kind, self::REPORTS, true)) {
             throw HttpException::notFound();
         }
@@ -147,12 +152,12 @@ final class AnalyticsController
         $total['average_cents'] = $total['sale_count'] > 0 ? intdiv($total['sales_cents'] + intdiv($total['sale_count'], 2), $total['sale_count']) : 0;
         if ($request->query('format') === 'csv') {
             $eur = static fn (int $c): string => number_format($c / 100, 2, ',', '');
-            $lines = ['Vestiging;Tickets;Verkoop;Terugbetaald;Netto;Fooien'];
+            $lines = [['Vestiging', 'Tickets', 'Verkoop', 'Terugbetaald', 'Netto', 'Fooien']];
             foreach (array_merge($rows, [['name' => 'Totaal'] + $total]) as $r) {
-                $lines[] = implode(';', ['"' . str_replace('"', '""', (string) $r['name']) . '"', $r['sale_count'], $eur($r['sales_cents']), $eur($r['refunds_cents']), $eur($r['net_cents']), $eur($r['tips_cents'])]);
+                $lines[] = [(string) $r['name'], $r['sale_count'], $eur($r['sales_cents']), $eur($r['refunds_cents']), $eur($r['net_cents']), $eur($r['tips_cents'])];
             }
 
-            return self::csv(implode("\r\n", $lines) . "\r\n", "rapport-vestigingen-$from-$to.csv");
+            return self::csv(Csv::build($lines), "rapport-vestigingen-$from-$to.csv"); // Sprint 18 (B5)
         }
 
         return JsonResponse::data(['from' => $from, 'to' => $to, 'locations' => $rows, 'total' => $total]);

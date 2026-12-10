@@ -34,6 +34,11 @@ final class Request
         $this->headers = array_change_key_case($headers, CASE_LOWER);
     }
 
+    /** Sprint 18 (B1): grootste aanvraag (12 MB, zelfde als LimitRequestBody in public/.htaccess). */
+    public const MAX_BODY_BYTES = 12582912;
+
+    private bool $bodyTooLarge = false;
+
     public static function fromGlobals(string $basePath = ''): self
     {
         $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -57,14 +62,57 @@ final class Request
             }
         }
 
-        $raw = (string) file_get_contents('php://input');
-        $body = $_POST;
-        if ($raw !== '' && str_contains($headers['content-type'] ?? '', 'application/json')) {
+        // Te grote aanvragen niet inlezen: anders vult één aanvraag het geheugen van het PHP-proces.
+        $tooLarge = (int) ($headers['content-length'] ?? 0) > self::maxBodyBytes();
+        $raw = '';
+        if (!$tooLarge) {
+            $in = fopen('php://input', 'rb');
+            $raw = $in !== false ? (string) stream_get_contents($in, self::MAX_BODY_BYTES + 1) : '';
+            if ($in !== false) {
+                fclose($in);
+            }
+            $tooLarge = strlen($raw) > self::MAX_BODY_BYTES;
+        }
+        $body = $tooLarge ? [] : $_POST;
+        if ($tooLarge) {
+            $raw = '';
+        } elseif ($raw !== '' && str_contains($headers['content-type'] ?? '', 'application/json')) {
             $decoded = json_decode($raw, true);
             $body = is_array($decoded) ? $decoded : [];
         }
 
-        return new self($method, $path, $_GET, $body, $headers, $_COOKIE, $_SERVER, $raw);
+        $request = new self($method, $path, $_GET, $body, $headers, $_COOKIE, $_SERVER, $raw);
+        $request->bodyTooLarge = $tooLarge;
+
+        return $request;
+    }
+
+    /** Sprint 18: true als de aanvraag groter was dan maxBodyBytes() (dan is de inhoud leeg). */
+    public function bodyTooLarge(): bool
+    {
+        return $this->bodyTooLarge || (int) ($this->headers['content-length'] ?? 0) > self::maxBodyBytes();
+    }
+
+    /**
+     * Grootste aanvaarde aanvraag: 12 MB, of minder als PHP's post_max_size lager staat (PHP gooit
+     * een grotere inhoud dan stilzwijgend weg; beter meteen een duidelijke 413).
+     */
+    public static function maxBodyBytes(): int
+    {
+        $php = self::iniBytes((string) ini_get('post_max_size'));
+
+        return $php > 0 ? min(self::MAX_BODY_BYTES, $php) : self::MAX_BODY_BYTES;
+    }
+
+    /** "8M" → 8388608; 0 of leeg = geen limiet. */
+    public static function iniBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '' || !preg_match('/^(\d+)\s*([kmg]?)$/i', $value, $m)) {
+            return 0;
+        }
+
+        return (int) $m[1] * match (strtolower($m[2])) { 'g' => 1073741824, 'm' => 1048576, 'k' => 1024, default => 1 };
     }
 
     public static function normalizePath(string $path): string

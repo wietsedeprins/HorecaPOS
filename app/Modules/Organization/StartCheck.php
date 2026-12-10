@@ -20,6 +20,7 @@ final class StartCheck
         private OrganizationSettings $settings,
         private ArchiveService $archive,
         private ClockInterface $clock,
+        private ?\App\Modules\Auth\SecurityDigest $digest = null,
     ) {
     }
 
@@ -134,7 +135,15 @@ final class StartCheck
         // 11. Beveiligde verbinding (alleen ja/nee).
         $add('https', $https ? 'ok' : 'fail', 'Beveiligde verbinding (https)', $https ? 'In orde.' : 'Deze pagina is niet via https geopend.', null);
 
-        // 12. Proefgegevens.
+        // 12. Sprint 18 (B9): blokkades bij het aanmelden in de laatste 7 dagen.
+        if ($this->digest !== null) {
+            $locks = $this->digest->recentCount($org, $this->clock->now());
+            $add('security', $locks > 0 ? 'warn' : 'ok', 'Blokkades bij het aanmelden',
+                $locks > 0 ? $locks . ' blokkade(s) in de laatste 7 dagen (foute PIN of wachtwoord). Details in het auditlog; herken je ze niet, stel dan een nieuwe PIN of nieuw wachtwoord in.'
+                    : 'Geen in de laatste 7 dagen.', 'users');
+        }
+
+        // 13. Proefgegevens.
         $tickets = $q('SELECT COUNT(*) FROM POS_tickets WHERE organization_id = ? AND location_id = ?', [$org, $loc]);
         $add('data', 'ok', 'Gegevens in de kassa',
             $tickets === 0 ? 'Nog geen tickets: je start met een lege kassa.'

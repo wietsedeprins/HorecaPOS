@@ -7,11 +7,9 @@ namespace App\Modules\Auth;
 use App\Core\Config;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
-use App\Core\Http\ValidationException;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Organization\OrganizationRepository;
 use App\Modules\Users\UserRepository;
-use App\Modules\Users\UserService;
 use App\Services\Mail\MailQueue;
 use App\Services\Security\PasswordHasher;
 use App\Services\Security\RateLimiter;
@@ -63,9 +61,7 @@ final class PasswordReset
 
     public function reset(string $token, string $password): void
     {
-        if (mb_strlen($password) < UserService::MIN_PASSWORD_LENGTH) {
-            throw ValidationException::field('password', 'Minimaal ' . UserService::MIN_PASSWORD_LENGTH . ' tekens.');
-        }
+        \App\Services\Security\PasswordPolicy::assertStrong((string) $password); // Sprint 18: ook geen veelgebruikt wachtwoord
         $row = $this->tokens->consume('reset', $token);
         $user = $row !== null ? $this->users->findByEmail((string) $row['email']) : null;
         if ($user === null || (int) $user['id'] !== (int) $row['user_id'] || $user['status'] !== 'active') {

@@ -32,7 +32,7 @@ final class TerminalApiTest extends ApiTestCase
         $this->owner->json('POST', '/api/v1/floor/tables/bulk', ['floor_area_id' => $zaal, 'from' => 1, 'to' => 3]);
         $this->ids['t1'] = (int) $this->db->query("SELECT id FROM POS_tables WHERE location_id = ? AND name = '1'", [$this->o['location']])->fetchColumn();
         $this->ids['waiter'] = $this->createUser($org, $this->o['location'], 'waiter', 'Kelner', null, '4826');
-        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '5937');
+        $this->ids['manager'] = $this->createUser($org, $this->o['location'], 'manager', 'Manager', null, '593712');
     }
 
     private function device(string $name = 'Tablet', string $type = 'tablet'): TestClient
@@ -47,7 +47,7 @@ final class TerminalApiTest extends ApiTestCase
 
     private function as(TestClient $device, string $who): void
     {
-        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '5937'][$who]]);
+        $device->json('POST', '/api/v1/device/staff/login', ['user_id' => $this->ids[$who], 'pin' => ['waiter' => '4826', 'manager' => '593712'][$who]]);
         self::assertSame(200, $device->status(), "Aanmelden als $who");
     }
 

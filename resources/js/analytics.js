@@ -107,11 +107,12 @@
     }
 
     /** Sprint 17: alle vestigingen samen (omzet per vestiging en totaal). */
-    function loadAll(body) {
+    function loadAll(body, seq) {
         var r = range();
         var path = '/api/v1/analytics/locations?from=' + r.from + '&to=' + r.to;
         body.textContent = '';
         api.get(path).then(function (d) {
+            if (seq !== loadSeq) { return; }
             var bar = el('div', null, 'toolbar');
             bar.appendChild(link('CSV (Excel)', path + '&format=csv'));
             body.appendChild(bar);
@@ -128,22 +129,27 @@
                     return [l.name + (l.closed ? ' (gesloten)' : ''), l.sale_count, api.euro(l.sales_cents), api.euro(l.refunds_cents), api.euro(l.net_cents), api.euro(l.previous_net_cents)];
                 }).concat([['Totaal', d.total.sale_count, api.euro(d.total.sales_cents), api.euro(d.total.refunds_cents), api.euro(d.total.net_cents), '']]), [1, 2, 3, 4, 5]));
             body.appendChild(el('p', 'Kassa (X/Z), het journaal en het archief blijven per vestiging: kies daarvoor een vestiging.', 'muted small'));
-        }, function (e) { body.textContent = ''; fail(e); });
+        }, function (e) { if (seq === loadSeq) { body.textContent = ''; fail(e); } });
     }
 
+    // Sprint 19: alleen het antwoord op de laatste aanvraag tonen (anders kunnen twee
+    // snelle aanvragen na elkaar de tabel twee keer toevoegen).
+    var loadSeq = 0;
     function load() {
         var body = $('[data-bind="an-body"]');
-        if (state.location === 'all') { loadAll(body); return; }
+        var seq = ++loadSeq;
+        if (state.location === 'all') { loadAll(body, seq); return; }
         if (state.kind === 'export') { renderExport(body); return; }
         body.textContent = '';
         body.appendChild(el('p', 'Bezig met laden…', 'muted'));
         api.get(url('/api/v1/analytics/' + state.kind)).then(function (d) {
+            if (seq !== loadSeq) { return; }
             body.textContent = '';
             var bar = el('div', null, 'toolbar');
             bar.appendChild(link('CSV (Excel)', url('/api/v1/analytics/' + state.kind, '&format=csv')));
             body.appendChild(bar);
             ({ overview: overview, products: products, time: time, staff: staff, payments: payments, vat: vat })[state.kind](body, d);
-        }, function (e) { body.textContent = ''; fail(e); });
+        }, function (e) { if (seq === loadSeq) { body.textContent = ''; fail(e); } });
     }
 
     function overview(body, d) {
