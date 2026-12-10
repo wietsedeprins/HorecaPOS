@@ -270,6 +270,28 @@ final class Sprint21Test extends ApiTestCase
         self::assertSame(422, $pos->status());
     }
 
+    /** De kassa geeft ook online de regel-UUID mee: een offline afrekening vindt die regel later terug. */
+    public function testOnlineSendKeepsTheLineUuidOfTheDevice(): void
+    {
+        $this->setUpShop();
+        $pos = $this->device();
+        $this->as($pos, 'waiter');
+        $line = $this->line('pils', 2, 9999); // charged_unit_cents wordt online genegeerd
+        $view = $pos->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'], 'lines' => [$line]])['data'];
+        self::assertSame(201, $pos->status());
+        self::assertSame(666, $view['total_cents'], 'Online rekent de server de prijs.');
+        self::assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM POS_order_lines WHERE uuid = ?', [Uuid::toBinary($line['uuid'])])->fetchColumn());
+
+        // Dezelfde regel-UUID in een andere batch: netjes geweigerd, geen databankfout.
+        $body = $pos->json('POST', '/api/v1/pos/orders/' . Uuid::v7() . '/sends', ['batch_uuid' => Uuid::v7(), 'order' => ['order_type' => 'counter'], 'lines' => [$line]]);
+        self::assertSame(422, $pos->status());
+        self::assertArrayHasKey('lines.0.uuid', $body['error']['fields']);
+
+        // Afrekenen zonder internet op die (online verstuurde) regel, via de regel-UUID.
+        $r = $this->sync($pos, [$this->payOp([['line_uuid' => $line['uuid'], 'quantity' => 2]], [['method' => 'card', 'amount_cents' => 666]], 666, '2026-11-11T11:59:00Z')]);
+        self::assertSame('done', $r['results'][0]['status'], json_encode($r, JSON_THROW_ON_ERROR));
+    }
+
     public function testSyncNeedsAStaffSessionOnAPosDevice(): void
     {
         $this->setUpShop();

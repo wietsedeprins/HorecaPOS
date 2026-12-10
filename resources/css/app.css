@@ -898,3 +898,8 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .hw-badge-unsupported { background: var(--color-warn-bg); color: var(--color-warn); border-color: var(--color-warn); }
 .hw-badge-direct { background: var(--color-busy); color: var(--color-primary); border-color: var(--color-busy-line); }
 .sdp-url { width: 100%; font-family: ui-monospace, monospace; font-size: .85rem; }
+
+/* Sprint 21A: kassa zonder internet — melding bovenaan (offline.js). */
+.offline-banner { flex: none; padding: .5rem max(.75rem, env(safe-area-inset-left)); background: var(--color-ok-bg); color: var(--color-text); font-weight: 600; text-align: center; border-bottom: 1px solid var(--color-busy-line); }
+.offline-banner.is-offline { background: var(--color-warn-bg); color: var(--color-warn); border-bottom-color: var(--color-warn); }
+.offline-banner.is-error { background: #fee2e2; color: #7f1d1d; border-bottom-color: #b91c1c; }

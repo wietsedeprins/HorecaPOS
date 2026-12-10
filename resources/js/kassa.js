@@ -6,6 +6,8 @@
 
     var api = window.HorecaApi;
     var el = api.el;
+    // Sprint 21A: kassa zonder internet (offline.js); ontbreekt het, dan gewoon altijd online.
+    var offline = window.HorecaOffline || { active: function () { return false; }, offline: function () { return false; }, pending: function () { return 0; }, onChange: function () {} };
     var $ = function (s) { return document.querySelector(s); };
     var msg = $('[data-bind="message"]');
     var PHONE = window.matchMedia('(max-width: 760px)');
@@ -249,6 +251,12 @@
     }
 
     function lock() {
+        if (offline.offline()) {
+            api.message(msg, 'Vergrendelen kan niet zonder internet: daarna kan niemand zich aanmelden tot de verbinding terug is.');
+            api.buzz();
+            resetLockTimer();
+            return;
+        }
         clearTimeout(state.lockTimer);
         clearTimeout(state.termTimer);
         clearInterval(state.printerTimer);
@@ -261,6 +269,7 @@
         if (!state.info || !state.staff) { return; }
         clearTimeout(state.lockTimer);
         state.lockTimer = setTimeout(function () {
+            if (offline.offline()) { resetLockTimer(); return; } // Sprint 21A: zonder internet niet automatisch vergrendelen
             if (state.order && state.order.draft.length) {
                 // Niet stil weggooien: waarschuwen en nog één termijn wachten.
                 api.message(msg, 'Er staan nog niet-verstuurde regels open. Versturen of verwijderen; het toestel vergrendelt anders.');
@@ -427,7 +436,7 @@
 
     function openTable(t) {
         if (t.orders && t.orders.length > 1) { choosePart(t); return; }
-        if (t.order) { openExisting(t.order.uuid); return; }
+        if (t.order) { openExisting(t.order.uuid, t); return; }
         state.order = newOrderState({ order_type: 'table', table_id: t.id, tableName: t.name });
         showOrder();
     }
@@ -437,13 +446,27 @@
         showOrder();
     }
 
-    function openExisting(uuid) {
+    function openExisting(uuid, table) {
         api.get('/api/v1/pos/orders/' + uuid).then(function (view) {
             state.order = newOrderState({ order_type: view.order_type, table_id: view.table ? view.table.id : null });
             state.order.uuid = view.uuid;
             state.order.view = view;
             showOrder();
-        }, fail);
+        }, function (err) {
+            // Sprint 21A: zonder internet een rekening van een ander toestel: apart verder bestellen.
+            if (err && err.code === 'offline_unavailable' && table) {
+                openModal('Tafel ' + table.name, function (body) {
+                    body.appendChild(el('p', 'Deze rekening is niet op dit toestel bewaard en kan zonder internet niet geopend worden.'));
+                    body.appendChild(el('p', 'Je kunt wel een aparte rekening voor deze tafel beginnen. Bij het doorsturen komt ze als extra rekening op de tafel (bv. ' + table.name + 'B).', 'muted small'));
+                }, function () {
+                    state.order = newOrderState({ order_type: 'table', table_id: table.id, tableName: table.name });
+                    showOrder();
+                    return true;
+                }, 'Aparte rekening');
+                return;
+            }
+            fail(err);
+        });
     }
 
     function serviceMode() {
@@ -875,11 +898,16 @@
         var o = state.order;
         if (!o.draft.length) { return; }
         // Zelfde batch-UUID bij een nieuwe poging na een netwerkfout: de server maakt dan niets dubbel.
-        o.batch = o.batch || api.uuid();
+        // Sprint 21A: ook elke regel een vaste UUID (bij een nieuwe batch nieuwe), zodat een offline
+        // afrekening de regel terugvindt; charged_unit_cents = de prijs die de kassa toonde.
+        if (!o.batch) {
+            o.batch = api.uuid();
+            o.draft.forEach(function (d) { d.uuid = api.uuid(); });
+        }
         var payload = {
             batch_uuid: o.batch,
             lines: o.draft.map(function (d) {
-                return { variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course };
+                return { uuid: d.uuid, variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course, charged_unit_cents: d.unit_cents };
             })
         };
         if (!o.view) {
@@ -889,7 +917,7 @@
         $('[data-action="send"]').disabled = true;
         $('[data-action="order-bar-send"]').disabled = true;
         api.post('/api/v1/pos/orders/' + o.uuid + '/sends', payload).then(function (view) {
-            ok('Verstuurd: bestelling #' + view.number + '.');
+            ok(view.offline ? 'Bewaard zonder internet; wordt doorgestuurd zodra de verbinding terug is.' : 'Verstuurd: bestelling #' + view.number + '.');
             showFloor();
         }, function (err) {
             $('[data-action="send"]').disabled = false;
@@ -1637,7 +1665,7 @@
         var calc = computeCheckout();
         var c = state.checkout;
         if (method === 'cash') { toggleCash(); return; }
-        if (method === 'card' && hasTerminal() && !manual) { toggleTerminal(); return; }
+        if (method === 'card' && hasTerminal() && !manual && !offline.active()) { toggleTerminal(); return; }
         c.cashOpen = false;
         c.termOpen = false;
         var why;
@@ -1652,7 +1680,7 @@
                 tip = euroInput(0);
                 body.appendChild(labeled('Fooi (optioneel)', tip));
                 body.appendChild(el('p', 'Reken af op de betaalterminal en bevestig hier pas als de betaling gelukt is.', 'muted small'));
-                if (hasTerminal()) {
+                if (hasTerminal() && !offline.active()) {
                     // H9: manueel naast een gekoppelde terminal alleen met reden.
                     why = document.createElement('input');
                     why.maxLength = 30;
@@ -1934,13 +1962,13 @@
         showFloor();
         var methods = [];
         t.payments.forEach(function (p) { var m = p.from_balance ? 'Saldo lid' : receipt.methods[p.method]; if (methods.indexOf(m) === -1) { methods.push(m); } });
-        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + (t.tip_cents ? ' + fooi ' + api.euro(t.tip_cents) : '') + ' · ' + methods.join(' + ') + ' · ticket #' + t.number + (t.member_number ? ' · lid nr ' + t.member_number : '');
+        $('[data-bind="paid-amount"]').textContent = api.euro(t.paid_cents) + (t.tip_cents ? ' + fooi ' + api.euro(t.tip_cents) : '') + ' · ' + methods.join(' + ') + ' · ticket #' + t.number + (t.offline ? ' (voorlopig, zonder internet)' : '') + (t.member_number ? ' · lid nr ' + t.member_number : '');
         var change = t.payments.filter(function (p) { return p.method === 'cash' && p.change_cents; })[0];
         $('[data-bind="paid-change-box"]').hidden = !change;
         $('[data-bind="paid-change"]').textContent = change ? api.euro(change.change_cents) : '';
         var printed = !!(t.print && t.print.printed);
         $('[data-bind="paid-print"]').textContent = (printed ? 'Ticket wordt afgedrukt.' : '') + (t.print && t.print.drawer ? ' Lade gaat open.' : '');
-        $('[data-action="paid-print"]').hidden = printed || !hasPrinter();
+        $('[data-action="paid-print"]').hidden = printed || !hasPrinter() || !!t.offline;
         $('[data-bind="paid-hint"]').textContent = 'Sluit vanzelf…';
         $('[data-bind="paid"]').hidden = false;
         clearTimeout(state.paidTimer);
@@ -1979,6 +2007,7 @@
         wrap.appendChild(receipt.ticket(t));
         state.ticketPrinted = !!(t.print && t.print.printed);
         $('[data-action="ticket-print"]').textContent = state.ticketPrinted ? 'Kopie afdrukken' : 'Afdrukken';
+        $('[data-action="ticket-print"]').hidden = !!t.offline; // Sprint 21A: voorlopig ticket, printen via de server
         var refundable = t.type === 'sale' && t.lines.some(function (l) { return l.refunded_quantity < l.quantity; });
         $('[data-action="ticket-refund"]').hidden = !refundable;
     }
@@ -2454,6 +2483,15 @@
         if (state.mode === 'checkout' && state.checkout) { renderCheckout(); }
     };
     if (PHONE.addEventListener) { PHONE.addEventListener('change', onResize); } else if (PHONE.addListener) { PHONE.addListener(onResize); }
+
+    offline.onChange(function (d) {
+        if (d && d.synced) {
+            var c = d.synced;
+            var text = 'Offline verkopen doorgestuurd: ' + ((c.done || 0) + (c.flagged || 0)) + ' geboekt' + (c.flagged ? ' (' + c.flagged + ' met opmerking)' : '') + (c.rejected ? ', ' + c.rejected + ' niet geboekt — zie Beheer → Offline verkopen' : '') + '.';
+            if (c.rejected) { api.message(msg, text); } else { ok(text); }
+            if (state.mode === 'floor') { refreshFloor(true); }
+        }
+    });
 
     setupGestures();
     buildPad();

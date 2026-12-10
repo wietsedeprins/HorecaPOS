@@ -88,7 +88,22 @@ final class PagesController
 
     public function kassa(Request $request): Response
     {
-        return $this->page('pages/kassa', ['api.js', 'receipt.js', 'kassa.js'], 'pos-app');
+        // Sprint 21A: offline.js tussen api.js en kassa.js (bewaart gegevens, wachtrij zonder internet).
+        return $this->page('pages/kassa', ['api.js', 'offline.js', 'receipt.js', 'kassa.js'], 'pos-app');
+    }
+
+    /**
+     * Sprint 21A: service worker van de kassa. Via PHP en niet als statisch bestand: de CSP van het
+     * script geldt voor de worker zelf, en die van statische bestanden (default-src 'none') zou hem
+     * elke aanvraag verbieden. Hier geldt de gewone CSP van de app (alleen 'self').
+     */
+    public function serviceWorker(Request $request): Response
+    {
+        $file = dirname(__DIR__, 3) . '/resources/js/sw.js';
+        $response = new Response((string) file_get_contents($file), 200, ['Content-Type' => 'text/javascript; charset=UTF-8']);
+        $response->setHeader('Cache-Control', 'no-cache');
+
+        return $response;
     }
 
     /** @param list<string> $scripts */

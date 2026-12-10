@@ -246,6 +246,7 @@ final class OrderService
         $member = $order['is_member'] && $this->club->memberPricesEnabled($org);
         $out = [];
         $errors = [];
+        $seenUuids = [];
         foreach ($rawLines as $i => $raw) {
             $in = new Input(is_array($raw) ? $raw : []);
             $variantId = $in->int('variant_id', true, 1);
@@ -253,8 +254,9 @@ final class OrderService
             $modifierIds = $in->list('modifier_ids', false, 20) ?? [];
             $note = $in->string('note', false, 120);
             $course = $in->int('course', false, 1, 9);
-            // Sprint 21A: offline geeft het toestel de regel-UUID (voor de afrekening) en de prijs zoals aangerekend.
-            $lineUuid = $offline !== null ? $in->string('uuid', true, 36) : null;
+            // Sprint 21A: het toestel geeft de regel-UUID (ook online, zodat een offline afrekening de
+            // regel terugvindt) en offline de prijs zoals aangerekend (online genegeerd: de server rekent).
+            $lineUuid = $in->string('uuid', $offline !== null, 36);
             $charged = $offline !== null ? $in->int('charged_unit_cents', true, 0, 10_000_000) : null;
             try {
                 $in->validate();
@@ -267,6 +269,14 @@ final class OrderService
             if ($lineUuid !== null && !Uuid::isValid($lineUuid)) {
                 $errors["lines.$i.uuid"] = 'Ongeldige UUID.';
                 continue;
+            }
+            if ($lineUuid !== null) {
+                $lineUuid = strtolower($lineUuid);
+                if (isset($seenUuids[$lineUuid]) || $this->db->query('SELECT 1 FROM POS_order_lines WHERE uuid = ?', [Uuid::toBinary($lineUuid)])->fetchColumn() !== false) {
+                    $errors["lines.$i.uuid"] = 'Deze regel bestaat al.';
+                    continue;
+                }
+                $seenUuids[$lineUuid] = true;
             }
             $v = $this->orders->variantForSale($org, (int) $variantId, $device['location_id'], $event['id'] ?? null);
             if ($v === null) {
