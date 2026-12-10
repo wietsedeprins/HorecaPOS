@@ -272,6 +272,29 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
 - Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
   van.
 
+## Back-ups, bewaking en handleiding (Sprint 20)
+
+- **Back-upbestanden** bevatten de hele database: wachtwoord-hashes, versleutelde
+  tweestapsgeheimen en betaalsleutels (zonder `APP_KEY` onleesbaar), persoonsgegevens en de
+  kassageschiedenis.
+  - Opslag in `storage/backups/` (buiten `public/`, plus `.htaccess` "Require all denied").
+  - Downloaden alleen als platformbeheerder (aangemeld met tweestapsverificatie); de id moet
+    bestaan en de bestandsnaam wordt opnieuw gecontroleerd (`horecapos-backup-JJJJMMDD-UUMMSS-xxxxxx.sql.gz`,
+    6 hexadecimale tekens, binnen de map; alleen status `done` en niet opgeruimd); elke download staat in het platform-auditlog. Starten en stappen met
+    CSRF-token.
+  - `.env` zit er bewust niet in: bewaar `APP_KEY` apart.
+  - Bewaartermijn: 7 + 4 weken; oudere bestanden worden gewist.
+- **Bewaking**: `POS_error_events` bewaart geen foutboodschap, invoer, e-mailadres of
+  gebruikers-id; de route wordt genormaliseerd (getallen, lange codes, querystring weg). De
+  e-mail bevat alleen soort, plaats en referentie. Details staan alleen in `storage/logs`.
+- **Afbeeldingen in de hulp**: alleen een volledige regel `![tekst](img/naam.jpg|png|webp)` met
+  een naam uit kleine letters, cijfers en streepjes; geen `..`, `/`, schema of externe adressen;
+  alt-tekst ge-escaped. Alleen in hulpartikels, niet in de juridische teksten. De CSP blijft
+  ongewijzigd (`img-src 'self'`).
+- `tools/handleiding/schermafdrukken.js` maakt gegevens aan en weigert te starten op een
+  installatie met een catalogus of ingestelde tweestapsverificatie; wachtwoorden alleen via
+  omgevingsvariabelen. Nooit tegen productie gebruiken.
+
 ## Beheer v2 en dagtabel (Sprint 19)
 
 - Geen nieuwe aanvalsoppervlakte buiten `GET /api/v1/analytics/dashboard`: aangemeld, recht

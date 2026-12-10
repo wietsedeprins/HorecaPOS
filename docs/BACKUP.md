@@ -26,6 +26,8 @@
 - **Download**: alleen voor platformbeheerders (met tweestapsverificatie), via
   `/platform` → **Bewaking en back-ups** → *Downloaden*. Elke download staat in het
   platform-auditlog (`platform.backup_downloaded`).
+- **Zonder platformbeheerder**: de bestanden staan ook in `storage/backups/` op de server. Je
+  kunt ze met Cyberduck naar je computer kopiëren.
 - **Met de hand**: dezelfde pagina, knop **Nu back-up maken**. Het scherm zet de stappen na
   elkaar en toont "tabel X van Y".
 
@@ -76,8 +78,14 @@ andere plaats (bv. een versleutelde map of USB-stick). Het bestand bevat persoon
   (aanhalingstekens, regeleinden, backslashes, emoji) en meer dan 1 000 rijen over meerdere
   stappen; slot tegen gelijktijdige stappen; vastgelopen back-up; wanneer automatisch; opruimen;
   download alleen voor platformbeheer met audit; padcontrole.
-- Met de hand op een kopie van het live-schema met een jaar testgegevens (781 840 rijen):
-  21 stappen, traagste 1,1 s, 19,2 MB gzip. `gunzip -t` was in orde, en terugzetten in een lege
-  database gaf alle tabellen identiek.
+- Met de hand op een kopie van het live-schema met een jaar testgegevens, na de update naar
+  Sprint 20 (10 december 2026, 781 841 rijen, 85 tabellen):
+  - 20 stappen, traagste 0,63 s, samen 5,6 s, piekgeheugen 27 MB, 18,3 MB gzip;
+  - terugzetten in een lege database (`gunzip -c … | mysql`, 10 s): schema en gegevens van alle
+    84 tabellen identiek (aantal rijen + controlesom per tabel); `POS_backups` leeg, zoals
+    bedoeld.
+  - Na de update startte de automatische back-up vanzelf en liep hij stukje per stukje mee met
+    de aanvragen van de browsertest; `scripts/cron.php` maakte hem af (805 464 rijen, 18,5 MB).
+  - Een eerdere meting tijdens het bouwen gaf 21 stappen, traagste 1,1 s, 19,2 MB.
 - **Niet getest**: terugzetten via phpMyAdmin bij one.com zelf (uploadlimiet, tijdslimiet van de
   import). Doe dit één keer op een lege testdatabase bij one.com voor je erop rekent.

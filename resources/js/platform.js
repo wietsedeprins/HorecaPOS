@@ -243,7 +243,7 @@
         box.appendChild(el('p', d.recipients > 0 ? 'Meldingen gaan per e-mail naar ' + d.recipients + ' adres(sen) (platformbeheerders en MONITOR_EMAIL).' : '✘ Niemand krijgt meldingen: er is geen actieve platformbeheerder en geen MONITOR_EMAIL.', 'small'));
         box.appendChild(el('h3', 'Achtergrondtaken'));
         box.appendChild(table(['Taak', 'Laatst gelopen', 'Elke'], d.tasks.map(function (t) {
-            return [t.task, when(t.last_run_at), t.interval_seconds >= 3600 ? Math.round(t.interval_seconds / 3600) + ' u' : Math.round(t.interval_seconds / 60) + ' min'];
+            return [t.task, t.last_run_at ? when(t.last_run_at) : 'nog niet', t.interval_seconds >= 3600 ? Math.round(t.interval_seconds / 3600) + ' u' : Math.round(t.interval_seconds / 60) + ' min'];
         })));
         box.appendChild(el('h3', 'Fouten (' + d.errors_24h + ' in de laatste 24 uur)'));
         box.appendChild(el('p', 'Alleen soort, plaats in de code en route worden bewaard; nooit de foutboodschap, gegevens of persoonsgegevens. Zoek de referentie op in storage/logs voor details.', 'muted small'));

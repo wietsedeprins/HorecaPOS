@@ -41,6 +41,7 @@ product (SaaS) voor meerdere organisaties.
 | 17 *(afgerond; update-kit klaar, nog niet live)* | Meerdere vestigingen per organisatie: toevoegen, sluiten, personeel en toestellen per vestiging, rapport over alle vestigingen; toeslag per extra vestiging in het abonnement | Eén eigenaar, meerdere zaken |
 | 18 *(afgerond; update-kit klaar, nog niet live)* | Snelheid en verharding na de audits van december 2026: afrekenen en keukenscherm snel ook na jaren, cache en compressie, minder aanvragen van toestellen, archief-ZIP, limiet op aanvraaggrootte, QR-limiet per tafel, oplopende PIN-blokkade, melding bij verdachte activiteit | Blijft snel en moeilijk te misbruiken |
 | 19 *(afgerond; update-kit klaar, nog niet live)* | Beheer v2 (zijbalk, dashboard op Start), dagtabel voor snelle rapporten, één update-kit van Sprint 9 + Live naar 19 (getest op het live-schema met een jaar gegevens) | Professionele uitstraling; in één keer up-to-date |
+| 20 *(afgerond; update-kit klaar, nog niet live)* | Automatische back-up in stappen met download in platformbeheer, bewaking met e-mail, uitgebreide handleiding (beheer, kassa, bediening) met schermafdrukken en PDF, testlijst Epson, één update-kit van Sprint 9 + Live naar 20 | Gegevens veilig; iedereen weet hoe het werkt |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;

@@ -247,6 +247,25 @@ Ontwerpprincipes voor volgende sprints:
 - In export/verwijderen per organisatie (`OrganizationData`) en in de nulstelling van
   proefgegevens. De tabel mag altijd leeggemaakt worden: hij vult zich opnieuw.
 
+### Sprint 20: back-ups en bewaking
+
+- `POS_backups`: één rij per back-up: `status` (`running`, `done`, `failed`), `trigger_type`
+  (`auto`, `manual`), `platform_user_id`, `file_name` (uniek), `state` (JSON met tabellenlijst,
+  huidige tabel en laatste sleutel zolang hij loopt), `table_count`, `row_count`, `size_bytes`,
+  `sha256`, `error_code`, `started_at`, `updated_at`, `finished_at`, `removed_at` (bestand
+  opgeruimd). Het bestand zelf staat in `storage/backups/`.
+- De back-up leest elke tabel `POS_…` in stukken van 1 000 rijen in volgorde van de primaire
+  sleutel (keyset, ook samengestelde sleutels via `(a, b) > (?, ?)`, nooit `OFFSET`). Een tabel
+  zonder primaire sleutel doet de back-up mislukken (alle tabellen `POS_…` hebben er een).
+  `POS_backups` zelf: alleen de structuur.
+- `POS_error_events`: per `fingerprint` (sha1 van soort, klasse, bestand:regel en route) de
+  tellers `occurrences` en `notified_count`, `first_seen_at`, `last_seen_at` en de laatste
+  referentie. Geen foutboodschap, invoer of gebruikers-id.
+- Beide tabellen horen bij het platform, niet bij een organisatie: ze zitten niet in de export
+  of het verwijderen per organisatie.
+- Markeringen in `POS_task_runs`: `backup`, `monitor.digest` en `monitor.backup_alert` (laatste
+  back-upmelding, hoogstens één per dag).
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

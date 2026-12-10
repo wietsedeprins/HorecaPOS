@@ -89,6 +89,51 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 20 (back-up, bewaking, handleiding)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **312 tests, 19 354 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **312 tests, 19 354 controles: OK** |
+| `Sprint20Test` (12): back-up in stappen → tabellen kapot → terugzetten → identiek (aantal + `CHECKSUM TABLE`, lastige tekst, > 1 000 rijen over meerdere stappen); geldige gzip; slot tegen gelijktijdige stappen; wanneer automatisch (nacht, na Z, > 30 u, niet binnen het uur na een mislukte); opruimen 7 + 4 weken; vervalste bestandsnaam geweigerd; platform: zonder aanmelding/CSRF geweigerd, audit, downloadheaders, bestand blijft na download; bewaking: alle taken in het overzicht, fouten zonder boodschap, route genormaliseerd, ErrorHandler meldt, e-mail één keer (en opnieuw bij nieuwe fouten), geen ontvangers = niets als verstuurd gemarkeerd | OK |
+| `LegalTextTest`: afbeeldingen alleen met `imageBase` en uit de eigen map (geen `..`, `https://`, `.svg`, hoofdletters, `/img`, attribuutinjectie); alt ge-escaped; ★ en Å heel | OK |
+| `SiteTest`: 16 hulpartikels; elke afbeelding waar een artikel naar verwijst bestaat (56); de drie handleidingen tonen figuren, geen ruwe `![` | OK |
+| `UpgradePathTest`: Sprint 19 → 20 (37 migraties, nieuwe tabellen leeg) | OK |
+| Playwright e2e `s20-platform.js`: platform → Bewaking → **Nu back-up maken** → klaar → **Downloaden** (geldige `.sql.gz` met tabellen en gegevens); bewaking toont back-up en taken; geen horizontale scroll op 390 px; alle 56 afbeeldingen van de handleidingen laden | **OK** (op een kleine database is de back-up in één stap klaar; "tabel X van Y" kwam daarom niet in beeld, wel in de test met een jaar gegevens via de service) |
+| Playwright e2e Sprint 18 en Sprint 17 (regressie) | **OK** |
+| Schermafdrukken (`tools/handleiding/schermafdrukken.js`) in een verse demovereniging: kassa (tablet), bediening (gsm), Beheer | Geen JS-fouten; alle 56 afdrukken bekeken |
+| PDF (`tools/handleiding/pdf.js`) | 37 bladzijden, 3,5 MB, alle afbeeldingen ingebed, bekeken |
+
+### Update in één keer (Sprint 9 + Live → 20) en back-up met een jaar gegevens
+
+Zelfde kopie van het live-schema als in Sprint 19 (26 migraties, 36 500 tickets).
+
+| Controle | Resultaat |
+|---|---|
+| Import `20-migraties-10-tot-20.sql` | OK, 1,4 s, 37 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals bedoeld) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** (36 500 tickets, netto gelijk, Abonnement gratis, printers, nieuwe PIN van 6) |
+| Automatische back-up na de update | startte vanzelf tijdens de browsertest en liep mee met de aanvragen; `scripts/cron.php` maakte hem af: 805 464 rijen, 18,5 MB |
+| Back-up met de hand (service) | 20 stappen, traagste 0,63 s, samen 5,6 s, piekgeheugen 27 MB, 18,3 MB gzip |
+| Terugzetten in een lege database (`gunzip -c | mysql`, 10 s) | schema en gegevens van alle 84 tabellen **identiek**; `POS_backups` leeg zoals bedoeld |
+
+Gevonden en opgelost tijdens het testen:
+- Bewaking toonde op een verse installatie een lege takenlijst (taken die nog nooit liepen
+  stonden er niet in): nu alle taken, met "nog niet".
+- Hulpartikels: `\R` zonder `u`-vlag splitste regels op byte 0x85 en verminkte ★ en Å.
+- PDF: afbeeldingen laadden niet buiten de eigen oorsprong (CORP); nu ingebed.
+- Tijdens het bouwen werd `app/Core/Http/FileResponse.php` per ongeluk overschreven (3 tests
+  faalden); teruggezet uit git. De back-updownload gebruikt de bestaande klasse met
+  `deleteAfter = false` en een test controleert dat het bestand blijft bestaan.
+
+**Niet getest**: one.com zelf (phpMyAdmin-import van een back-up, upload- en tijdslimiet, Apache),
+de echte databank van Café De Hoek, e-mail via SMTP van one.com, een echte Epson-printer
+(`docs/EPSON-TESTLIJST.md`), de bewakingsmail in een echte mailbox (alleen de mailwachtrij in
+tests).
+
 ## Resultaten Sprint 19 (Beheer v2, dagtabel, update in één keer)
 
 Uitgevoerd op 2026-12-10.

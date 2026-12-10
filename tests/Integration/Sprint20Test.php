@@ -296,6 +296,9 @@ final class Sprint20Test extends ApiTestCase
         $mon = $p->json('GET', '/api/v1/platform/monitor')['data'];
         self::assertNull($mon['backup']['problem']);
         self::assertSame(1, $mon['recipients']);
+        // Alle bekende taken staan erin, ook die nog nooit liepen.
+        self::assertSame(array_keys(\App\Services\Tasks\TaskRunner::TASKS), array_column($mon['tasks'], 'task'));
+        self::assertContains(null, array_column($mon['tasks'], 'last_run_at'));
     }
 
     public function testErrorsAreRecordedWithoutMessagesAndRoutesNormalized(): void
@@ -344,6 +347,21 @@ final class Sprint20Test extends ApiTestCase
         self::assertSame('LogicException', $row['exception_class']);
         self::assertSame('/api/v1/test-kapot/{n}', $row['route']);
         self::assertStringContainsString((string) $row['last_reference'], $response->content());
+    }
+
+    public function testDigestWithoutRecipientsKeepsErrorsForLater(): void
+    {
+        // Geen platformbeheerder en geen MONITOR_EMAIL: niets versturen, maar ook niets als gemeld
+        // markeren. Komt er later een ontvanger, dan krijgt die de fout alsnog.
+        $this->bootstrapOrganization();
+        $m = $this->monitor();
+        $m->record(new \RuntimeException('x'), 'task', null, 'backup', null);
+        self::assertSame(0, $m->digest());
+        self::assertSame([], $this->mailer->sent);
+        self::assertSame(0, (int) $this->db->query('SELECT notified_count FROM POS_error_events')->fetchColumn());
+        $this->appConfig = ['app.monitor_email' => 'beheer@example.test'];
+        self::assertSame(1, $this->monitor()->digest());
+        self::assertSame(['beheer@example.test'], array_column($this->mailer->sent, 'to'));
     }
 
     public function testDigestMailsNewErrorsOnceAndBackupProblemOncePerDay(): void

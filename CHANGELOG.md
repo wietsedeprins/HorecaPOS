@@ -5,6 +5,42 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 20: automatische back-up, bewaking, handleiding
+- **Automatische back-up (A)**:
+  - migratie `2026_12_11_000001`: `POS_backups`;
+  - taak `backup` (elke minuut bekeken): 's nachts (2–7 u) of na een Z-rapport, en altijd als
+    de laatste geslaagde back-up ouder is dan 30 uur; na een mislukte pas na een uur opnieuw;
+  - in stappen van ± 1 s naar één `.sql.gz` in `storage/backups/` (met `.htaccess`
+    "Require all denied"); `GET_LOCK` tegen gelijktijdige stappen; `scripts/cron.php` maakt een
+    lopende back-up meteen af;
+  - bewaren: de laatste 7 en één per week voor 4 weken;
+  - platformbeheer → **Bewaking en back-ups**: lijst, **Nu back-up maken** (toont "tabel X van
+    Y"), downloaden (in het platform-auditlog);
+  - startcontrole lancering: automatische back-up gelukt in de laatste 30 uur; "back-up
+    gecontroleerd" is 90 dagen geldig;
+  - `docs/BACKUP.md`: wat erin zit, bewaren, terugzetten met phpMyAdmin.
+- **Bewaking (B)**:
+  - `POS_error_events`: onverwachte fouten (500) en mislukte taken, gegroepeerd per plaats in de
+    code, **zonder** foutboodschap, invoer of persoonsgegevens; routes met getallen en codes
+    vervangen;
+  - taak `monitor.digest` (elk uur): e-mail naar de platformbeheerders en `MONITOR_EMAIL` bij
+    nieuwe fouten en als de back-up mislukt of te oud is (hoogstens één per dag);
+  - overzicht in platformbeheer: toestand, ontvangers, alle achtergrondtaken (ook die nog nooit
+    liepen) en fouten.
+- **Handleiding (D)**:
+  - drie nieuwe hulpartikels met 56 schermafdrukken: *Handleiding beheer*, *Handleiding kassa*
+    (toog) en *Handleiding bediening* (gsm), gemaakt in een demovereniging;
+  - hulpartikels tonen afbeeldingen alleen uit `resources/help/img/` (strikte bestandsnaam, geen
+    paden of externe adressen), met bijschrift; afdrukbaar;
+  - `tools/handleiding/`: schermafdrukken en PDF opnieuw maken (alleen op een verse
+    demo-installatie);
+  - PDF `HorecaPOS-handleiding.pdf` (37 bladzijden) in de update-kit.
+- **Epson-testlijst (C)**: `docs/EPSON-TESTLIJST.md`, om printen zonder pc op een echte
+  printer na te gaan.
+- **Update in één keer**: kit `installatiekit/sprint-20` met `20-migraties-10-tot-20.sql` en
+  `docs/UPDATE-SPRINT-20.md` (Sprint 9 + Live → 20).
+- Opgelost: in hulpartikels werden tekens als ★ en Å verminkt (regels splitsen op byte 0x85).
+
 ### Sprint 19: Beheer v2, dagtabel, update in één keer
 - Keuze uitbater: variant B (donkergroene zijbalk) uit `docs/mockups/beheer-v2.html`; de
   prijszetting (voorstel B) wacht nog.

@@ -88,11 +88,14 @@ class ErrorMonitor
             $e['occurrences'] = (int) $e['occurrences'];
         }
         unset($e);
+        // Alle bekende taken, ook die nog nooit liepen (verse installatie): last_run_at = null.
+        $runs = [];
+        foreach ($this->db->query('SELECT task, last_run_at, locked_until FROM POS_task_runs')->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            $runs[$t['task']] = $t;
+        }
         $tasks = [];
-        foreach ($this->db->query('SELECT task, last_run_at, locked_until FROM POS_task_runs ORDER BY task')->fetchAll(PDO::FETCH_ASSOC) as $t) {
-            if (array_key_exists($t['task'], \App\Services\Tasks\TaskRunner::TASKS)) {
-                $tasks[] = $t + ['interval_seconds' => \App\Services\Tasks\TaskRunner::TASKS[$t['task']]];
-            }
+        foreach (\App\Services\Tasks\TaskRunner::TASKS as $task => $interval) {
+            $tasks[] = ['task' => $task, 'last_run_at' => $runs[$task]['last_run_at'] ?? null, 'locked_until' => $runs[$task]['locked_until'] ?? null, 'interval_seconds' => $interval];
         }
         $last = $this->backups->lastSuccessful();
         $failed = $this->db->query("SELECT started_at, error_code FROM POS_backups WHERE status = 'failed' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
