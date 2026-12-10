@@ -5,6 +5,105 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 21B: kassa zonder internet, deel 2
+- **Wisselen met PIN zonder internet** (keuze 1b):
+  - wie zich met internet op een kassa, tablet of handheld aanmeldt (niet eigenaar of manager),
+    kan daarna nog **24 uur** op **dat toestel** zonder internet aanmelden (nooit langer dan de
+    einddatum van een vrijwilliger);
+  - het toestel bewaart een afgeleide van de PIN (PBKDF2-SHA-256, 100 000 rondes, eigen zout),
+    nooit de PIN zelf; 5 foute pogingen zonder internet = wachten op internet;
+  - de server geeft per medewerker een kenmerk (`offline_tag`, HMAC van PIN-hash,
+    sessieversie, einddatum en toestel): nieuwe PIN, gedeactiveerd of andere rol = de kassa wist
+    die gegevens bij de volgende verbinding;
+  - zonder internet staan wie niet mag aanmelden grijs; vergrendelen (ook automatisch) kan als
+    iemand terug kan aanmelden;
+  - internet terug na een wissel zonder internet: de kassa vergrendelt ook op de server en vraagt
+    opnieuw aan te melden, zodat niets op naam van de vorige medewerker gebeurt;
+  - doorgestuurde handelingen vermelden `offline_login`; audit `auth.pin.offline` per medewerker;
+    een eigenaar of manager die toch zo binnenkwam: markering `permission`.
+- **Roep af** (keuze 4): na een bestelling zonder internet toont de kassa per keuken/bar wat er
+  mondeling moet doorgegeven worden.
+- **Dagafsluiting waarschuwt** (keuze 3):
+  - elke aanvraag van de kassa vermeldt hoeveel er nog te versturen is (kop `X-Offline-Pending`);
+    migratie `2026_12_13_000001`: `POS_devices.offline_pending`, `offline_pending_since`;
+  - het X-rapport toont toestellen met wachtende verkopen of die de laatste 6 uur gebruikt werden
+    maar al 3 minuten niets lieten horen; het Z-rapport vraagt dan een bevestiging
+    (`confirm_offline`, anders 409 `offline_pending`).
+- Hulpartikels *Storing* en *Handleiding kassa*, `docs/TERUGVALPLAN.md` bijgewerkt.
+- **Update in één keer**: kit `installatiekit/sprint-21b` met `21b-migraties-10-tot-21b.sql` en
+  `docs/UPDATE-SPRINT-21B.md` (Sprint 9 + Live → 21B, 39 migraties).
+
+### Sprint 21A: kassa zonder internet
+- Keuzes uitbater: (1b) offline PIN-wissel alleen voor wie de laatste 24 u op dit toestel
+  aanmeldde, niet voor eigenaar/manager (komt in 21B); (2) offline afrekenen met cash en kaart
+  (manueel); (3) Z waarschuwt bij wachtende offline verkopen, late verkopen gaan naar de volgende
+  dag; (4) keuken: wat binnen 15 min doorkomt gaat naar de keuken, ouder wordt als geserveerd
+  geboekt; (5) in twee delen (21A, 21B).
+- **Kassa opent zonder internet**: service worker (`/kassa-sw`, via een PHP-route zodat de
+  strikte CSP van statische bestanden blijft) bewaart de kassapagina en de scripts; netwerk
+  eerst, na 4 s de bewaarde versie. Catalogus, zaalplan, favorieten en open bestellingen worden
+  per toestel in IndexedDB bewaard.
+- **Bestellen en afrekenen zonder internet**: een oranje balk "Geen internet"; bestellen op
+  tafels en aan de toog; afrekenen met **cash** (afgerond op 5 cent) of **kaart (manueel)**; een
+  voorlopig ticketnummer per toestel (`T<toestel>-0001`); geen korting, drankkaart, terminal of
+  afdrukken zolang het offline is. Herladen zonder internet verliest niets.
+- **Doorsturen**: als het internet terug is, stuurt de kassa alles in volgorde door
+  (`POST /api/v1/pos/offline`, 50 per keer, elke 15 s geprobeerd). Elke handeling telt één keer
+  (`batch_uuid`, `ticket_uuid`, regel-`uuid`), ook bij opnieuw versturen.
+- **Conflicten** worden niet geweigerd maar geboekt en gemarkeerd: prijs gewijzigd, product niet
+  meer beschikbaar, tafel intussen bezet (wordt een extra rekening A–D op die tafel), bestelling
+  intussen gesloten of samengevoegd, dubbel betaald, laat (na het Z-rapport: volgende
+  bedrijfsdag), geen lade open, klok van het toestel fout, medewerker inactief, bedrag anders.
+  Wat echt niet kan (onbekende medewerker, ongeldige gegevens) wordt bewaard als "niet geboekt".
+- Ticket krijgt `offline_ref` (voorlopig nummer) en `sold_at` (echt tijdstip); het dagboek
+  (hash-keten) blijft sluitend.
+- **Beheer → Cijfers → Offline verkopen**: lijst van gemarkeerde en niet geboekte verkopen met
+  uitleg in gewone taal, per vestiging; **Nagekeken** met een notitie (recht Dagafsluiting,
+  in de audit-log). `GET /api/v1/offline-issues`, `POST /api/v1/offline-issues/{id}/resolve`.
+- Migratie `2026_12_12_000001_offline_sales`: `POS_tickets.offline_ref/sold_at/offline_flags`,
+  nieuwe tabel `POS_offline_issues` (ook in export, verwijderen en nulstelling).
+- Online stuurt de kassa nu ook de `uuid` van elke regel mee; dezelfde regel twee keer geeft
+  422.
+- Hulpartikel *Storing*: "Internet of wifi weg" herschreven; `docs/TERUGVALPLAN.md` bijgewerkt.
+- **Update in één keer**: kit `installatiekit/sprint-21a` met `21a-migraties-10-tot-21a.sql` en
+  `docs/UPDATE-SPRINT-21A.md` (Sprint 9 + Live → 21A, 38 migraties).
+
+### Sprint 20: automatische back-up, bewaking, handleiding
+- **Automatische back-up (A)**:
+  - migratie `2026_12_11_000001`: `POS_backups`;
+  - taak `backup` (elke minuut bekeken): 's nachts (2–7 u) of na een Z-rapport, en altijd als
+    de laatste geslaagde back-up ouder is dan 30 uur; na een mislukte pas na een uur opnieuw;
+  - in stappen van ± 1 s naar één `.sql.gz` in `storage/backups/` (met `.htaccess`
+    "Require all denied"); `GET_LOCK` tegen gelijktijdige stappen; `scripts/cron.php` maakt een
+    lopende back-up meteen af;
+  - bewaren: de laatste 7 en één per week voor 4 weken;
+  - platformbeheer → **Bewaking en back-ups**: lijst, **Nu back-up maken** (toont "tabel X van
+    Y"), downloaden (in het platform-auditlog);
+  - startcontrole lancering: automatische back-up gelukt in de laatste 30 uur; "back-up
+    gecontroleerd" is 90 dagen geldig;
+  - `docs/BACKUP.md`: wat erin zit, bewaren, terugzetten met phpMyAdmin.
+- **Bewaking (B)**:
+  - `POS_error_events`: onverwachte fouten (500) en mislukte taken, gegroepeerd per plaats in de
+    code, **zonder** foutboodschap, invoer of persoonsgegevens; routes met getallen en codes
+    vervangen;
+  - taak `monitor.digest` (elk uur): e-mail naar de platformbeheerders en `MONITOR_EMAIL` bij
+    nieuwe fouten en als de back-up mislukt of te oud is (hoogstens één per dag);
+  - overzicht in platformbeheer: toestand, ontvangers, alle achtergrondtaken (ook die nog nooit
+    liepen) en fouten.
+- **Handleiding (D)**:
+  - drie nieuwe hulpartikels met 56 schermafdrukken: *Handleiding beheer*, *Handleiding kassa*
+    (toog) en *Handleiding bediening* (gsm), gemaakt in een demovereniging;
+  - hulpartikels tonen afbeeldingen alleen uit `resources/help/img/` (strikte bestandsnaam, geen
+    paden of externe adressen), met bijschrift; afdrukbaar;
+  - `tools/handleiding/`: schermafdrukken en PDF opnieuw maken (alleen op een verse
+    demo-installatie);
+  - PDF `HorecaPOS-handleiding.pdf` (37 bladzijden) in de update-kit.
+- **Epson-testlijst (C)**: `docs/EPSON-TESTLIJST.md`, om printen zonder pc op een echte
+  printer na te gaan.
+- **Update in één keer**: kit `installatiekit/sprint-20` met `20-migraties-10-tot-20.sql` en
+  `docs/UPDATE-SPRINT-20.md` (Sprint 9 + Live → 20).
+- Opgelost: in hulpartikels werden tekens als ★ en Å verminkt (regels splitsen op byte 0x85).
+
 ### Sprint 19: Beheer v2, dagtabel, update in één keer
 - Keuze uitbater: variant B (donkergroene zijbalk) uit `docs/mockups/beheer-v2.html`; de
   prijszetting (voorstel B) wacht nog.

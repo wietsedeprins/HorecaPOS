@@ -40,11 +40,13 @@ final class TicketRepository
     {
         $this->db->query(
             'INSERT INTO POS_tickets (uuid, organization_id, location_id, business_date, ticket_type, number, refund_of_ticket_id, gross_cents, discount_cents, total_cents,
-                    rounding_cents, tip_cents, reason, approved_by_user_id, cash_session_id, issued_by_user_id, issued_by_device_id, issued_at, journal_seq, fiscal_mode, vat_regime, event_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    rounding_cents, tip_cents, reason, approved_by_user_id, cash_session_id, issued_by_user_id, issued_by_device_id, issued_at, journal_seq, fiscal_mode, vat_regime, event_id,
+                    offline_ref, sold_at, offline_flags)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$t['uuid'], $t['organization_id'], $t['location_id'], $t['business_date'], $t['ticket_type'], $t['number'], $t['refund_of_ticket_id'],
                 $t['gross_cents'], $t['discount_cents'], $t['total_cents'], $t['rounding_cents'], $t['tip_cents'], $t['reason'], $t['approved_by_user_id'],
-                $t['cash_session_id'], $t['issued_by_user_id'], $t['issued_by_device_id'], $this->now(), $t['journal_seq'], $t['fiscal_mode'], $t['vat_regime'] ?? null, $t['event_id'] ?? null],
+                $t['cash_session_id'], $t['issued_by_user_id'], $t['issued_by_device_id'], $this->now(), $t['journal_seq'], $t['fiscal_mode'], $t['vat_regime'] ?? null, $t['event_id'] ?? null,
+                $t['offline_ref'] ?? null, $t['sold_at'] ?? null, $t['offline_flags'] ?? null],
         );
 
         return (int) $this->db->pdo()->lastInsertId();

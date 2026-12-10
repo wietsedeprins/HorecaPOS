@@ -22,6 +22,8 @@ final class PlatformController
         private \App\Core\Clock\ClockInterface $clock,
         private LaunchCheck $launch,
         private \App\Modules\Qr\DemoService $demo,
+        private \App\Services\Backup\BackupService $backups,
+        private \App\Services\Monitoring\ErrorMonitor $monitor,
     )
     {
     }
@@ -159,5 +161,50 @@ final class PlatformController
     public function audit(Request $request): JsonResponse
     {
         return JsonResponse::data(['entries' => $this->platform->auditLog()]);
+    }
+
+    /** Sprint 20: back-ups (lijst, laatste, lopende). */
+    public function backups(Request $request): JsonResponse
+    {
+        $running = $this->backups->running();
+
+        return JsonResponse::data(['backups' => $this->backups->list(), 'running' => $running !== null ? $this->backups->progress($running) : null,
+            'keep_latest' => \App\Services\Backup\BackupService::KEEP_LATEST, 'keep_weeks' => \App\Services\Backup\BackupService::KEEP_WEEKS]);
+    }
+
+    /** Nu een back-up maken; het scherm vraagt daarna stap na stap tot hij klaar is. */
+    public function backupStart(Request $request): JsonResponse
+    {
+        $user = $request->attribute('platform_user');
+        $id = $this->backups->start('manual', (int) $user['id']);
+        $this->audit->record((int) $user['id'], null, 'platform.backup_started', ['backup_id' => $id]);
+
+        return JsonResponse::data($this->backups->progress($id), 201);
+    }
+
+    public function backupStep(Request $request, string $id): JsonResponse
+    {
+        $this->backups->step((int) $id);
+
+        return JsonResponse::data($this->backups->progress((int) $id));
+    }
+
+    public function backupDownload(Request $request, string $id): Response
+    {
+        $path = $this->backups->fileFor((int) $id);
+        if ($path === null) {
+            throw \App\Core\Http\HttpException::notFound();
+        }
+        $user = $request->attribute('platform_user');
+        $this->audit->record((int) $user['id'], null, 'platform.backup_downloaded', ['backup_id' => (int) $id]);
+
+        // Nooit verwijderen na het versturen: dit is de back-up zelf.
+        return new \App\Core\Http\FileResponse($path, basename($path), 'application/gzip', false);
+    }
+
+    /** Sprint 20 (B): bewaking: recente fouten, taken, laatste back-up. */
+    public function monitor(Request $request): JsonResponse
+    {
+        return JsonResponse::data($this->monitor->overview());
     }
 }

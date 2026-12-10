@@ -58,6 +58,10 @@ final class Bootstrap
             $errorHandler->register();
         }
         $container->instance(ErrorHandler::class, $errorHandler);
+        // Sprint 20 (B): onverwachte fouten ook tellen in de databank (zonder foutboodschap).
+        $errorHandler->setReporter(static function (\Throwable $e, ?\App\Core\Http\Request $request, string $reference) use ($container): void {
+            $container->get(\App\Services\Monitoring\ErrorMonitor::class)->record($e, 'request', $request?->method(), $request?->path(), $reference);
+        });
 
         $container->set(Database::class, static function (Container $c): Database {
             $connections = (array) $c->get(Config::class)->get('database', []);

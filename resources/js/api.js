@@ -71,9 +71,17 @@
         if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
     }
 
+    /** Sprint 21B: koppen die bij elke aanvraag meegaan (bv. X-Offline-Pending van de kassa). */
+    var extraHeaders = {};
+
+    function withExtra(headers) {
+        Object.keys(extraHeaders).forEach(function (k) { if (extraHeaders[k] !== null && extraHeaders[k] !== undefined) { headers[k] = String(extraHeaders[k]); } });
+        return headers;
+    }
+
     function request(method, path, data, retried) {
         lastRequestAt = Date.now();
-        var headers = { Accept: 'application/json' };
+        var headers = withExtra({ Accept: 'application/json' });
         var ready = Promise.resolve();
         if (method !== 'GET') {
             headers['Content-Type'] = 'application/json';
@@ -114,7 +122,7 @@
     /** GET met ETag: {notModified: true} bij 304, anders {data, etag}. Bespaart de server bij polling. */
     function getConditional(path, etag) {
         lastRequestAt = Date.now();
-        var headers = { Accept: 'application/json' };
+        var headers = withExtra({ Accept: 'application/json' });
         if (etag) { headers['If-None-Match'] = etag; }
         return fetch(base + path, { headers: headers, credentials: 'same-origin', cache: 'no-store' }).then(function (res) {
             if (res.status === 304) { return { notModified: true, etag: etag }; }
@@ -240,6 +248,7 @@
         pref: pref,
         setPref: setPref,
         keepAwake: keepAwake,
-        buzz: buzz
+        buzz: buzz,
+        headers: extraHeaders
     };
 })();

@@ -32,6 +32,12 @@ return static function (Router $router): void {
     $router->post('/api/v1/platform/invoices/{id:\d+}/credit', [P::class, 'credit'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
     $router->get('/api/v1/platform/launch', [P::class, 'launch'], [WriteSession::class, PlatformUser::class]);
     $router->post('/api/v1/platform/launch/{action:test-mail|backup}', [P::class, 'launchAction'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
+    // Sprint 20: back-ups en bewaking.
+    $router->get('/api/v1/platform/backups', [P::class, 'backups'], [WriteSession::class, PlatformUser::class]);
+    $router->post('/api/v1/platform/backups', [P::class, 'backupStart'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
+    $router->post('/api/v1/platform/backups/{id:\d+}/step', [P::class, 'backupStep'], [WriteSession::class, CsrfMiddleware::class, PlatformUser::class]);
+    $router->get('/api/v1/platform/backups/{id:\d+}/download', [P::class, 'backupDownload'], [WriteSession::class, PlatformUser::class]);
+    $router->get('/api/v1/platform/monitor', [P::class, 'monitor'], [WriteSession::class, PlatformUser::class]);
     $router->get('/api/v1/platform/audit', [P::class, 'audit'], [WriteSession::class, PlatformUser::class]);
 
     // Vereniging: toegang voor ondersteuning (eigenaar)

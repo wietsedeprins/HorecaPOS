@@ -38,4 +38,7 @@ return [
 
     // Sprint 11: onderhoudsmodus (bv. tijdens een verhuis): alles 503 behalve /api/health.
     'maintenance' => Env::bool('MAINTENANCE_MODE', false),
+
+    // Sprint 20: extra ontvanger van de bewakingsmails (naast de platformbeheerders); leeg = alleen zij.
+    'monitor_email' => Env::get('MONITOR_EMAIL', ''),
 ];

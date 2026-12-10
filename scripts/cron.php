@@ -19,6 +19,13 @@ $result = $app->container()->get(App\Services\Tasks\TaskRunner::class)->runDue()
 foreach ($result as $task => $value) {
     echo $task . ': ' . $value . PHP_EOL;
 }
+// Sprint 20: met cron (CLI, geen tijdslimiet) een lopende back-up meteen afmaken.
+$backup = $app->container()->get(App\Services\Backup\BackupService::class);
+if (($id = $backup->running()) !== null) {
+    while ($backup->step($id) === 'running') {
+    }
+    echo 'backup: ' . $backup->progress($id)['status'] . PHP_EOL;
+}
 if ($result === []) {
     echo 'Niets aan de beurt.' . PHP_EOL;
 }

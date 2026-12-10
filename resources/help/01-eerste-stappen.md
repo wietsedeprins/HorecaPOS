@@ -2,6 +2,9 @@
 
 Zo maak je HorecaPOS klaar voor je eerste avond. Reken op een uur.
 
+Stap voor stap met schermafdrukken: **Handleiding beheer**, **Handleiding kassa** (toog) en
+**Handleiding bediening** (gsm), elk een eigen artikel hier in de hulp.
+
 ## 1. Beheer openen
 
 Open **Beheer** op een pc of tablet en meld je aan met je e-mailadres en wachtwoord. De eerste

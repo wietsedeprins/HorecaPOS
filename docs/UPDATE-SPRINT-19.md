@@ -119,16 +119,24 @@ Let op: `public/.htaccess` is gewijzigd. Overschrijf hem ook.
 Open met Cyberduck het bestand `.env` op de server (rechtsklik → *Bewerken*). Voeg onderaan toe:
 
 ```
-MAIL_DRIVER=mail
+MAIL_DRIVER=smtp
 MAIL_FROM_ADDRESS=noreply@omewiet.be
 MAIL_FROM_NAME=HorecaPOS
+MAIL_SMTP_HOST=send.one.com
+MAIL_SMTP_PORT=465
+MAIL_SMTP_USERNAME=noreply@omewiet.be
+MAIL_SMTP_PASSWORD=
 SIGNUP_ENABLED=false
 SITE_PUBLIC=false
 MAINTENANCE_MODE=false
 ```
 
-- `MAIL_FROM_ADDRESS`: een adres dat bestaat op je eigen domein. Anders komt de mail vaak in de
-  spam.
+- **E-mail gaat op one.com via SMTP** (`mail()` werkt daar niet):
+  - maak bij one.com een mailbox aan, bv. `noreply@omewiet.be`, met een eigen wachtwoord;
+  - vul dat wachtwoord **alleen hier** in, achter `MAIL_SMTP_PASSWORD=`. Nooit in de chat of in
+    een e-mail;
+  - kijk de servernaam en de poort na in je one.com-controlepaneel (uitgaande mail). Gebruik 465
+    (SSL) of 587 (STARTTLS).
 - `SIGNUP_ENABLED=false` en `SITE_PUBLIC=false`: zelf aanmelden en de publieke startpagina blijven
   dicht.
 - Kijk ook of `APP_URL` met **https://** begint (bv. `APP_URL=https://pos.omewiet.be`). Die link
@@ -205,7 +213,7 @@ Klaar. Bewaar de back-up van stap 1 nog minstens een maand.
 | Keukenscherm: "Je PIN moet 6 cijfers worden" | Meld je één keer aan op een kassa; daarna werkt de nieuwe PIN ook op het keukenscherm. |
 | Geen **Drankkaart** bij afrekenen | Stap 5.3: zet de functie aan en herlaad de kassa. |
 | "Abonnement niet actief" (402) op de kassa | Mag niet gebeuren. Controleer `SELECT * FROM POS_subscriptions;` → `complimentary` moet 1 zijn. Meld het. |
-| Geen mail bij "Wachtwoord vergeten" | Spam bekijken. Klopt `MAIL_FROM_ADDRESS`? Zie `docs/UPDATE-SPRINT-12B.md` (SMTP). |
+| Geen mail bij "Wachtwoord vergeten" | Spam bekijken. Kloppen de `MAIL_SMTP_…`-regels en het wachtwoord van de mailbox? Zie `docs/UPDATE-SPRINT-12B.md` (SMTP). In `storage/logs` staat *E-mail niet verstuurd* met de reden. |
 | Beheer ziet er vreemd uit | Herlaad met **Ctrl+F5**. |
 
 ### Terug naar de vorige versie
@@ -259,4 +267,4 @@ Zie ook `docs/TERUGVALPLAN.md` voor wat je aan de toog doet als de kassa niet we
 **Niet getest**:
 - op one.com zelf: echte phpMyAdmin, uploadlimiet, tijdslimiet, Apache met `.htaccess`;
 - met jouw echte databank. Die heb ik niet;
-- `mail()` van one.com.
+- e-mail via SMTP van one.com.

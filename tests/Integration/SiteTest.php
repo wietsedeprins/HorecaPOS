@@ -69,11 +69,34 @@ final class SiteTest extends ApiTestCase
         self::assertStringContainsString('noindex, nofollow', $this->get('/beheer'));
     }
 
+    public function testManualsShowScreenshotsThatExist(): void
+    {
+        // Sprint 20: de drie handleidingen tonen hun schermafdrukken; elke gebruikte afbeelding bestaat.
+        $root = dirname(__DIR__, 2);
+        $used = [];
+        foreach (glob($root . '/resources/help/*.md') ?: [] as $file) {
+            preg_match_all('#^!\[[^\]]*\]\(img/([^)]+)\)$#m', (string) file_get_contents($file), $m);
+            foreach ($m[1] as $name) {
+                self::assertFileExists($root . '/resources/help/img/' . $name, basename($file) . ' verwijst naar een ontbrekende afbeelding');
+                $used[$name] = true;
+            }
+        }
+        self::assertGreaterThan(40, count($used));
+        foreach (['handleiding-bediening' => 'gsm-pin.jpg', 'handleiding-kassa' => 'kassa-cash.jpg', 'handleiding-beheer' => 'beheer-catalogus.jpg'] as $slug => $img) {
+            $page = $this->get('/help/' . $slug);
+            self::assertSame(200, $this->status);
+            self::assertStringContainsString('<figure class="help-shot', $page);
+            self::assertStringContainsString('src="/assets/help/' . $img . '"', $page);
+            self::assertStringNotContainsString('![', $page, 'Geen ruwe afbeeldingscode zichtbaar');
+        }
+        self::assertStringContainsString('★', $this->get('/help/handleiding-bediening'), 'UTF-8 blijft heel (geen \\R-splitsing op byte 0x85)');
+    }
+
     public function testHelpArticlesSearchAndLinksFromBeheer(): void
     {
         $root = dirname(__DIR__, 2);
         $articles = HelpController::articles($root);
-        self::assertCount(13, $articles); // Sprint 14: + QR-bestellen en tafels splitsen; Sprint 16: + hardware; Sprint 17: + vestigingen
+        self::assertCount(16, $articles); // Sprint 14: + QR-bestellen en tafels splitsen; Sprint 16: + hardware; Sprint 17: + vestigingen; Sprint 20: 3 handleidingen
         $html = $this->get('/help');
         self::assertSame(200, $this->status);
         foreach ($articles as $a) {

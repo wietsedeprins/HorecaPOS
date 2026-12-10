@@ -23,6 +23,7 @@
                 <button type="button" class="side-item" data-tab="reports"><svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg><span>Dagafsluiting (X/Z)</span></button>
                 <button type="button" class="side-item" data-tab="analytics"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Rapporten</span></button>
                 <button type="button" class="side-item" data-tab="activity"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Activiteit</span></button>
+                <button type="button" class="side-item" data-tab="offline"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Offline verkopen</span></button>
             </div>
             <div class="side-group" data-group="vereniging">
                 <button type="button" class="side-label" data-main="vereniging">Vereniging</button>
@@ -399,6 +400,18 @@
                 <button type="button" class="tab" data-ac-view="events">Alle handelingen</button>
             </nav>
             <div data-bind="ac-body"></div>
+        </section>
+
+        <section class="panel" data-panel="offline" hidden>
+            <h2>Offline verkopen</h2>
+            <p class="muted small">Wat een kassa zonder internet verkocht en bij het doorsturen een opmerking kreeg (bv. prijs gewijzigd, tafel bezet,
+                mogelijk dubbel betaald) of niet geboekt kon worden. Kijk het na, betaal zo nodig terug of boek manueel, en vink het af.</p>
+            <div class="toolbar period-bar">
+                <label class="inline">Vestiging <select data-bind="oi-location"></select></label>
+                <label class="inline">Tonen <select data-bind="oi-status"><option value="open">Na te kijken</option><option value="all">Alles (ook nagekeken)</option></select></label>
+                <strong data-bind="oi-count"></strong>
+            </div>
+            <div data-bind="oi-body" class="offline-issues"></div>
         </section>
 
         <section class="panel" data-panel="stock" hidden>

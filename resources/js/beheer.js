@@ -249,7 +249,7 @@
 
     // Sprint 11: "? Hulp" opent het artikel bij het actieve tabblad.
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
-        devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', stock: 'rapporten-kasboek',
+        devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', offline: 'storing', stock: 'rapporten-kasboek',
         club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
         settings: 'abonnement-gegevens', qr: 'qr-bestellen', hardware: 'hardware', locations: 'vestigingen' };
 
@@ -310,6 +310,7 @@
             terminals: function () { if (window.HorecaTerminals) { window.HorecaTerminals.open(state.me, msg); } },
             analytics: function () { if (window.HorecaAnalytics) { window.HorecaAnalytics.open(state.me, msg); } },
             activity: function () { if (window.HorecaActivity) { window.HorecaActivity.open(state.me, msg); } },
+            offline: function () { if (window.HorecaOfflineIssues) { window.HorecaOfflineIssues.open(state.me, msg); } },
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
@@ -387,6 +388,7 @@
         $('[data-tab="hardware"]').hidden = !can('devices.manage') && !can('organization.manage');
         $('[data-tab="analytics"]').hidden = !can('reports.view');
         $('[data-tab="activity"]').hidden = !can('reports.view');
+        $('[data-tab="offline"]').hidden = !can('reports.view'); // Sprint 21A
         var features = me.features || {};
         $('[data-tab="stock"]').hidden = (!can('stock.manage') && !can('reports.view')) || features.stock === false;
         $('[data-tab="roles"]').hidden = !can('users.view');

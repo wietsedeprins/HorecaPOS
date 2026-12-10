@@ -18,7 +18,12 @@ final class LegalText
         return in_array($doc, self::DOCUMENTS, true) ? $basePath . '/resources/legal/' . $doc . '.md' : null;
     }
 
-    public static function toHtml(string $markdown): string
+    /**
+     * @param string|null $imageBase Sprint 20 (handleiding): alleen voor helpartikels. Een regel
+     *   "![bijschrift](img/naam.jpg)" wordt een afbeelding uit de eigen map (public/assets/help/).
+     *   Strikte bestandsnaam: geen paden, geen externe adressen. Zonder $imageBase blijft het tekst.
+     */
+    public static function toHtml(string $markdown, ?string $imageBase = null): string
     {
         $html = [];
         $para = [];
@@ -43,11 +48,17 @@ final class LegalText
                 $table = [];
             }
         };
-        foreach (preg_split('/\R/', $markdown) ?: [] as $raw) {
+        foreach (preg_split('/\r\n|\r|\n/', $markdown) ?: [] as $raw) {
             $line = trim($raw);
             $text = self::inline($line);
             if ($line === '') {
                 $flush();
+            } elseif ($imageBase !== null && preg_match('#^!\[([^\]]{0,200})\]\(img/([a-z0-9][a-z0-9-]{0,80}\.(?:jpg|png|webp))\)$#', $line, $m) === 1) {
+                $flush();
+                $alt = htmlspecialchars($m[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $src = htmlspecialchars($imageBase . $m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $html[] = '<figure class="help-shot' . (str_starts_with($m[2], 'gsm-') ? ' help-shot-phone' : '') . '"><img src="' . $src . '" alt="' . $alt . '" loading="lazy" decoding="async">'
+                    . ($alt !== '' ? '<figcaption>' . $alt . '</figcaption>' : '') . '</figure>';
             } elseif (preg_match('/^(#{1,3})\s+(.*)$/', $line, $m) === 1) {
                 $flush();
                 $level = strlen($m[1]);

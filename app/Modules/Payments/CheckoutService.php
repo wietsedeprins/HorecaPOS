@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments;
 
+use App\Modules\Orders\OfflineContext;
+use App\Core\Clock\SystemClock;
 use App\Core\Clock\ClockInterface;
 use App\Core\Database\Database;
 use App\Core\Http\HttpException;
@@ -104,9 +106,13 @@ final class CheckoutService
      *                                   approver_user_id?, approver_pin?, payments[{method, amount_cents?, tendered_cents?, tip_cents?, reference?}]
      * @return array<string, mixed> ticket
      */
-    public function pay(array $device, array $staff, array $data): array
+    public function pay(array $device, array $staff, array $data, ?OfflineContext $offline = null): array
     {
-        $this->requirePermission($staff, Permission::PAYMENTS_TAKE, 'af te rekenen');
+        if ($offline === null) {
+            $this->requirePermission($staff, Permission::PAYMENTS_TAKE, 'af te rekenen');
+        } elseif (!in_array(Permission::PAYMENTS_TAKE, $staff['permissions'], true)) {
+            $offline->flag('permission', ['permission' => Permission::PAYMENTS_TAKE, 'user_id' => $staff['id']]);
+        }
         $in = new Input($data);
         $uuid = (string) $in->string('ticket_uuid', true, 36);
         $rawLines = $in->list('lines', true, self::MAX_LINES) ?? [];
@@ -148,9 +154,12 @@ final class CheckoutService
             return $replay;
         }
         $org = $device['organization_id'];
-        $businessDate = $this->openBusinessDate($device);
+        $businessDate = $offline?->businessDate ?? $this->openBusinessDate($device);
         $hasDiscount = $ticketDiscount !== null || array_filter($selection, static fn (array $s): bool => $s['discount'] !== null) !== [];
         $approvedBy = null;
+        if ($hasDiscount && $offline !== null) {
+            throw ValidationException::field('discount', 'Geen korting zonder verbinding.');
+        }
         if ($hasDiscount) {
             if ($reason === null) {
                 throw ValidationException::field('reason', 'Geef een reden voor de korting.');
@@ -158,8 +167,13 @@ final class CheckoutService
             $approvedBy = $this->approval->approve($device, $staff, $data, Permission::ORDERS_DISCOUNT, 'korting geven');
         }
 
-        return $this->issue($device, $uuid, function (array $position) use ($device, $staff, $org, $uuid, $businessDate, $selection, $ticketDiscount, $rawPayments, $reason, $approvedBy, $hasDiscount): int {
-            $session = $this->cash->requireOpen($device, true);
+        return $this->issue($device, $uuid, function (array $position) use ($device, $staff, $org, $uuid, $businessDate, $selection, $ticketDiscount, $rawPayments, $reason, $approvedBy, $hasDiscount, $offline): int {
+            if ($offline === null) {
+                $session = $this->cash->requireOpen($device, true);
+            } else {
+                // Sprint 21A: lade intussen gesloten → het ticket staat, het cashgeld in geen enkele lade (markering).
+                $session = $this->cash->openFor($device, true);
+            }
             $lines = $this->applyDiscounts($this->priceSelection($device, $selection), $ticketDiscount);
             $total = array_sum(array_column($lines, 'total_cents'));
             if ($hasDiscount && array_sum(array_column($lines, 'discount_cents')) === 0) {
@@ -182,16 +196,22 @@ final class CheckoutService
             }
             // Sprint 12: lid van het ticket, saldo, lidgeld (zelfde transactie).
             $member = $this->memberCheckout->prepareSale($device, $lines, $payments);
+            if ($offline !== null && array_filter($payments, static fn (array $p): bool => !in_array($p['method'], ['cash', 'card'], true) || ($p['terminal_uuid'] ?? null) !== null) !== []) {
+                throw ValidationException::field('payments', 'Zonder verbinding alleen cash of kaart (manueel).');
+            }
+            $cash = $this->cashInDrawer($payments);
+            if ($offline !== null && $session === null && $cash !== 0) {
+                $offline->flag('no_drawer', ['cash_cents' => $cash]);
+            }
             $ticketId = $this->insertTicket($device, $staff, $position, $uuid, 'sale', $businessDate, $lines, $rounding, $payments,
-                $hasDiscount ? $reason : null, $hasDiscount ? $approvedBy : null, null, $session['id']);
+                $hasDiscount ? $reason : null, $hasDiscount ? $approvedBy : null, null, $session['id'] ?? null, $offline);
             $this->memberCheckout->afterSale($device, $staff, $ticketId, $member, $lines, $payments, $businessDate);
             foreach ($payments as $p) {
                 if (isset($p['terminal_payment_id'])) {
                     $this->terminals->attach($org, (int) $p['terminal_payment_id'], $ticketId);
                 }
             }
-            $cash = $this->cashInDrawer($payments);
-            if ($cash !== 0) {
+            if ($cash !== 0 && $session !== null) {
                 $this->cash->recordTicket($org, $session['id'], 'sale', $cash, $ticketId, $staff['id']);
             }
             $this->closePaidOrders($device, $staff, $lines, $ticketId);
@@ -604,7 +624,7 @@ final class CheckoutService
      * @param list<array<string, mixed>> $payments
      */
     private function insertTicket(array $device, array $staff, array $position, string $uuid, string $type, string $businessDate, array $lines, int $rounding,
-        array $payments, ?string $reason, ?int $approvedBy, ?int $refundOf, ?int $sessionId): int
+        array $payments, ?string $reason, ?int $approvedBy, ?int $refundOf, ?int $sessionId, ?OfflineContext $offline = null): int
     {
         $org = $device['organization_id'];
         $gross = array_sum(array_column($lines, 'gross_cents'));
@@ -619,6 +639,10 @@ final class CheckoutService
             'vat_regime' => $this->settings->get($org)['vat_regime'],
             // Sprint 9: evenement (bij een terugbetaling dat van het oorspronkelijke ticket).
             'event_id' => $refundOf !== null ? ($this->tickets->find($org, $refundOf)['event_id'] ?? null) : ($this->club->activeEvent($org, $device['location_id'])['id'] ?? null),
+            // Sprint 21A: zonder internet verkocht: voorlopig nummer, echt tijdstip, markeringen.
+            'offline_ref' => $offline?->offlineRef,
+            'sold_at' => $offline !== null ? SystemClock::toDb($offline->occurredAt) : null,
+            'offline_flags' => $offline !== null && $offline->kinds() !== [] ? implode(',', $offline->kinds()) : null,
         ]);
         foreach ($lines as $l) {
             $this->tickets->insertLine($org, $ticketId, $l);

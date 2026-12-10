@@ -20,7 +20,7 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400, 'daily.sales' => 3600];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400, 'daily.sales' => 3600, 'backup' => 60, 'monitor.digest' => 3600];
 
     /**
      * Sprint 18 (P9): statistieken van de grote tabellen wekelijks bijwerken. MariaDB doet dat zelf
@@ -44,6 +44,8 @@ final class TaskRunner
         private ?\App\Modules\Hardware\HardwareService $hardware = null,
         private ?\App\Modules\Auth\SecurityDigest $digest = null,
         private ?\App\Modules\Analytics\DailySales $daily = null,
+        private ?\App\Services\Backup\BackupService $backup = null,
+        private ?\App\Services\Monitoring\ErrorMonitor $monitor = null,
     ) {
     }
 
@@ -77,6 +79,10 @@ final class TaskRunner
                     'db.analyze' => $this->analyze(),
                     // Sprint 19 (D): dagtabel van de omzet bijvullen (de eerste keer: de hele historiek, in stukken).
                     'daily.sales' => $this->daily?->catchUp() ?? 0,
+                    // Sprint 20 (A): back-up in stappen (na een Z, 's nachts, of na 30 uur); elke minuut een stuk verder.
+                    'backup' => $this->backup?->runDue() ?? 0,
+                    // Sprint 20 (B): e-mail bij nieuwe fouten of een back-upprobleem.
+                    'monitor.digest' => $this->monitor?->digest() ?? 0,
                     // Sprint 18 (B9): blokkades sinds de vorige run (eerste keer: laatste 24 uur).
                     'security.digest' => $this->digest?->run(
                         $run !== null && $run['last_run_at'] !== null ? new \DateTimeImmutable($run['last_run_at'] . ' UTC') : $now->modify('-1 day'),
@@ -85,6 +91,7 @@ final class TaskRunner
                 };
             } catch (\Throwable $e) {
                 $this->logger->warning('Taak mislukt', ['task' => $task, 'error' => $e::class]);
+                $this->monitor?->record($e, 'task', null, $task, null);
                 $done[$task] = 'fout';
             } finally {
                 $this->db->query('UPDATE POS_task_runs SET last_run_at = ?, locked_until = NULL WHERE task = ?', [SystemClock::toDb($this->clock->now()), $task]);

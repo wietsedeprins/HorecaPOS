@@ -24,6 +24,7 @@ return static function (Router $router): void {
     $router->get('/lidkaarten', [PagesController::class, 'lidkaarten']);
     $router->get('/juridisch/{doc:[a-z]+}', [PagesController::class, 'juridisch']);
     $router->get('/kassa', [PagesController::class, 'kassa']);
+    $router->get('/kassa-sw', [PagesController::class, 'serviceWorker']); // Sprint 21A (zonder .js: werkt ook op servers die .js-adressen niet doorgeven)
     $router->get('/kds', [PagesController::class, 'kds']);
     // Sprint 14: bestellen via de QR-code op de tafel (gast, geen account).
     $router->get('/t/{token:[A-Za-z0-9_-]+}', [PagesController::class, 'gast']);

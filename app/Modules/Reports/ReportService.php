@@ -37,8 +37,42 @@ final class ReportService
     ) {
     }
 
+    /** Sprint 21B: een toestel dat zo lang niets meer liet horen, kan offline zijn. */
+    public const SILENT_SECONDS = 180;
+    /** ... maar alleen als het de laatste uren nog gebruikt werd (niet: al dagen uit). */
+    public const SILENT_WINDOW_SECONDS = 6 * 3600;
+
+    /**
+     * Sprint 21B: kassatoestellen van deze vestiging die nog offline verkopen hebben (zelf gemeld)
+     * of die de laatste uren gebruikt werden maar al een paar minuten niets meer lieten horen.
+     *
+     * @return list<array{id: int, name: string, reason: string, pending: int, pending_since: ?string, last_seen_at: ?string}>
+     */
+    public function offlineDevices(int $org, int $locationId, ?int $exceptDeviceId = null): array
+    {
+        $now = $this->clock->now();
+        $silent = SystemClock::toDb($now->modify('-' . self::SILENT_SECONDS . ' seconds'));
+        $window = SystemClock::toDb($now->modify('-' . self::SILENT_WINDOW_SECONDS . ' seconds'));
+        $rows = $this->db->query(
+            "SELECT id, name, offline_pending, offline_pending_since, last_seen_at FROM POS_devices
+              WHERE organization_id = ? AND location_id = ? AND status = 'active' AND type IN ('pos', 'tablet', 'handheld') AND id <> ?
+                AND (offline_pending > 0 OR (last_seen_at >= ? AND last_seen_at < ?))
+              ORDER BY name, id",
+            [$org, $locationId, $exceptDeviceId ?? 0, $window, $silent],
+        )->fetchAll();
+
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'name' => (string) $r['name'],
+            'reason' => (int) $r['offline_pending'] > 0 ? 'pending' : 'silent',
+            'pending' => (int) $r['offline_pending'],
+            'pending_since' => $r['offline_pending_since'] !== null ? substr((string) $r['offline_pending_since'], 0, 19) : null,
+            'last_seen_at' => $r['last_seen_at'] !== null ? substr((string) $r['last_seen_at'], 0, 19) : null,
+        ], $rows);
+    }
+
     /** @return array<string, mixed> */
-    public function x(int $org, int $locationId): array
+    public function x(int $org, int $locationId, ?int $exceptDeviceId = null): array
     {
         $fromSeq = $this->lastZSeq($locationId) + 1;
         $toSeq = $this->journal->lastSeq($locationId);
@@ -51,11 +85,12 @@ final class ReportService
             'to_seq' => $toSeq,
             'open_orders' => (int) $this->db->query("SELECT COUNT(*) FROM POS_orders WHERE organization_id = ? AND location_id = ? AND status = 'open'", [$org, $locationId])->fetchColumn(),
             'open_drawers' => $this->cash->openCountAtLocation($org, $locationId),
+            'offline_devices' => $this->offlineDevices($org, $locationId, $exceptDeviceId),
         ] + $this->totals($org, $locationId, $fromSeq, $toSeq);
     }
 
     /** @return array<string, mixed> het nieuwe Z-rapport */
-    public function z(array $device, array $staff): array
+    public function z(array $device, array $staff, bool $confirmOffline = false): array
     {
         if (!in_array(Permission::REPORTS_CLOSE_DAY, $staff['permissions'], true)) {
             throw HttpException::forbidden('Je hebt geen recht om de dag af te sluiten.');
@@ -63,6 +98,14 @@ final class ReportService
         $org = $device['organization_id'];
         $locationId = $device['location_id'];
         $date = $this->businessDate($org, $locationId);
+
+        // Sprint 21B: waarschuwen (niet weigeren) als een toestel nog offline verkopen kan hebben.
+        // Die komen anders op de volgende bedrijfsdag (markering "laat").
+        $offline = $this->offlineDevices($org, $locationId, (int) $device['id']);
+        if ($offline !== [] && !$confirmOffline) {
+            $names = implode(', ', array_map(static fn (array $d): string => $d['name'] . ($d['reason'] === 'pending' ? ' (' . $d['pending'] . ' te versturen)' : ' (niet verbonden)'), $offline));
+            throw HttpException::conflict('offline_pending', 'Mogelijk nog verkopen zonder internet op: ' . $names . '. Bevestig om toch af te sluiten; die verkopen komen dan op de volgende dag.');
+        }
 
         $id = $this->db->transaction(function () use ($org, $locationId, $device, $staff, $date): int {
             $position = $this->journal->reserve($org, $locationId);

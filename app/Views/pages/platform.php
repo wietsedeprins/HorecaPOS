@@ -16,6 +16,7 @@
             <a class="side-item" href="#hardware"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg><span>Hardware</span></a>
             <div class="side-label">Platform</div>
             <a class="side-item" href="#lancering"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg><span>Lancering</span></a>
+            <a class="side-item" href="#bewaking"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Bewaking en back-ups</span></a>
             <a class="side-item" href="#audit"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Audit-log</span></a>
         </nav>
         <div class="side-user">
@@ -95,6 +96,11 @@
         <section class="panel platform-section" id="lancering">
             <h2>Klaar voor de lancering?</h2>
             <div data-bind="launch"></div>
+        </section>
+        <section class="panel platform-section" id="bewaking">
+            <h2>Bewaking en back-ups</h2>
+            <div data-bind="backups"></div>
+            <div data-bind="monitor"></div>
         </section>
         <section class="panel platform-section" id="audit">
             <h2>Audit-log platform</h2>

@@ -89,6 +89,116 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 21B (kassa zonder internet, deel 2)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **324 tests, 19 517 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **324 tests, 19 517 controles: OK** |
+| `Sprint21BTest` (3): offline-gegevens alleen voor bediening op een kassatoestel (niet manager, eigenaar of keukenscherm), 24 uur of tot de einddatum, geen PIN of PIN-hash in de antwoorden, kenmerk per toestel en anders na een nieuwe PIN; doorsturen met `offline_login`: audit per medewerker (niet opnieuw bij een tweede poging), manager offline = markering `permission`; kop `X-Offline-Pending` opgeslagen (rommel genegeerd), X-rapport toont het toestel, Z geweigerd (409) tot bevestigd, toestel 5 min stil = waarschuwing, na 6 uur niet meer | OK |
+| `UpgradePathTest`: Sprint 20 → 21A → 21B (39 migraties, toestellen zonder wachtrij) | OK |
+| Playwright e2e `s21b-e2e.js` (Chromium, netwerk uitgezet): toestel bewaart alleen voor Tom (bediening) een afgeleide, niet de PIN en niets voor manager Mia; zonder internet "Roep af: Tafel 1" met Keuken 1 × Steak en Bar 2 × Pils; vergrendelen: Tom mag, Mia en Lies (nooit hier aangemeld) grijs met uitleg; foute PIN geweigerd; Tom aangemeld, bestelt en rekent af; internet terug: kassa vergrendelt en vraagt opnieuw aan te melden, server kent "3 te versturen"; tablet: X-rapport waarschuwt, Z vraagt bevestiging (geweigerd = geen Z); Tom meldt aan: alles doorgestuurd, bestellingen en ticket op de juiste naam, audit, keukenbon, server kent Tom, waarschuwing weg, journaal intact | **OK** |
+| Playwright e2e 21A (aangepast: sluit het nieuwe "Roep af"-venster), Sprint 18 en Sprint 17 (regressie) | **OK** (Sprint 18 faalde één keer op een keuzelijst die nog niet geladen was; de herhaling liep volledig door) |
+| PBKDF2 met 100 000 rondes in Chromium (pc) | 25 ms |
+
+Gevonden en opgelost tijdens het testen: na het doorsturen bleef de waarschuwing op het
+X-rapport staan (de melding werd niet leeggemaakt).
+
+### Update in één keer (Sprint 9 + Live → 21B)
+
+| Controle | Resultaat |
+|---|---|
+| Import `21b-migraties-10-tot-21b.sql` op de kopie van het live-schema (36 500 tickets) | OK, 3,4 s, 39 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals in Sprint 19) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** |
+
+**Niet getest**: een echte tablet, iPad of gsm (Safari/iOS kan opslag wissen, WebCrypto-snelheid op
+een goedkope tablet); `/kassa-sw` en de kop `X-Offline-Pending` door Apache bij one.com; een
+toestel met het scherm uit tijdens de dienst (geeft bij het Z-rapport de waarschuwing "niet
+verbonden"; bedoeld, maar niet in de praktijk bekeken); de keukenprinter na het doorsturen.
+
+## Resultaten Sprint 21A (kassa zonder internet)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **321 tests, 19 462 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **321 tests, 19 462 controles: OK** |
+| `Sprint21Test` (9): offline verkoop geboekt met echt tijdstip, opnieuw doorsturen onschadelijk; oude bestelling als geserveerd, prijs gewijzigd en geen lade open gemarkeerd (niet geweigerd); tafel intussen bezet → extra rekening en de volgende ronde volgt; dag al afgesloten → volgende dag, dubbel betaald bewaard en gemarkeerd; onboekbaar → geweigerd en bewaard; klok vooruit en limieten; online regel-`uuid` behouden en dubbel geweigerd; Beheer: lijst, samenvatting, Nagekeken (recht, 409, audit); doorsturen alleen met personeelssessie op een kassatoestel | OK |
+| `TenantIsolationTest`: organisatie B kan een offline-melding van A niet lezen of nagekeken zetten | OK |
+| `UpgradePathTest`: Sprint 20 → 21A (38 migraties, offlinekolommen leeg) | OK |
+| Playwright e2e `s21-e2e.js` (Chromium, netwerk uitgezet in de browser): service worker actief; oranje balk; offline bestellen, cash (T1-0001, € 30,65) en kaart (T1-0002); herladen zonder internet (kassa opent, 5 te versturen); tweede toestel neemt tafel 3 online; doorsturen: 2 tickets met voorlopig nummer en tijdstip, cash in de lade, tafel 3 = rekening A + B met markering, geen dubbele regels, verse bestellingen naar de keuken, journaal intact; Beheer → Offline verkopen: 1 na te kijken, nagekeken met notitie, geen horizontale scroll | **OK** |
+| Playwright e2e Sprint 18 en Sprint 17 (regressie) | **OK** |
+
+### Update in één keer (Sprint 9 + Live → 21A)
+
+Zelfde kopie van het live-schema als in Sprint 19 en 20 (26 migraties, 36 500 tickets).
+
+| Controle | Resultaat |
+|---|---|
+| Import `21a-migraties-10-tot-21a.sql` | OK, 1,8 s, 38 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals in Sprint 19) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** (36 500 tickets, netto gelijk, Dagafsluiting, Abonnement gratis, printers, nieuwe PIN van 6) |
+
+Gevonden en opgelost tijdens het testen: de isolatietest kende de nieuwe route
+`/api/v1/offline-issues/{id}/resolve` nog niet; toegevoegd met een melding van organisatie A.
+
+**Niet getest**: een echte tablet, iPad of gsm zonder wifi (alleen Chromium met het netwerk
+uitgezet; Safari/iOS bewaart service workers en IndexedDB anders en kan ze na weken zonder gebruik
+wissen); `/kassa-sw` op Apache bij one.com; twee toestellen die echt tegelijk offline dezelfde tafel
+afrekenen (wel nagebootst in `Sprint21Test`); een lange storing (uren, honderden verkopen); de
+keukenprinter na het doorsturen (alleen de keukenbon in de databank).
+
+## Resultaten Sprint 20 (back-up, bewaking, handleiding)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **312 tests, 19 354 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **312 tests, 19 354 controles: OK** |
+| `Sprint20Test` (12): back-up in stappen → tabellen kapot → terugzetten → identiek (aantal + `CHECKSUM TABLE`, lastige tekst, > 1 000 rijen over meerdere stappen); geldige gzip; slot tegen gelijktijdige stappen; wanneer automatisch (nacht, na Z, > 30 u, niet binnen het uur na een mislukte); opruimen 7 + 4 weken; vervalste bestandsnaam geweigerd; platform: zonder aanmelding/CSRF geweigerd, audit, downloadheaders, bestand blijft na download; bewaking: alle taken in het overzicht, fouten zonder boodschap, route genormaliseerd, ErrorHandler meldt, e-mail één keer (en opnieuw bij nieuwe fouten), geen ontvangers = niets als verstuurd gemarkeerd | OK |
+| `LegalTextTest`: afbeeldingen alleen met `imageBase` en uit de eigen map (geen `..`, `https://`, `.svg`, hoofdletters, `/img`, attribuutinjectie); alt ge-escaped; ★ en Å heel | OK |
+| `SiteTest`: 16 hulpartikels; elke afbeelding waar een artikel naar verwijst bestaat (56); de drie handleidingen tonen figuren, geen ruwe `![` | OK |
+| `UpgradePathTest`: Sprint 19 → 20 (37 migraties, nieuwe tabellen leeg) | OK |
+| Playwright e2e `s20-platform.js`: platform → Bewaking → **Nu back-up maken** → klaar → **Downloaden** (geldige `.sql.gz` met tabellen en gegevens); bewaking toont back-up en taken; geen horizontale scroll op 390 px; alle 56 afbeeldingen van de handleidingen laden | **OK** (op een kleine database is de back-up in één stap klaar; "tabel X van Y" kwam daarom niet in beeld, wel in de test met een jaar gegevens via de service) |
+| Playwright e2e Sprint 18 en Sprint 17 (regressie) | **OK** |
+| Schermafdrukken (`tools/handleiding/schermafdrukken.js`) in een verse demovereniging: kassa (tablet), bediening (gsm), Beheer | Geen JS-fouten; alle 56 afdrukken bekeken |
+| PDF (`tools/handleiding/pdf.js`) | 37 bladzijden, 3,5 MB, alle afbeeldingen ingebed, bekeken |
+
+### Update in één keer (Sprint 9 + Live → 20) en back-up met een jaar gegevens
+
+Zelfde kopie van het live-schema als in Sprint 19 (26 migraties, 36 500 tickets).
+
+| Controle | Resultaat |
+|---|---|
+| Import `20-migraties-10-tot-20.sql` | OK, 1,4 s, 37 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals bedoeld) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** (36 500 tickets, netto gelijk, Abonnement gratis, printers, nieuwe PIN van 6) |
+| Automatische back-up na de update | startte vanzelf tijdens de browsertest en liep mee met de aanvragen; `scripts/cron.php` maakte hem af: 805 464 rijen, 18,5 MB |
+| Back-up met de hand (service) | 20 stappen, traagste 0,63 s, samen 5,6 s, piekgeheugen 27 MB, 18,3 MB gzip |
+| Terugzetten in een lege database (`gunzip -c | mysql`, 10 s) | schema en gegevens van alle 84 tabellen **identiek**; `POS_backups` leeg zoals bedoeld |
+
+Gevonden en opgelost tijdens het testen:
+- Bewaking toonde op een verse installatie een lege takenlijst (taken die nog nooit liepen
+  stonden er niet in): nu alle taken, met "nog niet".
+- Hulpartikels: `\R` zonder `u`-vlag splitste regels op byte 0x85 en verminkte ★ en Å.
+- PDF: afbeeldingen laadden niet buiten de eigen oorsprong (CORP); nu ingebed.
+- Tijdens het bouwen werd `app/Core/Http/FileResponse.php` per ongeluk overschreven (3 tests
+  faalden); teruggezet uit git. De back-updownload gebruikt de bestaande klasse met
+  `deleteAfter = false` en een test controleert dat het bestand blijft bestaan.
+
+**Niet getest**: one.com zelf (phpMyAdmin-import van een back-up, upload- en tijdslimiet, Apache),
+de echte databank van Café De Hoek, e-mail via SMTP van one.com, een echte Epson-printer
+(`docs/EPSON-TESTLIJST.md`), de bewakingsmail in een echte mailbox (alleen de mailwachtrij in
+tests).
+
 ## Resultaten Sprint 19 (Beheer v2, dagtabel, update in één keer)
 
 Uitgevoerd op 2026-12-10.

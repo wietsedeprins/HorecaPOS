@@ -37,7 +37,7 @@ final class TenantIsolationTest extends ApiTestCase
         'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
         'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points',
         'hardware/orders' => 'POS_hw_orders', 'hardware/rentals' => 'POS_hw_rentals',
-        'organization/locations' => 'POS_locations',
+        'organization/locations' => 'POS_locations', 'offline-issues' => 'POS_offline_issues',
     ];
 
     /** @var array<string, int|string> */
@@ -99,6 +99,9 @@ final class TenantIsolationTest extends ApiTestCase
         $this->db->query("INSERT INTO POS_hw_bundles (kind, name, price_cents) VALUES ('rental', 'Koffer', 1000)");
         $this->db->query("INSERT INTO POS_hw_rentals (organization_id, bundle_id, starts_on, ends_on, status, delivery, price_cents, deposit_cents, created_at)
             VALUES (?, LAST_INSERT_ID(), '2026-11-26', '2026-11-30', 'paid', 'pickup', 1000, 0, '2026-11-11 11:00:00')", [$org]);
+        // Sprint 21A: een open offline-melding van Alfa (Nagekeken zetten mag B niet).
+        $this->db->query("INSERT INTO POS_offline_issues (organization_id, location_id, op_uuid, op_type, status, flags, occurred_at, created_at)
+            VALUES (?, ?, ?, 'pay', 'flagged', 'late', '2026-11-11 11:00:00', '2026-11-11 11:00:00')", [$org, $o['location'], Uuid::toBinary(Uuid::v7())]);
         $this->a = ['org' => $org, 'location' => $o['location'], 'uuid' => $open, 'variant' => $variant, 'table' => $table];
         foreach (array_unique(self::ID_TABLES) as $t) {
             $id = $this->db->query("SELECT MAX(id) FROM $t WHERE organization_id = ?", [$org])->fetchColumn();

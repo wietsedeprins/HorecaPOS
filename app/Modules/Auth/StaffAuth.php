@@ -30,6 +30,11 @@ final class StaffAuth
      */
     public const PIN_LOCK_STEPS = [300, 1800, 14400];
     public const PIN_MAIL_FROM_LOCK = 3;
+    /**
+     * Sprint 21B: wie op dit toestel met PIN aanmeldde, kan daarna nog 24 uur zonder internet
+     * wisselen (niet eigenaars en managers). Het toestel controleert de PIN dan zelf.
+     */
+    public const OFFLINE_HOURS = 24;
     /** Laatste activiteit hooguit om de 5 seconden wegschrijven. */
     private const TOUCH_INTERVAL = 5;
 
@@ -43,6 +48,7 @@ final class StaffAuth
         private ClockInterface $clock,
         private ?\App\Core\Database\Database $db = null,
         private ?\App\Services\Mail\MailQueue $mail = null,
+        private ?\App\Services\Security\AppKey $appKey = null,
     ) {
     }
 
@@ -56,12 +62,67 @@ final class StaffAuth
         };
     }
 
-    /** @return list<array{id: int, display_name: string}> */
+    /**
+     * Naam-tegels. Sprint 21B: `offline_tag` verandert als de PIN, de sessieversie of de rechten
+     * wijzigen; de kassa wist dan haar offline-gegevens voor die medewerker. Null = mag niet
+     * offline aanmelden (eigenaar, manager, keukenscherm).
+     *
+     * @return list<array{id: int, display_name: string, offline_tag: ?string}>
+     */
     public function tiles(array $device): array
     {
         $permission = self::requiredPermission((string) $device['type']);
+        if ($permission === null) {
+            return [];
+        }
 
-        return $permission === null ? [] : $this->users->tilesForLocation($device['organization_id'], $device['location_id'], $permission);
+        return array_map(fn (array $u): array => [
+            'id' => $u['id'],
+            'display_name' => $u['display_name'],
+            'offline_tag' => $this->offlineAllowed($device, $u['id']) ? $this->offlineTag($device, $u) : null,
+        ], $this->users->tilesForLocation($device['organization_id'], $device['location_id'], $permission));
+    }
+
+    /** Sprint 21B: mag deze medewerker op dit toestel later zonder internet aanmelden? */
+    public function offlineAllowed(array $device, int $userId): bool
+    {
+        return in_array($device['type'], ['pos', 'tablet', 'handheld'], true) && $this->appKey !== null
+            && !$this->isElevated((int) $device['organization_id'], $userId);
+    }
+
+    /**
+     * Kenmerk van PIN + sessieversie + geldigheid (HMAC met een eigen sleutel, 16 tekens): zegt
+     * niets over de PIN, maar verandert als die verandert.
+     *
+     * @param array<string, mixed> $user
+     */
+    public function offlineTag(array $device, array $user): string
+    {
+        $key = $this->appKey?->derive('offline-pin-tag-v1') ?? '';
+
+        return substr(hash_hmac('sha256', implode('|', [$device['id'], $user['id'], $user['pin_hash'], $user['session_version'], $user['valid_until'] ?? '']), $key), 0, 16);
+    }
+
+    /**
+     * Sprint 21B: tot wanneer deze medewerker na deze aanmelding offline mag wisselen (ISO 8601,
+     * UTC), of null. Nooit later dan de einddatum van een vrijwilliger.
+     *
+     * @param array<string, mixed> $user
+     */
+    private function offlineUntil(array $device, array $user): ?string
+    {
+        if (!$this->offlineAllowed($device, (int) $user['id'])) {
+            return null;
+        }
+        $until = $this->clock->now()->modify('+' . self::OFFLINE_HOURS . ' hours');
+        if (!empty($user['valid_until'])) {
+            $valid = new \DateTimeImmutable((string) $user['valid_until'], new \DateTimeZone('UTC'));
+            if ($valid < $until) {
+                $until = $valid;
+            }
+        }
+
+        return $until->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 
     /** @return array{id: int, display_name: string, permissions: list<string>} */
@@ -127,7 +188,14 @@ final class StaffAuth
         ]);
         $this->audit->record($orgId, 'auth.pin.succeeded', $device['location_id'], $userId, $device['id'], 'user', $userId);
 
-        return ['id' => $userId, 'display_name' => (string) $user['display_name'], 'permissions' => $permissions];
+        $fresh = $this->users->find($orgId, $userId) ?? $user; // PIN kan net vervangen zijn
+        $offlineUntil = $this->offlineUntil($device, $fresh);
+
+        return [
+            'id' => $userId, 'display_name' => (string) $user['display_name'], 'permissions' => $permissions,
+            'offline_until' => $offlineUntil,
+            'offline_tag' => $offlineUntil !== null ? $this->offlineTag($device, $fresh) : null,
+        ];
     }
 
     /**
