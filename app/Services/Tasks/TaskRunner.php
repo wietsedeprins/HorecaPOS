@@ -20,7 +20,7 @@ use App\Services\Mail\MailQueue;
 final class TaskRunner
 {
     /** taak => minimale tijd tussen twee runs (seconden) */
-    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400];
+    public const TASKS = ['mail.flush' => 120, 'billing.reminders' => 3600, 'cleanup' => 86400, 'demo.reset' => 86400, 'hardware' => 3600, 'db.analyze' => 7 * 86400, 'security.digest' => 86400, 'daily.sales' => 3600];
 
     /**
      * Sprint 18 (P9): statistieken van de grote tabellen wekelijks bijwerken. MariaDB doet dat zelf
@@ -43,6 +43,7 @@ final class TaskRunner
         private ?\App\Modules\Hardware\RentalService $rentals = null,
         private ?\App\Modules\Hardware\HardwareService $hardware = null,
         private ?\App\Modules\Auth\SecurityDigest $digest = null,
+        private ?\App\Modules\Analytics\DailySales $daily = null,
     ) {
     }
 
@@ -74,6 +75,8 @@ final class TaskRunner
                     // Sprint 16: verlopen huurreserveringen vrijgeven, herinneren om terug te brengen.
                     'hardware' => $this->rentals?->housekeeping() ?? 0,
                     'db.analyze' => $this->analyze(),
+                    // Sprint 19 (D): dagtabel van de omzet bijvullen (de eerste keer: de hele historiek, in stukken).
+                    'daily.sales' => $this->daily?->catchUp() ?? 0,
                     // Sprint 18 (B9): blokkades sinds de vorige run (eerste keer: laatste 24 uur).
                     'security.digest' => $this->digest?->run(
                         $run !== null && $run['last_run_at'] !== null ? new \DateTimeImmutable($run['last_run_at'] . ' UTC') : $now->modify('-1 day'),

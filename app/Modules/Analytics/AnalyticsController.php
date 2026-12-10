@@ -31,6 +31,11 @@ final class AnalyticsController
         if ($kind === 'locations') {
             return $this->allLocations($request);
         }
+        if ($kind === 'dashboard') { // Sprint 19: kerncijfers op Start
+            [$org, $loc] = $this->location($request);
+
+            return JsonResponse::data($this->analytics->dashboard($org, $loc));
+        }
         if (!in_array($kind, self::REPORTS, true)) {
             throw HttpException::notFound();
         }

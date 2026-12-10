@@ -1,12 +1,41 @@
 <?php /** @var callable $e */ /** @var string $appName */ ?>
-<header class="topbar">
-    <span class="brand"><?= $e($appName) ?> · Platformbeheer</span>
-    <span class="topbar-actions" hidden data-when="auth">
-        <span data-bind="user-name"></span>
-        <button type="button" class="btn btn-light" data-action="logout">Afmelden</button>
-    </span>
-</header>
-<main class="container">
+<?php require __DIR__ . '/../partials/admin-icons.php'; ?>
+<div class="admin-shell">
+    <!-- Sprint 19: zijbalk zoals in Beheer; de onderdelen zijn ankers naar de kaarten op deze pagina. -->
+    <aside class="sidebar" id="platform-nav" data-when="auth" hidden>
+        <div class="side-logo">
+            <span class="side-mark" aria-hidden="true"><?= $e(mb_substr($appName, 0, 1)) ?></span>
+            <span class="side-logo-text"><b><?= $e($appName) ?></b><small>Platformbeheer</small></span>
+        </div>
+        <nav class="side-nav" aria-label="Platformbeheer">
+            <div class="side-label">Klanten</div>
+            <a class="side-item" href="#verenigingen"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg><span>Verenigingen</span></a>
+            <a class="side-item" href="#demo"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>Demo en ondersteuning</span></a>
+            <div class="side-label">Facturatie</div>
+            <a class="side-item" href="#facturen"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Facturen</span></a>
+            <a class="side-item" href="#hardware"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg><span>Hardware</span></a>
+            <div class="side-label">Platform</div>
+            <a class="side-item" href="#lancering"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg><span>Lancering</span></a>
+            <a class="side-item" href="#audit"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Audit-log</span></a>
+        </nav>
+        <div class="side-user">
+            <span class="side-me">
+                <span class="avatar" aria-hidden="true" data-bind="user-initials"></span>
+                <span class="side-me-text"><b data-bind="user-name"></b><small data-bind="user-sub"></small></span>
+            </span>
+            <button type="button" class="icon-btn" data-action="logout" title="Afmelden" aria-label="Afmelden"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg></button>
+        </div>
+    </aside>
+    <button type="button" class="nav-backdrop" data-action="nav-close" aria-label="Menu sluiten" tabindex="-1"></button>
+
+    <div class="admin-body">
+        <header class="admin-topbar" data-when="auth" hidden>
+            <button type="button" class="icon-btn" data-action="nav-toggle" aria-controls="platform-nav" aria-expanded="false" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <span class="side-mark small-mark" aria-hidden="true"><?= $e(mb_substr($appName, 0, 1)) ?></span>
+            <b class="admin-topbar-title">Platformbeheer</b>
+        </header>
+<main class="admin-main">
+    <div class="auth-logo"><span class="side-mark" aria-hidden="true"><?= $e(mb_substr($appName, 0, 1)) ?></span><span><b><?= $e($appName) ?></b><small>Platformbeheer</small></span></div>
     <p class="alert" role="alert" hidden data-bind="message"></p>
 
     <section class="panel narrow" data-when="guest" hidden>
@@ -38,21 +67,40 @@
         </form>
     </section>
 
-    <section class="panel" data-when="auth" hidden>
-        <h2>Verenigingen</h2>
-        <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Instellingen → Abonnement).</p>
-        <div data-bind="orgs"></div>
-        <h3 class="small-title">Demo voor de startpagina</h3>
-        <p class="muted small">Een demovereniging zonder gebruikers en zonder echte bestellingen. De startpagina toont dan een QR-code ("Scan mij") naar de bestelpagina van de demotafel. Elke dag worden de demobestellingen gewist.</p>
-        <p><button type="button" class="btn btn-secondary" data-action="demo">Demovereniging aanmaken</button></p>
-        <div data-bind="support"></div>
-        <h3 class="small-title">Hardware</h3>
-        <div data-bind="hardware"></div>
-        <h3 class="small-title">Klaar voor de lancering?</h3>
-        <div data-bind="launch"></div>
-        <h3 class="small-title">Facturen</h3>
-        <div data-bind="invoices"></div>
-        <h3 class="small-title">Audit-log platform</h3>
-        <div data-bind="audit"></div>
-    </section>
+    <div data-when="auth" hidden>
+        <header class="page-head">
+            <p class="page-crumb">Platform</p>
+            <h1 class="page-title">Platformbeheer</h1>
+        </header>
+        <section class="panel platform-section" id="verenigingen">
+            <h2>Verenigingen</h2>
+            <p class="muted small">Je ziet geen kassagegevens. Voor ondersteuning moet een vereniging je eerst tijdelijk toegang geven (Beheer → Instellingen → Abonnement).</p>
+            <div data-bind="orgs"></div>
+        </section>
+        <section class="panel platform-section" id="demo">
+            <h2>Demo en ondersteuning</h2>
+            <h3 class="small-title">Demo voor de startpagina</h3>
+            <p class="muted small">Een demovereniging zonder gebruikers en zonder echte bestellingen. De startpagina toont dan een QR-code ("Scan mij") naar de bestelpagina van de demotafel. Elke dag worden de demobestellingen gewist.</p>
+            <p><button type="button" class="btn btn-secondary" data-action="demo">Demovereniging aanmaken</button></p>
+            <div data-bind="support"></div>
+        </section>
+        <section class="panel platform-section" id="facturen">
+            <h2>Facturen</h2>
+            <div data-bind="invoices"></div>
+        </section>
+        <section class="panel platform-section" id="hardware">
+            <h2>Hardware</h2>
+            <div data-bind="hardware"></div>
+        </section>
+        <section class="panel platform-section" id="lancering">
+            <h2>Klaar voor de lancering?</h2>
+            <div data-bind="launch"></div>
+        </section>
+        <section class="panel platform-section" id="audit">
+            <h2>Audit-log platform</h2>
+            <div data-bind="audit"></div>
+        </section>
+    </div>
 </main>
+    </div>
+</div>

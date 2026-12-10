@@ -33,6 +33,7 @@ final class ReportService
         private AuditLogger $audit,
         private ClockInterface $clock,
         private OrganizationSettings $settings,
+        private \App\Modules\Analytics\DailySales $daily,
     ) {
     }
 
@@ -89,6 +90,12 @@ final class ReportService
 
             return $id;
         });
+        // Sprint 19 (D): de afgesloten dag meteen in de dagtabel. Lukt dat niet, dan gebeurt het
+        // vanzelf bij het volgende rapport; het Z-rapport zelf is al bewaard.
+        try {
+            $this->daily->refresh($org, $locationId);
+        } catch (\Throwable) {
+        }
 
         return (array) $this->find($org, $id);
     }
