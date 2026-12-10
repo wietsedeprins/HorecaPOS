@@ -46,7 +46,9 @@ final class LaunchCheck
         $driver = (string) $this->config->get('mail.driver', 'mail');
         $mailOk = $this->db->query("SELECT 1 FROM POS_mail_outbox WHERE subject = ? AND status = 'sent' AND sent_at >= ? LIMIT 1", [self::TEST_SUBJECT, $week])->fetchColumn() !== false;
         $tasksOk = $this->db->query("SELECT 1 FROM POS_task_runs WHERE task = 'mail.flush' AND last_run_at >= ?", [$day])->fetchColumn() !== false;
-        $backupOk = $this->db->query("SELECT 1 FROM POS_platform_audit WHERE action = 'platform.backup_confirmed' AND occurred_at >= ? LIMIT 1", [$week])->fetchColumn() !== false;
+        $backupOk = $this->db->query("SELECT 1 FROM POS_platform_audit WHERE action = 'platform.backup_confirmed' AND occurred_at >= ? LIMIT 1", [SystemClock::toDb($this->clock->now()->modify('-90 days'))])->fetchColumn() !== false;
+        // Sprint 20: automatische back-up gelukt in de laatste 48 uur.
+        $autoOk = $this->db->query("SELECT 1 FROM POS_backups WHERE status = 'done' AND started_at >= ? LIMIT 1", [SystemClock::toDb($this->clock->now()->modify('-48 hours'))])->fetchColumn() !== false;
         $checks = [
             ['seller', $this->invoices->enabled(), 'Gegevens van de onderneming (facturen)', 'Vul INVOICE_SELLER_… in .env in (naam, adres, ondernemingsnummer) en laat INVOICE_VAT_MODE bevestigen door je boekhouder.'],
             ['legal', $concept === [], 'Juridische teksten nagekeken', $concept === [] ? '' : 'Nog concept of met [in te vullen] velden: ' . implode(', ', $concept) . ' (resources/legal/, zie docs/juridisch/README.md).'],
@@ -55,7 +57,8 @@ final class LaunchCheck
                 : (filter_var($from, FILTER_VALIDATE_EMAIL) === false ? 'MAIL_FROM_ADDRESS ontbreekt of is ongeldig in .env (bv. noreply@jouwdomein.be).' : 'Stuur een testmail en kijk of hij aankomt (ook in de spam).')],
             ['https', str_starts_with((string) $this->config->get('app.url', ''), 'https://'), 'Beveiligde verbinding (https)', 'APP_URL moet met https:// beginnen.'],
             ['tasks', $tasksOk, 'Periodieke taken liepen de laatste 24 uur', 'Cron voor scripts/cron.php, of gewoon verkeer op de site (taken lopen mee).'],
-            ['backup', $backupOk, 'Back-up gecontroleerd (laatste 7 dagen)', 'Controleer zelf dat er een back-up van de database is en dat je ze kunt terugzetten; bevestig het hier.'],
+            ['backup_auto', $autoOk, 'Automatische back-up gelukt (laatste 48 uur)', 'Zie Bewaking hieronder: maak nu een back-up, of kijk waarom hij mislukte.'],
+            ['backup', $backupOk, 'Terugzetten van een back-up geoefend (laatste 90 dagen)', 'Download een back-up, zet hem terug in een lege testdatabank (docs/BACKUP.md) en bevestig het hier.'],
         ];
         $checks = array_map(static fn (array $c): array => ['key' => $c[0], 'ok' => (bool) $c[1], 'label' => $c[2], 'help' => $c[1] ? '' : $c[3]], $checks);
 

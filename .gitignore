@@ -15,6 +15,7 @@
 /storage/cache/*
 !/storage/cache/.gitkeep
 /storage/sessions/
+/storage/backups/
 
 # Tests en tools
 /.phpunit.cache/

@@ -50,6 +50,28 @@ abstract class ApiTestCase extends DatabaseTestCase
         $this->mollie = new \Tests\Support\FakeMollie();
         $this->sumup->mollie = $this->mollie;
         $this->mailer = new \App\Services\Mail\LogMailer();
+        // Sprint 20: back-ups nooit in storage/ van de repo schrijven.
+        $this->backupDir = sys_get_temp_dir() . '/horecapos-test-backups-' . getmypid();
+        self::removeDir($this->backupDir);
+    }
+
+    protected function tearDown(): void
+    {
+        self::removeDir($this->backupDir);
+        parent::tearDown();
+    }
+
+    protected string $backupDir = '';
+
+    protected static function removeDir(string $dir): void
+    {
+        if ($dir === '' || !is_dir($dir)) {
+            return;
+        }
+        foreach (array_diff((array) scandir($dir), ['.', '..']) as $f) {
+            @unlink($dir . '/' . $f);
+        }
+        @rmdir($dir);
     }
 
     public static function tearDownAfterClass(): void
@@ -63,7 +85,7 @@ abstract class ApiTestCase extends DatabaseTestCase
         $pdo = $this->db->pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
         foreach (['POS_hw_rental_units', 'POS_hw_rentals', 'POS_hw_order_lines', 'POS_hw_orders', 'POS_hw_requests', 'POS_hw_units', 'POS_hw_bundle_items', 'POS_hw_bundles', 'POS_hw_products',
-            'POS_invoice_lines', 'POS_member_token_movements', 'POS_member_fees', 'POS_invoices', 'POS_invoice_counters', 'POS_subscriptions', 'POS_billing_payments', 'POS_email_tokens', 'POS_mail_outbox', 'POS_platform_users', 'POS_platform_audit', 'POS_support_grants', 'POS_task_runs', 'POS_event_prices', 'POS_event_costs', 'POS_qr_points', 'POS_events', 'POS_cash_categories', 'POS_stock_movements', 'POS_stock_items', 'POS_terminal_payments', 'POS_payment_terminals', 'POS_payment_providers', 'POS_print_jobs', 'POS_print_routes', 'POS_printers', 'POS_fiscal_journal', 'POS_journal_heads', 'POS_z_reports', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines', 'POS_tickets', 'POS_ticket_counters',
+            'POS_backups', 'POS_error_events', 'POS_invoice_lines', 'POS_member_token_movements', 'POS_member_fees', 'POS_invoices', 'POS_invoice_counters', 'POS_subscriptions', 'POS_billing_payments', 'POS_email_tokens', 'POS_mail_outbox', 'POS_platform_users', 'POS_platform_audit', 'POS_support_grants', 'POS_task_runs', 'POS_event_prices', 'POS_event_costs', 'POS_qr_points', 'POS_events', 'POS_cash_categories', 'POS_stock_movements', 'POS_stock_items', 'POS_terminal_payments', 'POS_payment_terminals', 'POS_payment_providers', 'POS_print_jobs', 'POS_print_routes', 'POS_printers', 'POS_fiscal_journal', 'POS_journal_heads', 'POS_z_reports', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines', 'POS_tickets', 'POS_ticket_counters',
             'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_events', 'POS_order_line_modifiers', 'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_orders', 'POS_order_counters', 'POS_members',
             'POS_device_production_areas', 'POS_tables', 'POS_floor_areas', 'POS_user_recovery_codes', 'POS_user_mfa', 'POS_modifier_allergens', 'POS_product_allergens', 'POS_product_modifier_groups', 'POS_modifiers', 'POS_modifier_groups',
             'POS_variant_location_settings', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas',
@@ -81,6 +103,7 @@ abstract class ApiTestCase extends DatabaseTestCase
         $app->container()->instance(Database::class, $this->db);
         $app->container()->instance(ClockInterface::class, $this->clock);
         $app->container()->instance(SessionStore::class, $session);
+        $app->container()->instance(\App\Services\Backup\BackupService::class, new \App\Services\Backup\BackupService($this->db, $this->clock, $this->backupDir));
 
         return $app;
     }

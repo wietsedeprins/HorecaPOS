@@ -21,10 +21,19 @@ use Throwable;
  */
 final class ErrorHandler
 {
+    /** @var (\Closure(Throwable, ?Request, string): void)|null Sprint 20: bewaking (ErrorMonitor) */
+    private ?\Closure $reporter = null;
+
     public function __construct(
         private Logger $logger,
         private bool $debug = false,
     ) {
+    }
+
+    /** @param callable(Throwable, ?Request, string): void $reporter */
+    public function setReporter(callable $reporter): void
+    {
+        $this->reporter = \Closure::fromCallable($reporter);
     }
 
     public function register(): void
@@ -79,6 +88,13 @@ final class ErrorHandler
             'path' => $request?->path(),
             'exception' => $e,
         ]);
+        if ($this->reporter !== null) {
+            try {
+                ($this->reporter)($e, $request, $reference);
+            } catch (Throwable) {
+                // Bewaking mag de foutpagina nooit breken.
+            }
+        }
 
         $message = 'Er is een interne fout opgetreden.';
         if ($this->debug) {

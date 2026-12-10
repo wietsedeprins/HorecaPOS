@@ -175,9 +175,91 @@
             : 'Nog niet klaar: werk eerst de punten met ✘ af.', d.ready ? 'small' : 'muted small'));
     }
 
+    // Sprint 20: back-ups (in stappen, zonder cron) en bewaking.
+    function size(b) {
+        if (!b) { return '—'; }
+        return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' kB';
+    }
+    function when(at) {
+        if (!at) { return '—'; }
+        var t = Date.parse(String(at).replace(' ', 'T') + 'Z');
+        return isNaN(t) ? '—' : new Date(t).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    var backupBusy = false;
+    function stepBackup(id, status) {
+        api.post('/api/v1/platform/backups/' + id + '/step').then(function (p) {
+            if (p.status === 'running') {
+                status.textContent = 'Bezig: tabel ' + p.tables_done + ' van ' + p.table_count + ', ' + p.row_count.toLocaleString('nl-BE') + ' rijen…';
+                window.setTimeout(function () { stepBackup(id, status); }, 250);
+                return;
+            }
+            backupBusy = false;
+            if (p.status === 'done') { ok('Back-up klaar: ' + p.row_count.toLocaleString('nl-BE') + ' rijen, ' + size(p.size_bytes) + '.'); }
+            else { api.message(msg, 'Back-up mislukt (' + (p.error_code || 'onbekend') + ').'); }
+            loadBackups();
+            loadMonitor();
+        }, function (e) { backupBusy = false; fail(e); loadBackups(); });
+    }
+    function renderBackups(d) {
+        var box = $('[data-bind="backups"]');
+        box.textContent = '';
+        box.appendChild(el('p', 'HorecaPOS maakt zelf elke nacht (en na een Z-rapport) een back-up van de hele database, in kleine stappen zodat geen enkele aanvraag te lang duurt. '
+            + 'Bewaard: de laatste ' + d.keep_latest + ' en één per week voor ' + d.keep_weeks + ' weken. Download er geregeld een en bewaar die buiten de server.', 'small'));
+        var status = el('p', d.running ? 'Er loopt een back-up (tabel ' + d.running.tables_done + ' van ' + d.running.table_count + ').' : '', 'small');
+        status.setAttribute('data-bind', 'backup-status');
+        var bar = el('div', null, 'btn-row');
+        bar.appendChild(button('Nu back-up maken', '', function () {
+            if (backupBusy) { return; }
+            backupBusy = true;
+            status.textContent = 'Back-up starten…';
+            api.post('/api/v1/platform/backups').then(function (p) { stepBackup(p.id, status); }, function (e) { backupBusy = false; fail(e); });
+        }));
+        box.appendChild(bar);
+        box.appendChild(status);
+        if (d.running && !backupBusy) { backupBusy = true; stepBackup(d.running.id, status); }
+        var label = { done: 'Gelukt', running: 'Bezig', failed: 'Mislukt' };
+        box.appendChild(table(['Gestart', 'Soort', 'Status', 'Rijen', 'Grootte', 'Door', 'Bestand'], d.backups.map(function (b) {
+            var file;
+            if (b.available) {
+                file = el('a', 'Downloaden');
+                file.href = api.base + '/api/v1/platform/backups/' + b.id + '/download';
+                file.setAttribute('download', b.file_name);
+            } else {
+                file = el('span', b.removed_at ? 'opgeruimd' : '—', 'muted');
+            }
+            return [when(b.started_at), b.trigger_type === 'auto' ? 'automatisch' : 'met de hand', (label[b.status] || b.status) + (b.error_code ? ' (' + b.error_code + ')' : ''),
+                b.row_count ? b.row_count.toLocaleString('nl-BE') : '—', size(b.size_bytes), b.started_by || 'systeem', file];
+        })));
+    }
+    function loadBackups() {
+        api.get('/api/v1/platform/backups').then(renderBackups, function () {});
+    }
+    function renderMonitor(d) {
+        var box = $('[data-bind="monitor"]');
+        box.textContent = '';
+        box.appendChild(el('h3', 'Toestand'));
+        var bk = d.backup || {};
+        box.appendChild(el('p', bk.problem ? '✘ Back-up: ' + bk.problem : '✔ Laatste geslaagde back-up: ' + when(bk.last && bk.last.finished_at), 'small'));
+        box.appendChild(el('p', d.recipients > 0 ? 'Meldingen gaan per e-mail naar ' + d.recipients + ' adres(sen) (platformbeheerders en MONITOR_EMAIL).' : '✘ Niemand krijgt meldingen: er is geen actieve platformbeheerder en geen MONITOR_EMAIL.', 'small'));
+        box.appendChild(el('h3', 'Achtergrondtaken'));
+        box.appendChild(table(['Taak', 'Laatst gelopen', 'Elke'], d.tasks.map(function (t) {
+            return [t.task, when(t.last_run_at), t.interval_seconds >= 3600 ? Math.round(t.interval_seconds / 3600) + ' u' : Math.round(t.interval_seconds / 60) + ' min'];
+        })));
+        box.appendChild(el('h3', 'Fouten (' + d.errors_24h + ' in de laatste 24 uur)'));
+        box.appendChild(el('p', 'Alleen soort, plaats in de code en route worden bewaard; nooit de foutboodschap, gegevens of persoonsgegevens. Zoek de referentie op in storage/logs voor details.', 'muted small'));
+        box.appendChild(d.errors.length === 0 ? el('p', 'Geen fouten geregistreerd.', 'small') : table(['Laatst', 'Aantal', 'Soort', 'Klasse', 'Plaats', 'Route', 'Referentie'], d.errors.map(function (e) {
+            return [when(e.last_seen_at), String(e.occurrences), e.kind === 'task' ? 'taak' : 'aanvraag', e.exception_class, e.location || '—', ((e.method || '') + ' ' + (e.route || '')).trim() || '—', e.last_reference || '—'];
+        })));
+    }
+    function loadMonitor() {
+        api.get('/api/v1/platform/monitor').then(renderMonitor, function () {});
+    }
+
     function loadAll() {
         api.get('/api/v1/platform/launch').then(renderLaunch, function () {});
         loadInvoices();
+        loadBackups();
+        loadMonitor();
         // Sprint 16: hardware (aanvragen, bestellingen, verhuur, catalogus).
         if (window.HorecaPlatformHardware) { window.HorecaPlatformHardware.load(msg); }
         api.get('/api/v1/platform/organizations').then(function (d) { renderOrgs(d.organizations); }, fail);

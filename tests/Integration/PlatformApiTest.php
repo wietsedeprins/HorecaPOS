@@ -176,7 +176,7 @@ final class PlatformApiTest extends ApiTestCase
         $this->platformUser();
         $p = $this->platformLogin();
         $d = $p->json('GET', '/api/v1/platform/launch')['data'];
-        self::assertSame(['seller', 'legal', 'mollie', 'mail', 'https', 'tasks', 'backup'], array_column($d['checks'], 'key'));
+        self::assertSame(['seller', 'legal', 'mollie', 'mail', 'https', 'tasks', 'backup_auto', 'backup'], array_column($d['checks'], 'key'));
         self::assertFalse($d['ready']);
         self::assertSame([false, false], [$d['signup_enabled'], $d['site_public']]);
         $byKey = array_column($d['checks'], null, 'key');
@@ -192,8 +192,8 @@ final class PlatformApiTest extends ApiTestCase
         self::assertContains('platform.backup_confirmed', $this->db->query('SELECT action FROM POS_platform_audit')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertFalse($d['signup_enabled'], 'Zet niets aan');
 
-        // Na 8 dagen moet de back-up opnieuw bevestigd worden.
-        $this->clock->advance(8 * 86400);
+        // Sprint 20: na 91 dagen moet het terugzetten opnieuw geoefend worden.
+        $this->clock->advance(91 * 86400);
         $p = $this->platformLogin();
         self::assertFalse(array_column($p->json('GET', '/api/v1/platform/launch')['data']['checks'], 'ok', 'key')['backup']);
     }
