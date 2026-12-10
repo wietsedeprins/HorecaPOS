@@ -89,6 +89,40 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 21A (kassa zonder internet)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **321 tests, 19 462 controles: OK** |
+| PHPUnit volledig, PHP 8.5.12 (Docker) | **321 tests, 19 462 controles: OK** |
+| `Sprint21Test` (9): offline verkoop geboekt met echt tijdstip, opnieuw doorsturen onschadelijk; oude bestelling als geserveerd, prijs gewijzigd en geen lade open gemarkeerd (niet geweigerd); tafel intussen bezet → extra rekening en de volgende ronde volgt; dag al afgesloten → volgende dag, dubbel betaald bewaard en gemarkeerd; onboekbaar → geweigerd en bewaard; klok vooruit en limieten; online regel-`uuid` behouden en dubbel geweigerd; Beheer: lijst, samenvatting, Nagekeken (recht, 409, audit); doorsturen alleen met personeelssessie op een kassatoestel | OK |
+| `TenantIsolationTest`: organisatie B kan een offline-melding van A niet lezen of nagekeken zetten | OK |
+| `UpgradePathTest`: Sprint 20 → 21A (38 migraties, offlinekolommen leeg) | OK |
+| Playwright e2e `s21-e2e.js` (Chromium, netwerk uitgezet in de browser): service worker actief; oranje balk; offline bestellen, cash (T1-0001, € 30,65) en kaart (T1-0002); herladen zonder internet (kassa opent, 5 te versturen); tweede toestel neemt tafel 3 online; doorsturen: 2 tickets met voorlopig nummer en tijdstip, cash in de lade, tafel 3 = rekening A + B met markering, geen dubbele regels, verse bestellingen naar de keuken, journaal intact; Beheer → Offline verkopen: 1 na te kijken, nagekeken met notitie, geen horizontale scroll | **OK** |
+| Playwright e2e Sprint 18 en Sprint 17 (regressie) | **OK** |
+
+### Update in één keer (Sprint 9 + Live → 21A)
+
+Zelfde kopie van het live-schema als in Sprint 19 en 20 (26 migraties, 36 500 tickets).
+
+| Controle | Resultaat |
+|---|---|
+| Import `21a-migraties-10-tot-21a.sql` | OK, 1,8 s, 38 migraties |
+| Schema na de update vs. verse installatie | **identiek** |
+| Bestaande gegevens | **ongewijzigd**, behalve `POS_role_permissions` +2 (zoals in Sprint 19) |
+| Browser (`s19-live-e2e.js`) na de update | **OK** (36 500 tickets, netto gelijk, Dagafsluiting, Abonnement gratis, printers, nieuwe PIN van 6) |
+
+Gevonden en opgelost tijdens het testen: de isolatietest kende de nieuwe route
+`/api/v1/offline-issues/{id}/resolve` nog niet; toegevoegd met een melding van organisatie A.
+
+**Niet getest**: een echte tablet, iPad of gsm zonder wifi (alleen Chromium met het netwerk
+uitgezet; Safari/iOS bewaart service workers en IndexedDB anders en kan ze na weken zonder gebruik
+wissen); `/kassa-sw` op Apache bij one.com; twee toestellen die echt tegelijk offline dezelfde tafel
+afrekenen (wel nagebootst in `Sprint21Test`); een lange storing (uren, honderden verkopen); de
+keukenprinter na het doorsturen (alleen de keukenbon in de databank).
+
 ## Resultaten Sprint 20 (back-up, bewaking, handleiding)
 
 Uitgevoerd op 2026-12-10.

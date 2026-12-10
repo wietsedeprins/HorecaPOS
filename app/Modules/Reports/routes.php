@@ -19,4 +19,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/tickets', [R::class, 'tickets'], $read);
     $router->get('/api/v1/tickets/{id:\d+}', [R::class, 'ticket'], $read);
     $router->post('/api/v1/journal/verify', [R::class, 'verify'], $write);
+    // Sprint 21A: offline verkopen met een opmerking of die niet geboekt konden worden.
+    $router->get('/api/v1/offline-issues', [\App\Modules\Reports\OfflineIssuesController::class, 'index'], $read);
+    $router->post('/api/v1/offline-issues/{id:\d+}/resolve', [\App\Modules\Reports\OfflineIssuesController::class, 'resolve'], $write);
 };

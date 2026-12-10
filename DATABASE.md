@@ -266,6 +266,25 @@ Ontwerpprincipes voor volgende sprints:
 - Markeringen in `POS_task_runs`: `backup`, `monitor.digest` en `monitor.backup_alert` (laatste
   back-upmelding, hoogstens één per dag).
 
+### Sprint 21A: offline verkopen
+
+- `POS_tickets`: `offline_ref` (voorlopig nummer van het toestel, bv. `T2-0007`), `sold_at`
+  (echt tijdstip van de offline verkoop; `issued_at` = wanneer de server het boekte) en
+  `offline_flags` (komma-gescheiden markeringen). Leeg bij gewone tickets. Index
+  `(organization_id, offline_ref)`.
+- `POS_offline_issues`: één rij per doorgestuurde handeling (`op_type` `send` of `pay`) met een
+  markering (`status` `flagged`: geboekt) of die niet geboekt kon worden (`rejected`: het pakket
+  van het toestel staat in `payload`, zodat niets verloren gaat). `op_uuid` (= `batch_uuid` of
+  `ticket_uuid`) is uniek: opnieuw doorsturen maakt geen tweede rij. `details` (JSON) zegt wat er
+  anders was. `resolved_at`, `resolved_by_user_id`, `resolution_note` bij **Nagekeken**.
+- Markeringen: `price_changed`, `unavailable`, `table_conflict`, `order_closed`, `double_paid`,
+  `late`, `no_drawer`, `clock`, `staff_inactive`, `permission`, `amount_mismatch`, `rejected`.
+- Een offline bestelling op een intussen bezette tafel wordt een extra rekening (deel A–D) met
+  een vaste vervangende `uuid` (`OfflineSyncService::alias`, sha256, versie 8): latere rondes van
+  dezelfde offline rekening volgen die.
+- `POS_offline_issues` hoort bij de organisatie: in `OrganizationData::TABLES` (export,
+  verwijderen) en in de nulstelling van proefgegevens.
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

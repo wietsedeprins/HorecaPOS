@@ -5,6 +5,41 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 21A: kassa zonder internet
+- Keuzes uitbater: (1b) offline PIN-wissel alleen voor wie de laatste 24 u op dit toestel
+  aanmeldde, niet voor eigenaar/manager (komt in 21B); (2) offline afrekenen met cash en kaart
+  (manueel); (3) Z waarschuwt bij wachtende offline verkopen, late verkopen gaan naar de volgende
+  dag; (4) keuken: wat binnen 15 min doorkomt gaat naar de keuken, ouder wordt als geserveerd
+  geboekt; (5) in twee delen (21A, 21B).
+- **Kassa opent zonder internet**: service worker (`/kassa-sw`, via een PHP-route zodat de
+  strikte CSP van statische bestanden blijft) bewaart de kassapagina en de scripts; netwerk
+  eerst, na 4 s de bewaarde versie. Catalogus, zaalplan, favorieten en open bestellingen worden
+  per toestel in IndexedDB bewaard.
+- **Bestellen en afrekenen zonder internet**: een oranje balk "Geen internet"; bestellen op
+  tafels en aan de toog; afrekenen met **cash** (afgerond op 5 cent) of **kaart (manueel)**; een
+  voorlopig ticketnummer per toestel (`T<toestel>-0001`); geen korting, drankkaart, terminal of
+  afdrukken zolang het offline is. Herladen zonder internet verliest niets.
+- **Doorsturen**: als het internet terug is, stuurt de kassa alles in volgorde door
+  (`POST /api/v1/pos/offline`, 50 per keer, elke 15 s geprobeerd). Elke handeling telt één keer
+  (`batch_uuid`, `ticket_uuid`, regel-`uuid`), ook bij opnieuw versturen.
+- **Conflicten** worden niet geweigerd maar geboekt en gemarkeerd: prijs gewijzigd, product niet
+  meer beschikbaar, tafel intussen bezet (wordt een extra rekening A–D op die tafel), bestelling
+  intussen gesloten of samengevoegd, dubbel betaald, laat (na het Z-rapport: volgende
+  bedrijfsdag), geen lade open, klok van het toestel fout, medewerker inactief, bedrag anders.
+  Wat echt niet kan (onbekende medewerker, ongeldige gegevens) wordt bewaard als "niet geboekt".
+- Ticket krijgt `offline_ref` (voorlopig nummer) en `sold_at` (echt tijdstip); het dagboek
+  (hash-keten) blijft sluitend.
+- **Beheer → Cijfers → Offline verkopen**: lijst van gemarkeerde en niet geboekte verkopen met
+  uitleg in gewone taal, per vestiging; **Nagekeken** met een notitie (recht Dagafsluiting,
+  in de audit-log). `GET /api/v1/offline-issues`, `POST /api/v1/offline-issues/{id}/resolve`.
+- Migratie `2026_12_12_000001_offline_sales`: `POS_tickets.offline_ref/sold_at/offline_flags`,
+  nieuwe tabel `POS_offline_issues` (ook in export, verwijderen en nulstelling).
+- Online stuurt de kassa nu ook de `uuid` van elke regel mee; dezelfde regel twee keer geeft
+  422.
+- Hulpartikel *Storing*: "Internet of wifi weg" herschreven; `docs/TERUGVALPLAN.md` bijgewerkt.
+- **Update in één keer**: kit `installatiekit/sprint-21a` met `21a-migraties-10-tot-21a.sql` en
+  `docs/UPDATE-SPRINT-21A.md` (Sprint 9 + Live → 21A, 38 migraties).
+
 ### Sprint 20: automatische back-up, bewaking, handleiding
 - **Automatische back-up (A)**:
   - migratie `2026_12_11_000001`: `POS_backups`;

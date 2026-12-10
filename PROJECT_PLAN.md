@@ -42,6 +42,8 @@ product (SaaS) voor meerdere organisaties.
 | 18 *(afgerond; update-kit klaar, nog niet live)* | Snelheid en verharding na de audits van december 2026: afrekenen en keukenscherm snel ook na jaren, cache en compressie, minder aanvragen van toestellen, archief-ZIP, limiet op aanvraaggrootte, QR-limiet per tafel, oplopende PIN-blokkade, melding bij verdachte activiteit | Blijft snel en moeilijk te misbruiken |
 | 19 *(afgerond; update-kit klaar, nog niet live)* | Beheer v2 (zijbalk, dashboard op Start), dagtabel voor snelle rapporten, één update-kit van Sprint 9 + Live naar 19 (getest op het live-schema met een jaar gegevens) | Professionele uitstraling; in één keer up-to-date |
 | 20 *(afgerond; update-kit klaar, nog niet live)* | Automatische back-up in stappen met download in platformbeheer, bewaking met e-mail, uitgebreide handleiding (beheer, kassa, bediening) met schermafdrukken en PDF, testlijst Epson, één update-kit van Sprint 9 + Live naar 20 | Gegevens veilig; iedereen weet hoe het werkt |
+| 21A *(afgerond; update-kit klaar, nog niet live)* | Kassa zonder internet: kassa opent offline, bestellen en afrekenen (cash, kaart manueel) met voorlopig ticketnummer, later doorsturen zonder dubbels, conflicten markeren, Beheer → Offline verkopen | Verder werken als het internet wegvalt |
+| 21B *(gepland)* | Offline PIN-wissel (laatste 24 u op dit toestel, niet voor eigenaar/manager), keukenhint "roep af", waarschuwing bij het Z-rapport, handleiding en terugvalplan | Ook bij een lange storing vlot verder |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;
@@ -74,7 +76,7 @@ is, moet zelf nagaan of een GKS verplicht is; HorecaPOS is daar nu niet voor bed
 | GKS/SCE-plicht en certificering | Hoog: kan productiegebruik blokkeren | Vroeg juridisch/fiscaal advies; architectuur voorbereiden op FDM/VSC |
 | Limieten one.com Beginner: **4 gelijktijdige PHP-processen**, geen cron, geen SSH, 1 database | Hoog: bij drukte kan de kassa trager worden of requests weigeren | Korte polling, requests < 100 ms, geen long polling; belastingstest vóór ingebruikname; bij onvoldoende marge upgrade naar een groter pakket of VPS (architectuur is hostingonafhankelijk) |
 | Geen staging-omgeving (1 database) | Middel | Alles lokaal testen; productie-export vóór elke migratie |
-| Internetuitval in de zaak | Hoog: kassa onbruikbaar | Offline-strategie ontwerpen in Sprint 3–4; 4G-fallback adviseren |
+| Internetuitval in de zaak | Middel (was hoog): sinds Sprint 21A werkt de kassa offline verder | Offline bestellen en afrekenen (21A, 21B); 4G-fallback blijft aangeraden |
 | Printen vanuit de cloud | Middel | Lokale print-bridge (Sprint 5) |
 | Gegevensbescherming (GDPR) | Middel | Dataminimalisatie, logging zonder persoonsgegevens, verwerkersovereenkomst met hosting |
 

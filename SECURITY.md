@@ -272,6 +272,28 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
 - Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
   van.
 
+## Kassa zonder internet (Sprint 21A)
+
+- **Doorsturen vraagt een aangemelde medewerker**: `POST /api/v1/pos/offline` zit achter
+  sessie, CSRF, toestel en personeel (PIN), alleen voor kassatoestellen. Een toestelcookie
+  zonder PIN kan niets boeken. Een ontkoppeld toestel kan niet meer doorsturen: de verkopen
+  blijven op het toestel staan (zichtbaar als "te versturen").
+- Elke handeling vermeldt wie ze deed; de server controleert dat die medewerker bestaat in deze
+  organisatie (anders "niet geboekt") en markeert inactieve medewerkers en ontbrekende rechten.
+  Prijzen en totalen worden door de server opnieuw berekend; een ander bedrag wordt gemarkeerd,
+  nooit stil overgenomen. Tijdstippen in de toekomst (> 5 min) of ongeldig: markering `clock`.
+- Hoogstens 50 handelingen per aanvraag; elke handeling is idempotent (`batch_uuid`,
+  `ticket_uuid`, regel-`uuid`).
+- **Op het toestel**: catalogus, zaalplan, open bestellingen en de wachtrij staan in IndexedDB
+  (`horecapos-offline`) van die browser. Geen wachtwoorden, PIN's of sleutels. Wie het toestel
+  in handen heeft, ziet de open bestellingen; dat was online al zo.
+- **Service worker** `/kassa-sw` wordt via PHP geserveerd (met de gewone CSP en `no-cache`), en
+  bewaart alleen `/kassa` en `/assets/` (geen API-antwoorden).
+- Zolang de kassa offline is, vergrendelt ze niet automatisch en kan de medewerker niet
+  wisselen (een PIN kan offline niet gecontroleerd worden). Offline PIN-wissel komt in 21B.
+- **Nagekeken** zetten vraagt het recht Dagafsluiting en komt in de audit-log
+  (`offline.resolved`); een geweigerde handeling geeft `offline.rejected`.
+
 ## Back-ups, bewaking en handleiding (Sprint 20)
 
 - **Back-upbestanden** bevatten de hele database: wachtwoord-hashes, versleutelde

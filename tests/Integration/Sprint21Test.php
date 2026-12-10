@@ -292,6 +292,49 @@ final class Sprint21Test extends ApiTestCase
         self::assertSame('done', $r['results'][0]['status'], json_encode($r, JSON_THROW_ON_ERROR));
     }
 
+    public function testManagerSeesAndResolvesOfflineIssuesInBeheer(): void
+    {
+        $this->setUpShop();
+        $pos = $this->device();
+        $this->as($pos, 'waiter');
+        $pils = $this->line('pils', 2, 300);
+        $this->sync($pos, [
+            $this->sendOp(Uuid::v7(), ['order_type' => 'counter'], [$pils], '2026-11-11T11:58:00Z'),
+            $this->sendOp(Uuid::v7(), ['order_type' => 'counter'], [$this->line('steak', 1, 2400)], '2026-11-11T11:59:00Z', 'nobody'),
+        ]);
+        $loc = $this->o['location'];
+
+        $d = $this->owner->json('GET', '/api/v1/offline-issues?location_id=' . $loc)['data'];
+        self::assertSame(200, $this->owner->status());
+        self::assertSame([2, true], [$d['open'], $d['can_resolve']]);
+        $byStatus = array_column($d['issues'], null, 'status');
+        self::assertSame(['price_changed'], $byStatus['flagged']['flags']);
+        self::assertSame('Pils', $byStatus['flagged']['details'][0]['details']['product']);
+        self::assertSame(['rejected'], $byStatus['rejected']['flags']);
+        self::assertSame(['1 × Steak à € 24,00'], $byStatus['rejected']['summary'], 'Leesbaar voor manueel boeken.');
+        self::assertNull($byStatus['flagged']['summary']);
+
+        $this->owner->json('POST', '/api/v1/offline-issues/' . $byStatus['flagged']['id'] . '/resolve', ['note' => 'prijs ok']);
+        self::assertSame(200, $this->owner->status());
+        $this->owner->json('POST', '/api/v1/offline-issues/' . $byStatus['flagged']['id'] . '/resolve', []);
+        self::assertSame(409, $this->owner->status());
+        self::assertSame(1, $this->owner->json('GET', '/api/v1/offline-issues?location_id=' . $loc)['data']['open']);
+        $all = $this->owner->json('GET', '/api/v1/offline-issues?location_id=' . $loc . '&status=all')['data']['issues'];
+        self::assertCount(2, $all);
+        $resolved = array_values(array_filter($all, static fn (array $i): bool => $i['resolved_at'] !== null))[0];
+        self::assertSame(['prijs ok', 'Eigenaar Café De Hoek'], [$resolved['note'], $resolved['resolved_by']]);
+        self::assertContains('offline.resolved', $this->auditActions($this->o['org']));
+
+        // Andere vereniging ziet en wijzigt niets.
+        $other = $this->bootstrapOrganization('Café Elders', 'elders@example.test');
+        $client = $this->login('elders@example.test');
+        $client->json('GET', '/api/v1/offline-issues?location_id=' . $loc);
+        self::assertSame(403, $client->status());
+        $client->json('POST', '/api/v1/offline-issues/' . $byStatus['rejected']['id'] . '/resolve', []);
+        self::assertSame(404, $client->status());
+        self::assertNotNull($other);
+    }
+
     public function testSyncNeedsAStaffSessionOnAPosDevice(): void
     {
         $this->setUpShop();
