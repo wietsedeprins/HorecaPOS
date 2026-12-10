@@ -237,7 +237,7 @@ final class OrderRepository
             'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at,
                     price_source, token_count, is_prepaid)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [Uuid::toBinary(Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
+            [Uuid::toBinary(isset($l['uuid']) && is_string($l['uuid']) ? $l['uuid'] : Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
                 $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now(),
                 $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false)],
         );

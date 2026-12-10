@@ -87,9 +87,13 @@ final class OrderService
      * @param array<string, mixed> $payload
      * @return array<string, mixed> de bijgewerkte bestelling
      */
-    public function send(array $device, array $staff, string $orderUuid, array $payload): array
+    public function send(array $device, array $staff, string $orderUuid, array $payload, ?OfflineContext $offline = null): array
     {
-        $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        if ($offline === null) {
+            $this->requirePermission($staff, Permission::ORDERS_CREATE);
+        } elseif (!in_array(Permission::ORDERS_CREATE, $staff['permissions'], true)) {
+            $offline->flag('permission', ['permission' => Permission::ORDERS_CREATE, 'user_id' => $staff['id']]);
+        }
         if (!Uuid::isValid($orderUuid)) {
             throw HttpException::notFound();
         }
@@ -112,11 +116,13 @@ final class OrderService
         }
 
         $location = $this->location($device);
-        $businessDate = BusinessDay::for($this->clock->now(), (string) $location['timezone'], (string) $location['business_day_starts_at']);
-        $rates = $this->taxRates->ratesOn($this->clock->now()->setTimezone(new DateTimeZone((string) $location['timezone'])));
+        // Sprint 21A: offline = de bedrijfsdag en btw van toen (de dag is door de sync al gekozen).
+        $at = $offline?->occurredAt ?? $this->clock->now();
+        $businessDate = $offline?->businessDate ?? BusinessDay::for($at, (string) $location['timezone'], (string) $location['business_day_starts_at']);
+        $rates = $this->taxRates->ratesOn($at->setTimezone(new DateTimeZone((string) $location['timezone'])));
 
         try {
-            return $this->db->transaction(function () use ($device, $staff, $org, $orderUuid, $payload, $batchUuid, $rawLines, $businessDate, $rates): array {
+            return $this->db->transaction(function () use ($device, $staff, $org, $orderUuid, $payload, $batchUuid, $rawLines, $businessDate, $rates, $offline): array {
                 $order = $this->orders->findOrderByUuid($org, Uuid::toBinary($orderUuid), true);
                 $isNew = $order === null;
                 if ($isNew) {
@@ -129,7 +135,7 @@ final class OrderService
                     throw HttpException::conflict('order_closed', 'Deze bestelling is al afgesloten.');
                 }
 
-                $lines = $this->priceLines($device, $order, $rawLines, $rates);
+                $lines = $this->priceLines($device, $order, $rawLines, $rates, $offline);
                 $batchId = $this->orders->insertBatch(Uuid::toBinary($batchUuid), $org, $order['id'], $staff['id'], $device['id']);
 
                 // Per afdeling en gang één verzending (= één keukenbon / KDS-kaartje).
@@ -146,7 +152,13 @@ final class OrderService
                         $lineId = $this->orders->insertLine($org, $order['id'], $sendId, $line);
                         $stockLines[] = ['line_id' => $lineId, 'variant_id' => (int) $line['variant_id'], 'quantity' => (int) $line['quantity']];
                     }
-                    $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'], ['lines' => count($groupLines)]);
+                    $this->orders->event($org, $device['location_id'], 'send.created', $order['id'], $sendId, null, $staff['id'], $device['id'],
+                        ['lines' => count($groupLines)] + ($offline !== null ? ['offline' => true, 'occurred_at' => $offline->occurredAt->format(DATE_ATOM)] : []));
+                    if ($offline !== null && !$offline->kitchenFresh) {
+                        // Sprint 21A: te oud voor de keuken (al afgeroepen tijdens de storing): als geserveerd boeken, geen bon.
+                        $this->orders->setSendStatus($org, $sendId, 'served', $staff['id']);
+                        continue;
+                    }
                     // Keukenbon in dezelfde transactie: geen verzending zonder bon en omgekeerd (F4, F7).
                     $this->printing->kitchenSend($org, $device['location_id'], $sendId, $staff['display_name'] ?? null, $staff['id']);
                 }
@@ -225,7 +237,7 @@ final class OrderService
      * @param array<string, array{rate_basis_points: int, description: string}> $rates
      * @return list<array<string, mixed>>
      */
-    private function priceLines(array $device, array $order, array $rawLines, array $rates): array
+    private function priceLines(array $device, array $order, array $rawLines, array $rates, ?OfflineContext $offline = null): array
     {
         $org = $device['organization_id'];
         $serviceMode = (string) $order['service_mode'];
@@ -241,6 +253,9 @@ final class OrderService
             $modifierIds = $in->list('modifier_ids', false, 20) ?? [];
             $note = $in->string('note', false, 120);
             $course = $in->int('course', false, 1, 9);
+            // Sprint 21A: offline geeft het toestel de regel-UUID (voor de afrekening) en de prijs zoals aangerekend.
+            $lineUuid = $offline !== null ? $in->string('uuid', true, 36) : null;
+            $charged = $offline !== null ? $in->int('charged_unit_cents', true, 0, 10_000_000) : null;
             try {
                 $in->validate();
             } catch (ValidationException $e) {
@@ -249,19 +264,28 @@ final class OrderService
                 }
                 continue;
             }
+            if ($lineUuid !== null && !Uuid::isValid($lineUuid)) {
+                $errors["lines.$i.uuid"] = 'Ongeldige UUID.';
+                continue;
+            }
             $v = $this->orders->variantForSale($org, (int) $variantId, $device['location_id'], $event['id'] ?? null);
-            if ($v === null || $v['variant_status'] !== 'active' || $v['product_status'] !== 'active' || !(bool) $v['category_active']) {
+            if ($v === null) {
                 $errors["lines.$i.variant_id"] = 'Product niet (meer) beschikbaar in de catalogus.';
                 continue;
             }
             $label = $v['variant_name'] !== null ? $v['product_name'] . ' ' . $v['variant_name'] : $v['product_name'];
-            if ($v['is_available'] !== null && !(bool) $v['is_available']) {
-                $errors["lines.$i.variant_id"] = "Uitverkocht: $label.";
-                continue;
-            }
-            if ((bool) $v['only_in_events'] && $v['in_event'] === null) {
-                $errors["lines.$i.variant_id"] = "Alleen te koop tijdens een evenement: $label.";
-                continue;
+            $unavailable = match (true) {
+                $v['variant_status'] !== 'active' || $v['product_status'] !== 'active' || !(bool) $v['category_active'] => 'Product niet (meer) beschikbaar in de catalogus.',
+                $v['is_available'] !== null && !(bool) $v['is_available'] => "Uitverkocht: $label.",
+                (bool) $v['only_in_events'] && $v['in_event'] === null => "Alleen te koop tijdens een evenement: $label.",
+                default => null,
+            };
+            if ($unavailable !== null) {
+                if ($offline === null) {
+                    $errors["lines.$i.variant_id"] = $unavailable;
+                    continue;
+                }
+                $offline->flag('unavailable', ['product' => $label, 'reason' => $unavailable]); // verkocht is verkocht
             }
 
             // Extra's: alleen uit gekoppelde, actieve groepen, met min/max per groep.
@@ -305,6 +329,16 @@ final class OrderService
             } elseif ($member && $v['member_price_cents'] !== null) {
                 [$price, $source] = [(int) $v['member_price_cents'], 'member'];
             }
+            $modifiersPrice = array_sum(array_column($chosen, 'price_delta_cents'));
+            if ($charged !== null && $charged !== $price + $modifiersPrice) {
+                // Sprint 21A: de klant betaalde de prijs van toen; het verschil is een markering.
+                $offline?->flag('price_changed', ['product' => $label, 'charged_cents' => $charged, 'current_cents' => $price + $modifiersPrice]);
+                if ($charged >= $modifiersPrice) {
+                    $price = $charged - $modifiersPrice;
+                } else {
+                    [$price, $modifiersPrice] = [$charged, 0];
+                }
+            }
             $prepaid = (bool) $v['is_token_card'];
             $taxLabel = $serviceMode === 'take_away' ? (string) $v['tax_label_take_away'] : (string) $v['tax_label_eat_in'];
             if (!isset($rates[$taxLabel])) {
@@ -316,7 +350,8 @@ final class OrderService
                 'variant_name' => $v['variant_name'],
                 'quantity' => (int) $quantity,
                 'unit_price_cents' => $price,
-                'modifiers_price_cents' => array_sum(array_column($chosen, 'price_delta_cents')),
+                'modifiers_price_cents' => $modifiersPrice,
+                'uuid' => $lineUuid,
                 'modifiers' => array_values($chosen),
                 'tax_label' => $taxLabel,
                 'tax_rate_basis_points' => $rates[$taxLabel]['rate_basis_points'],

@@ -145,6 +145,12 @@ final class CashService
     }
 
     /** Open lade van dit toestel (voor afrekenen); 409 als er geen is. @return array<string, mixed> */
+    /** Sprint 21A: open lade van dit toestel, of null (offline afrekening na het sluiten). @return array<string, mixed>|null */
+    public function openFor(array $device, bool $forUpdate = false): ?array
+    {
+        return $this->cash->openForDevice($device['organization_id'], $device['id'], $forUpdate);
+    }
+
     public function requireOpen(array $device, bool $forUpdate = false): array
     {
         $session = $this->cash->openForDevice($device['organization_id'], $device['id'], $forUpdate);

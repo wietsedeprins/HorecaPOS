@@ -1,6 +1,12 @@
 # Sprint 21: kassa zonder internet — voorstel
 
-Status: **voorstel, wacht op keuzes** (zie "Vragen" onderaan).
+Status: **goedgekeurd (2026-12-10)**, in twee delen. Antwoorden:
+1. **(b)** offline wisselen met PIN voor wie de laatste 24 uur op dit toestel aanmeldde (niet
+   eigenaars en managers);
+2. **Cash en Kaart (manueel)**;
+3. de dagafsluiting **waarschuwt**; laat doorgestuurde verkopen gaan naar de volgende dag;
+4. keuken: **voorstel** (roep af; bij doorsturen alleen de laatste 15 minuten naar de keuken);
+5. **twee delen**: 21A en 21B.
 
 ## Het probleem
 
@@ -63,7 +69,9 @@ Dit is technisch de zwaarste sprint tot nu toe. Daarom eerst dit voorstel.
 | Een product is intussen **verwijderd of uitverkocht** | Wordt gewoon geboekt (het is verkocht). |
 | De **dag is al afgesloten** (Z-rapport) voor de offline verkopen binnen zijn | Zie vraag 3. |
 | De **kassalade** van het toestel is intussen gesloten | Cash gaat naar de volgende lade van dit toestel; is er geen, dan in een aparte regel "offline cash" in de dagafsluiting. |
-| Het toestel is **ontkoppeld** of het personeelslid is **verwijderd** in de tussentijd | Wordt geboekt (gebeurd is gebeurd), met een markering in Beheer en de audit-log. |
+| Het personeelslid is **gedeactiveerd** in de tussentijd | Wordt geboekt (gebeurd is gebeurd), met de markering *medewerker niet actief* in Beheer. Een personeelslid dat helemaal niet (meer) bestaat: geweigerd en bewaard voor manueel boeken. |
+| Het toestel is **ontkoppeld** in de tussentijd | *Correctie na goedkeuring:* een ontkoppeld toestel kan zich niet meer aanmelden bij de server, dus het kan niets doorsturen. De verkopen blijven op het toestel staan (zichtbaar in de wachtrij) en moeten met de hand geboekt worden. Ontkoppel een toestel dus pas als de wachtrij leeg is. |
+| Er is bij het doorsturen niemand aangemeld op het toestel | Het doorsturen wacht tot iemand zich met PIN aanmeldt (zoals elke andere kassa-actie). Wie alleen het toestel heeft maar geen PIN kent, kan zo niets op naam van een ander boeken. |
 
 ## Grenzen (veiligheid)
 

@@ -30,6 +30,8 @@ return static function (Router $router): void {
     $router->post("/api/v1/pos/orders/$uuid/move-lines", [P::class, 'moveLines'], $write);
     $router->post('/api/v1/pos/lines/{id:\d+}/void', [P::class, 'voidLine'], $write);
     $router->post('/api/v1/pos/sends/{id:\d+}/status', [P::class, 'sendStatus'], $write);
+    // Sprint 21A: wachtrij van een kassa die zonder internet werkte.
+    $router->post('/api/v1/pos/offline', [\App\Modules\Orders\OfflineController::class, 'sync'], $write);
 
     // Keukenscherm: bord zonder PIN zichtbaar (toestel hangt in de keuken), status wijzigen met PIN.
     $router->get('/api/v1/kds', [P::class, 'kds'], [ReadSession::class, Device::class]);
