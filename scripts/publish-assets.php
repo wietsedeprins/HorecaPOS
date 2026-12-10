@@ -20,6 +20,7 @@ $map = [
     'resources/app' => ['public/assets/app', '*.{png,svg,webmanifest}'],
     'resources/img' => ['public/assets/img', '*.{jpg,png,svg,webp}'],
     'resources/fonts' => ['public/assets/fonts', '*.{woff2,txt}'], // Sprint 15: lettertypes zelf gehost
+    'resources/help/img' => ['public/assets/help', '*.{jpg,png,webp}'], // Sprint 20: schermafdrukken handleiding
 ];
 $count = 0;
 

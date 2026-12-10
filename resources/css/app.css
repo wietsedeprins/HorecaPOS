@@ -778,6 +778,20 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .help-card:hover, .help-card:focus { outline: 2px solid var(--primary, #14532d); }
 .help-card h2 { font-size: 1.05rem; margin: 0 0 .4rem; }
 .help-card p { margin: 0; color: var(--muted, #555); font-size: .95rem; }
+/* Sprint 20: schermafdrukken in de handleiding */
+.help-shot { margin: 1rem 0 1.5rem; }
+.help-shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border, #d9ddd9); border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+.help-shot-phone img { max-width: min(100%, 300px); }
+.help-shot figcaption { margin-top: .4rem; font-size: .85rem; color: var(--muted, #5b625c); }
+.help-shots { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+@media print {
+    /* De regel voor de kassabon verbergt alles behalve .print-area; een hulpartikel blijft afdrukbaar. */
+    body > main.help { display: block !important; }
+    .site-top, .help-pager, .help > p:first-child { display: none; }
+    .help-shot { break-inside: avoid; }
+    .help-shot img { box-shadow: none; max-height: 120mm; width: auto; }
+    .help-shot-phone img { max-height: 110mm; }
+}
 .help-pager { display: flex; justify-content: space-between; gap: 1rem; margin: 1rem 0 2rem; }
 .topbar .help-link { color: inherit; }
 .launch-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
