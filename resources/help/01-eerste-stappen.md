@@ -10,7 +10,7 @@ Google Authenticator of Microsoft Authenticator) en bewaar de herstelcodes op pa
 
 ## 2. De startcontrole volgen
 
-Het tabblad **Start** toont wat nog ontbreekt, in de goede volgorde:
+**Start** toont rechts wat nog ontbreekt, in de goede volgorde:
 
 1. **Verkoop → Catalogus**: categorieën en producten met hun prijs.
 2. **Verkoop → Zaalplan**: tafels (of alleen de toog).
@@ -20,17 +20,21 @@ Het tabblad **Start** toont wat nog ontbreekt, in de goede volgorde:
 
 ### Indeling van Beheer
 
-| Tabblad | Daaronder |
+Links staat de zijbalk met alle onderdelen, per groep. Op een gsm open je hem met de knop ☰
+linksboven.
+
+| Groep | Daaronder |
 |---|---|
-| Start | de startcontrole |
+| Start | de cijfers van vandaag, de laatste 7 dagen en de startcontrole |
 | Verkoop | Catalogus, Zaalplan, Voorraad |
 | Cijfers | Dagafsluiting (X/Z), Rapporten, Activiteit |
 | Vereniging | Evenementen, Kasboek, Aanwezigheden, Leden, Drankkaart en ledenprijzen |
 | Team | Personeel, Rollen |
-| Toestellen | Kassa's en schermen, Printers, Betaalterminal |
-| Instellingen | Organisatie en functies, Abonnement, Audit-log |
+| Toestellen | Kassa's en schermen, Printers, Betaalterminal, Hardware |
+| Instellingen | Organisatie en functies, Vestigingen, Abonnement, Audit-log |
 
-Je eigen wachtwoord, PIN en tweestapsverificatie vind je door bovenaan op **je naam** te tikken.
+Je eigen wachtwoord, PIN en tweestapsverificatie vind je door onderaan in de zijbalk op **je naam**
+te tikken. Daarnaast staan **?** (hulp) en afmelden.
 
 ### Functies aan- of uitzetten
 

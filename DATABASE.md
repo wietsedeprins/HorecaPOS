@@ -229,6 +229,24 @@ Ontwerpprincipes voor volgende sprints:
 - Geen nieuwe tabellen of kolommen. PIN-blokkades en de dagmelding gebruiken de audit-log
   (`auth.pin.locked`, `auth.pin.unlocked`, `auth.login.locked`).
 
+### Sprint 19: dagtabel
+
+- `POS_daily_sales` (PK `organization_id, location_id, business_date`): per vestiging en
+  bedrijfsdag `sale_count`, `gross_cents`, `discount_cents`, `sales_cents`, `refund_count`,
+  `refunds_cents`, `rounding_cents`, `tips_cents`, `prepaid_cents`, `void_count`, `voids_cents`,
+  `computed_at`.
+- `POS_daily_product_sales`: per dag, product en variantnaam `quantity` en `total_cents`
+  (index op `organization_id, location_id, business_date`).
+- Alleen dagen tot en met het laatste Z-rapport van de vestiging. Na een Z is de dag gesloten
+  (`409 day_closed` bij afrekenen; Z kan alleen zonder open bestellingen), dus deze rijen
+  veranderen niet meer. Dagen zonder verkoop krijgen geen rij, behalve de laatste dag van een
+  stuk (grens).
+- Vullen: `DailySales::refresh` (per 31 dagen, de vestiging vergrendeld met `FOR UPDATE`), na
+  elke Z en via taak `daily.sales` (elk uur, ± 6 stukken). Lezen: `DailySales::days/totals/
+  productRows` = tabel tot de grens + live berekening daarna.
+- In export/verwijderen per organisatie (`OrganizationData`) en in de nulstelling van
+  proefgegevens. De tabel mag altijd leeggemaakt worden: hij vult zich opnieuw.
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

@@ -5,6 +5,37 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 19: Beheer v2, dagtabel, update in één keer
+- Keuze uitbater: variant B (donkergroene zijbalk) uit `docs/mockups/beheer-v2.html`; de
+  prijszetting (voorstel B) wacht nog.
+- **Beheer v2 (A)**:
+  - zijbalk met iconen per groep (Verkoop, Cijfers, Vereniging, Team, Toestellen, Instellingen),
+    je naam en initialen onderaan, hulp en afmelden;
+  - paginakop met groep en titel;
+  - kaarten, rustige knoppen in tabellen, initialen en statuslabels bij Personeel;
+  - donkere modus;
+  - op een gsm: menu met de knop linksboven.
+  - Iconen als SVG-sprite en balkhoogtes als klassen: geen inline stijl of script (CSP blijft
+    strikt). Nieuw stijlblad `resources/css/admin.css`, alleen voor Beheer, platform en
+    aanmelden; de kassa verandert niet.
+  - **Start**: omzet van vandaag met vergelijking met dezelfde weekdag vorige week, tickets,
+    gemiddeld ticket, fooien, open bestellingen en tafels, de laatste 7 dagen als staafjes, en
+    de startcontrole ernaast. Nieuw: `GET /api/v1/analytics/dashboard` (recht `reports.view`).
+  - Platformbeheer en `/aanmelden` in dezelfde stijl.
+- **Dagtabel (D)**:
+  - migratie `2026_12_10_000001`: `POS_daily_sales` en `POS_daily_product_sales`;
+  - een dag tot en met het laatste Z-rapport (die kan niet meer veranderen) wordt één keer
+    samengevat: meteen na de Z, en de achterstand per 31 dagen via de taak `daily.sales`
+    (elk uur);
+  - rapporten (overzicht, per dag, producten) en Start lezen de tabel en rekenen alleen de dagen
+    na de laatste Z live. Resultaten identiek aan vroeger; productrapport 12 maanden ± 0,6 s →
+    ± 50 ms.
+- **Update in één keer (C)**: kit `installatiekit/sprint-19` met `20-migraties-10-tot-19.sql`
+  (Sprint 10 tot 19 samen) en `docs/UPDATE-SPRINT-19.md`, getest op een kopie van het
+  live-schema met een jaar gegevens, inclusief terugzetten.
+- Opgelost: bij "Alle vestigingen" in Rapporten kon de tabel twee keer verschijnen als twee
+  aanvragen kort na elkaar kwamen; nu telt alleen het antwoord op de laatste aanvraag.
+
 ### Sprint 18: snelheid en verharding
 - Gebaseerd op de audits van december 2026 (`docs/audit/`); voorstel en keuzes in
   `docs/datamodel/sprint-18-voorstel.md`. Geen nieuwe functies; aan de kassa verandert alleen de

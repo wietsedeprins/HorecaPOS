@@ -272,6 +272,18 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
 - Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
   van.
 
+## Beheer v2 en dagtabel (Sprint 19)
+
+- Geen nieuwe aanvalsoppervlakte buiten `GET /api/v1/analytics/dashboard`: aangemeld, recht
+  `reports.view` voor die vestiging (anders 403), alleen eigen organisatie (test met een vestiging
+  van een andere organisatie).
+- De zijbalk is CSP-veilig: iconen als inline SVG-sprite (`<use href="#…">`), balkhoogtes als
+  klassen (`h0`…`h100`), geen `style=`, inline scripts of `on…`-attributen (test
+  `Sprint19Test`). De CSP is niet versoepeld.
+- Initialen van personeel komen via `data-initials` en CSS `attr()`: geen HTML uit gegevens.
+- De dagtabel bevat dezelfde gegevens als de tickets (geen persoonsgegevens) en zit in de export,
+  het verwijderen en de nulstelling per organisatie.
+
 ## Hardware en printen zonder pc (Sprint 16)
 
 - **Printen zonder pc**: de printer gebruikt een adres met een geheime sleutel van 192 bits; in de

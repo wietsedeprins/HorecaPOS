@@ -89,6 +89,57 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 19 (Beheer v2, dagtabel, update in één keer)
+
+Uitgevoerd op 2026-12-10.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3 | **297 tests, 19 105 controles: OK** |
+| PHPUnit volledig, PHP 8.5 (Docker) | **297 tests, 19 105 controles: OK** |
+| `Sprint19Test`: zijbalk en `admin.css`; per tabblad precies één knop en één paneel (20); groepen; geen `style=`, inline script of `on…`; platform en aanmelden in de nieuwe stijl; kassa laadt `admin.css` niet | OK |
+| `AnalyticsApiTest`: dagtabel na Z (waarden, productrijen, gelijk aan `compute`), rapporten lezen de tabel (gewijzigde rij → ander rapport), `catchUp` vult bij, dashboard (vandaag, vorige week, 7 dagen), 401 zonder aanmelding, 403 voor een andere organisatie | OK |
+| `UpgradePathTest`: Sprint 18 → 19 (36 migraties) | OK |
+| Playwright e2e Sprint 18 (`s18-e2e.js`) en Sprint 17 (`s17-e2e.js`) in de nieuwe Beheer | **OK** (scripts aangepast: naam in `.person`, rol "Bediening" voor een PIN van 4 cijfers sinds Sprint 18) |
+| Schermafdrukken (1440×900 en gsm, licht en donker) met een jaar gegevens: Start, Personeel, Catalogus, Rapporten, Dagafsluiting, Toestellen, Abonnement, Instellingen, Account, platform, aanmelden | Bekeken, geen JS-fouten |
+
+Gevonden en opgelost tijdens het testen:
+- Het eerste vullen van een jaar dagtabel in één keer (2,7 s) hield de PHP-testserver bezig:
+  nu per 31 dagen (traagste stuk 234 ms) en de rest via de taak.
+- Rapporten → "Alle vestigingen" kon de tabel twee keer tonen (twee aanvragen kort na elkaar).
+
+### Dagtabel: snelheid (een jaar gegevens, in het proces, service-aanroep)
+
+| Rapport | Met dagtabel | Resultaat |
+|---|---:|---|
+| Overzicht 1 maand | 2 ms | zelfde als zonder tabel |
+| Producten 1 maand | 6 ms | zelfde |
+| Overzicht 12 maanden | 3 ms | zelfde |
+| Producten 12 maanden | 47 ms | zelfde |
+| Dashboard (Start) | 2 ms | |
+
+Ter vergelijking, Sprint 18 (via de API, andere meting): producten 12 maanden 608 ms. De tabel
+vullen: 12 stukken van 31 dagen, traagste 234 ms, samen 2,7 s, verspreid over de taak.
+
+### Update in één keer (Sprint 9 + Live → 19)
+
+Kopie van het live-schema (kits 01 t/m Sprint 9, 26 migraties) met de gegevens van de
+prestatietest (36 500 tickets, 109 477 bestelregels, 365 Z, 9 medewerkers) plus 2 printers.
+
+| Controle | Resultaat |
+|---|---|
+| Import `20-migraties-10-tot-19.sql` | OK, 1,4 s, 36 migraties |
+| Schema na de update vs. verse installatie (mysqldump zonder gegevens) | **identiek** |
+| Bestaande gegevens (aantal + controlesom per tabel over alle oude kolommen) | **ongewijzigd**, behalve `POS_role_permissions` +2 (`members.register` voor eigenaar en manager, zoals bedoeld) |
+| Abonnement Café De Hoek: `complimentary` 1, QR gratis; functies drankkaart/leden 0, evenementen/voorraad 1; printers `bridge` | OK |
+| Dagtabel na de update leeg; taak vult 365 dagen; elke dag gelijk aan de berekening; rapporten 1 en 12 maanden en per dag identiek | OK |
+| Browser (`s19-live-e2e.js`): Beheer, Start, rapport 12 maanden = 36 500 tickets (= databank), netto € 1 013 151,00 (= som vóór de update), Dagafsluiting, Abonnement gratis, printers; kassa: manager met oude PIN van 4 cijfers → nieuwe van 6 → aangemeld | **OK** |
+| Terugzetten: import halverwege gestopt (31) → alle tabellen weg → back-up (zonder DROP TABLE, zoals phpMyAdmin) → 26 migraties, gegevens identiek → opnieuw volledige import → 36 | OK |
+
+Niet getest: one.com zelf (phpMyAdmin, upload- en tijdslimiet, Apache), de echte databank van
+Café De Hoek, `mail()` van one.com. De back-up van dit testjaar was 135 MB; daarom raadt het
+draaiboek gzip aan.
+
 ## Resultaten Sprint 18 (snelheid en verharding)
 
 Uitgevoerd op 2026-12-03.
