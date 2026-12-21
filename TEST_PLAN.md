@@ -112,6 +112,16 @@ een eigen Docker-netwerk.
 | Wachtwoord resetten met `reset-password.php` in de container en de SQL via de db-container | OK |
 | `TrustedProxiesTest` (4) en `AllowlistMailerTest` (2) | OK |
 
+Gevonden bij de generale repetitie op de VPS (2026-12-21): een export uit **phpMyAdmin 5.2.3**
+(one.com) bevat de 116 benoemde CHECK-regels niet, alleen de 6 automatische JSON-controles.
+Daardoor faalde de migratie van Sprint 23 (`DROP CONSTRAINT chk_pos_cash_movements_type`). Lokaal
+nagebootst met phpMyAdmin 5.2.3. Opgelost: `docker/restore.sh` vergelijkt na de import met een
+verse opbouw op dezelfde versie (`scripts/schema-check.php`) en voegt de ontbrekende regels toe.
+Getest:
+- export op versie 41: 126 regels terug, schema gelijk;
+- export op versie 39 met gegevens: 116 regels terug, daarna de 2 migraties, app gezond, schema
+  gelijk aan een verse installatie.
+
 Gevonden en opgelost tijdens het testen:
 - het mariadb-image maakte voor de back-upcontainer telkens een leeg volume aan (nu `tmpfs`);
 - de waarschuwing van Apache over `ServerName`.

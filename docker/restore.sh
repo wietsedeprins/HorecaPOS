@@ -24,6 +24,17 @@ docker compose stop app cron
 echo "3/4 Database vervangen..."
 docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "DROP DATABASE IF EXISTS \`$MARIADB_DATABASE\`; CREATE DATABASE \`$MARIADB_DATABASE\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"'
 $CAT "$FILE" | docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u"$MARIADB_USER" "$MARIADB_DATABASE"'
+echo "   Schema nakijken (een export uit phpMyAdmin laat de CHECK-regels weg)..."
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "DROP DATABASE IF EXISTS horecapos_ref; CREATE DATABASE horecapos_ref CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON horecapos_ref.* TO \`$MARIADB_USER\`@\`%\`;"'
+set +e
+docker compose run --rm --no-deps -T -e HORECAPOS_MIGRATE=0 app php scripts/schema-check.php --reference=horecapos_ref --repair
+rc=$?
+set -e
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "DROP DATABASE IF EXISTS horecapos_ref;"'
+if [ "$rc" -ne 0 ]; then
+    echo "Het schema wijkt af (zie hierboven). App en cron blijven uit; stuur de lijst door." >&2
+    exit 1
+fi
 echo "4/4 Opnieuw starten..."
 docker compose up -d
 echo "Klaar. Controleer: docker compose exec app php scripts/migrate.php status"

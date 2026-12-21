@@ -470,6 +470,10 @@ Het script:
 - vraagt je om **HERSTEL** te typen;
 - maakt eerst een veiligheidsdump van de huidige toestand;
 - legt app en cron stil, vervangt de database en start alles opnieuw;
+- vergelijkt het schema met een verse opbouw op dezelfde versie (`scripts/schema-check.php`) en
+  zet ontbrekende CHECK-regels terug. Een export uit phpMyAdmin laat die regels weg (getest met
+  phpMyAdmin 5.2.3 bij one.com). Wijkt er iets anders af, dan stopt het script en blijven app en
+  cron uit;
 - laat openstaande migraties bij de start uitvoeren.
 
 Een externe kopie terughalen:
