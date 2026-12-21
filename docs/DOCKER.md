@@ -111,6 +111,10 @@ sudo mkdir -p /opt/horecapos && sudo chown "$USER" /opt/horecapos
 git clone https://github.com/wietsedeprins/HorecaPOS.git /opt/horecapos/prod
 ```
 
+Staat de Docker-versie nog niet op `main` (nog geen pull request samengevoegd)? Haal dan de
+werkbranch op: voeg `-b claude/horeca-pos-sprint-0-dn5cvy` toe aan `git clone`. `docker/update.sh`
+volgt daarna die branch.
+
 Voor een private repository gebruik je een *deploy key* (alleen-lezen) of een token met alleen
 leesrechten. Dat token zet je nooit in `.env` of in een chat.
 
