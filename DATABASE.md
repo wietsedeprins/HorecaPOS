@@ -293,6 +293,50 @@ Ontwerpprincipes voor volgende sprints:
   Het X-rapport en de dagafsluiting lezen het, samen met `last_seen_at`.
 - Geen PIN-gegevens in de database: de offline-gegevens staan alleen op het toestel (IndexedDB).
 
+### Sprint 23: waarborgen en leeggoed
+
+- **Waarborgartikels**: `POS_products.is_deposit = 1`.
+  - Een verkoop is een gewone bestel- en ticketregel met `POS_order_lines.is_deposit = 1`.
+  - Dat geld komt binnen, maar is geen omzet. Rapporten, X/Z en de dagtabel
+    (`POS_daily_sales.deposit_cents`) houden het apart.
+- **Koppeling**: `POS_product_variants.deposit_variant_id` × `deposit_qty` (1–100).
+  - Samengestelde foreign key binnen de organisatie.
+  - De kassa en het QR-menu zetten die waarborgregel mee op de rekening.
+- **Teruggave en afboeken**: `POS_deposit_returns` (kop, `kind` = `return` of `write_off`) en
+  `POS_deposit_return_lines` (per artikel, met momentopname van naam en prijs).
+  - Nooit als negatieve ticketregel: tickets blijven ≥ 0.
+  - CHECK's:
+    - `return`: cash + vakjeswaarde = bedrag;
+    - `write_off`: geen cash en geen vakjes;
+    - lid en vakjes samen.
+  - `uuid` uniek: een tweede poging van het toestel geeft dezelfde teruggave terug.
+  - Cash = ladebeweging `deposit_return` (≤ 0).
+  - Vakjes = `POS_member_token_movements.kind = 'deposit'`.
+  - Zonder internet: `offline_ref`, en `occurred_at` is het echte tijdstip.
+- **Leeggoed bij de drankenhandel**:
+  - `POS_suppliers`;
+  - `POS_supplier_empties`, met `direction` `in` (vol ontvangen) of `out` (leeg terug), aantal en
+    waarborg per stuk.
+
+  Het saldo per leverancier en artikel mag niet negatief worden (gecontroleerd in de service,
+  met een slot op de leverancier).
+- Alle nieuwe tabellen hebben `organization_id` en staan in `OrganizationData::TABLES` en
+  `TrialResetSql`.
+
+### Sprint 24: jaaroverzicht
+
+- `POS_organizations.fiscal_year_start_month` (1–12, standaard 1). Boekjaar *J* loopt van
+  J-maand-01 tot een jaar later min één dag. Het label is "2026" of "2026-2027".
+- `POS_categories.annual_heading`:
+  - NULL = standaard;
+  - anders een ontvangstrubriek: `membership`, `donations`, `subsidies`, `other_income`.
+- `POS_cash_categories.annual_heading`: NULL of een van de 7 rubrieken. Daarbij komen ook
+  `goods`, `salaries` en `other_expenses`.
+- Een rubriek die niet bij de richting past (bv. een uitgaverubriek bij kasboek *in*) telt als
+  andere ontvangsten of andere uitgaven.
+- Het jaaroverzicht leest alleen bestaande tabellen: tickets, kasboek, evenementkosten,
+  drankkaart, waarborgen, leden en lades. Het schrijft niets behalve de audit.
+
 ## Nulstelling na het proefdraaien (eenmalig)
 
 `php scripts/reset-proef.php [JJJJ-MM-DD]` maakt een script voor phpMyAdmin

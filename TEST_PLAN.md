@@ -89,6 +89,98 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Docker-installatie
+
+Uitgevoerd op 2026-12-21 op een lokale Linux-machine (Docker 29, Compose 5). Nginx Proxy Manager
+is nagebootst met een nginx-container (eigen certificaat, dezelfde proxy-headers als NPM), in
+een eigen Docker-netwerk.
+
+| Test | Resultaat |
+|---|---|
+| `docker/init-env.sh prod` en `test`: `.env` 600, `backups/` 700, NPM-netwerk en subnet gevonden, geen geheim op het scherm, weigert een bestaande `.env` | OK |
+| Image bouwen (PHP 8.5.14, Apache 2.4.72), alle containers gezond; app draait als `www-data`; geen `tests/` of `.env` in het image | OK |
+| Eerste start: 41 migraties automatisch; `/api/health` via de proxy (https) `ok`; HSTS gezet (dus `X-Forwarded-Proto` aanvaard); `/.env` en `/composer.json` 403 | OK |
+| Playwright `s23-e2e.js` en `s24-e2e.js` tegen `https://pos.test.local` achter de proxy | **OK** (alle stappen) |
+| Cron-container: taken lopen elke minuut (back-up in de app afgemaakt) | OK |
+| Nachtelijke dump: bij de start (na het uur), `now`, bewaartermijn (bestand van 20 dagen oud verwijderd), naam per project | OK |
+| `docker/restore.sh`: veiligheidsdump, gewijzigde naam teruggezet, app gezond | OK |
+| `docker/update.sh` met een git-remote: dump, pull, nieuwe build, gezond, nieuwe tekst zichtbaar, volume `storage` behouden | OK |
+| Productie en test naast elkaar: eigen containers, volumes, netwerknaam (`horecapos-test-app`) | OK |
+| `copy-prod-to-test.sh`: KOPIEER gevraagd, productie alleen gelezen, test vervangen, betaalsleutels gewist en uit (0 actief), tijdelijke dump verwijderd | OK |
+| Testomgeving: oranje rand en label, "TEST ·" in de titel, niet in productie; mail naar een adres buiten `MAIL_ALLOWLIST` alleen in `mail.log` met "[TESTOMGEVING, niet verstuurd]", binnen de lijst echt verstuurd | OK |
+| Een dump op het live-schema (26 migraties) teruggezet: de app voerde de 15 latere migraties uit; schema (1020 kolommen) gelijk aan een verse installatie | OK |
+| Wachtwoord resetten met `reset-password.php` in de container en de SQL via de db-container | OK |
+| `TrustedProxiesTest` (4) en `AllowlistMailerTest` (2) | OK |
+
+Gevonden en opgelost tijdens het testen:
+- het mariadb-image maakte voor de back-upcontainer telkens een leeg volume aan (nu `tmpfs`);
+- de waarschuwing van Apache over `ServerName`.
+
+**Niet getest**:
+- een echte VPS;
+- de echte Nginx Proxy Manager met Let's Encrypt (nagebootst met nginx);
+- SMTP naar een echte mailserver (driver `log`);
+- rclone naar een externe bestemming;
+- `ufw` samen met Docker;
+- een server met weinig geheugen.
+
+De build had in deze testomgeving een extra CA-certificaat nodig voor Composer (proxy van de
+testomgeving). Dat staat niet in het Dockerfile en is op een gewone server niet nodig.
+
+## Resultaten Sprint 24 (jaaroverzicht)
+
+Uitgevoerd op 2026-12-21.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **337 tests, 19 754 controles: OK** |
+| PHPUnit volledig, PHP 8.5.14 (Docker, zonder zip-extensie) | **337 tests, 19 754 controles: OK** |
+| `Sprint24Test` (2): boekjaar vanaf juli; rubrieken per categorie en kasboekcategorie (ook een uitgaverubriek bij "in" → andere ontvangsten); lidgeld, drankkaart vooraf min verbruikt, afgeboekte waarborgen, evenementkosten, afronding; vorig boekjaar; maanden; wat openstaat op het einde; CSV; xlsx (eigen zip-lezer met CRC, geldige XML, getallen); rechten (kelner geweigerd, manager wel rubrieken maar geen boekjaar); andere organisatie ziet niets en kan niets wijzigen | OK |
+| `UpgradePathTest`: 41 migraties, boekjaar en rubrieken aanwezig | OK |
+| xlsx geopend met openpyxl (strikte modus, zonder waarschuwingen): bladnamen uniek en zonder verboden tekens, bedragen als getal `#,##0.00`, kop vet, "=SOM(1)" als tekst (geen formule) | OK |
+| Playwright `s24-e2e.js` (lokaal en in Docker): kop met boekjaar, minimumschema, afgeboekte waarborg als andere ontvangst, verkoop per categorie, boekjaar naar juli (keuzelijst 2026-2027), Dranken naar Subsidies, Excel en CSV gedownload, afdrukweergave zonder menu en knoppen, PDF (3 bladzijden, nagekeken), gsm zonder horizontale scroll | **OK** |
+
+Gevonden en opgelost:
+- de afdruk was leeg (de kasticketregel van `app.css` verborg alles);
+- een melding stond mee op de afdruk;
+- de getallenkolommen en de sublijnen stonden scheef;
+- `styles.xml` miste de standaardstijl "Normal" (Excel kan daarover klagen).
+
+**Niet getest**:
+- het xlsx-bestand in Microsoft Excel en LibreOffice;
+- de PDF in Safari en Firefox;
+- een jaar met veel gegevens: de snelheid van het jaaroverzicht is niet gemeten. De queries
+  lezen de dagtabel niet maar de tickets van het jaar.
+
+### Update in één keer (Sprint 9 + Live → 24)
+
+| Controle | Resultaat |
+|---|---|
+| Import `24-migraties-10-tot-24.sql` op het **lege** live-schema (26 migraties) | OK, 41 migraties |
+| Schema na de update vs. verse installatie (kolommen, sleutels, CHECK's: 1 750 regels) | **identiek** |
+| Gegevens behouden (`UpgradePathTest`, testgegevens in het live-schema) | OK |
+
+**Niet getest**: de import op een kopie met een jaar gegevens (36 500 tickets), zoals bij 19–21B.
+Het script dat die gegevens maakte, bestaat niet meer in deze omgeving.
+
+## Resultaten Sprint 23 (waarborgen en leeggoed)
+
+Uitgevoerd op 2026-12-21.
+
+| Test | Resultaat |
+|---|---|
+| `Sprint23Test` (5): waarborgartikel (geen bon naar de bar, btw-label D, niet op het QR-menu) en koppeling (ongeldige koppelingen 422), kassacatalogus; verkoop met waarborgregel; teruggave cash (ladebeweging, verwachte kas) en naar het saldo van een lid; tweede poging met dezelfde uuid boekt niets; geen waarborgartikel = geweigerd; X-rapport met waarborgen apart; afboeken (niet meer dan er uitstaat); offline teruggave één keer geboekt, ander bedrag = markering; QR-bestelling krijgt de waarborg automatisch; leeggoed bij leveranciers | OK |
+| `TenantIsolationTest` met leveranciers en waarborgen | OK |
+| Playwright `s23-e2e.js` (lokaal en in Docker): catalogusformulier, waarborgregel volgt het aantal, versturen en afrekenen (€ 7,00), leeggoed terug cash en naar een lid, te weinig in de lade geweigerd, X-rapport, overzicht in Beheer, leverancier en leeggoed, te veel teruggeven geweigerd zonder tweede beweging, afboeken, 390 px zonder horizontale scroll, zonder internet: geen keuze "lid", bewaard en na internet één keer doorgestuurd met offline-nummer | **OK** |
+
+Opmerking: "nog uit" kan negatief worden als er meer teruggebracht wordt dan er via HorecaPOS
+uitgegeven werd (bv. bekers van een vorig evenement). Dat is zo gelaten: het toont wat er
+gebeurde.
+
+**Niet getest**:
+- de QR-bestelpagina met een waarborg in een browser (wel via de API in `Sprint23Test`);
+- het kasticket met waarborgregels op een echte printer.
+
 ## Resultaten Sprint 21B (kassa zonder internet, deel 2)
 
 Uitgevoerd op 2026-12-10.

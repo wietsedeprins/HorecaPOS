@@ -149,16 +149,14 @@ final class Sprint24Test extends ApiTestCase
         self::assertStringContainsString('Subsidies;Kasboek: ' . $inCat['name'] . ';50,00', $csv);
         $o->json('GET', '/api/v1/annual-report?year=2026&format=xlsx');
         self::assertSame(200, $o->status());
-        $file = tempnam(sys_get_temp_dir(), 'xlsxtest');
-        file_put_contents($file, $o->last->content());
-        $zip = new \ZipArchive();
-        self::assertTrue($zip->open($file) === true, 'Geldig zip-bestand');
-        $workbook = (string) $zip->getFromName('xl/workbook.xml');
-        self::assertStringContainsString('name="Minimumschema"', $workbook);
-        self::assertStringContainsString('<v>50.00</v>', (string) $zip->getFromName('xl/worksheets/sheet2.xml'));
-        self::assertNotFalse(simplexml_load_string((string) $zip->getFromName('xl/worksheets/sheet2.xml')), 'Geldige XML');
-        $zip->close();
-        unlink($file);
+        // Zonder ZipArchive (niet in elke PHP-installatie): zelf de zip lezen, met CRC-controle.
+        $files = AnalyticsApiTest::unzip($o->last->content());
+        self::assertStringContainsString('name="Minimumschema"', $files['xl/workbook.xml']);
+        self::assertStringContainsString('<cellStyle name="Normal"', $files['xl/styles.xml']);
+        self::assertStringContainsString('<v>50.00</v>', $files['xl/worksheets/sheet2.xml']);
+        foreach ($files as $name => $xml) {
+            self::assertNotFalse(simplexml_load_string($xml), 'Geldige XML: ' . $name);
+        }
         self::assertContains('report.annual.export', $this->auditActions($this->o['org']));
     }
 

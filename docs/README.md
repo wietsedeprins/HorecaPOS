@@ -4,6 +4,7 @@
 - `../DATABASE.md` — database, migraties, procedures
 - `../SECURITY.md` — beveiliging
 - `../DEPLOYMENT.md` — deployment naar one.com
+- `DOCKER.md` — installatie op een eigen server met Docker (productie en test)
 - `../PRINTERS.md` — printers
 - `../COMPLIANCE.md` — Belgische wettelijke aandachtspunten
 - `../TEST_PLAN.md` — testen

@@ -44,6 +44,9 @@ product (SaaS) voor meerdere organisaties.
 | 20 *(afgerond; update-kit klaar, nog niet live)* | Automatische back-up in stappen met download in platformbeheer, bewaking met e-mail, uitgebreide handleiding (beheer, kassa, bediening) met schermafdrukken en PDF, testlijst Epson, één update-kit van Sprint 9 + Live naar 20 | Gegevens veilig; iedereen weet hoe het werkt |
 | 21A *(afgerond; update-kit klaar, nog niet live)* | Kassa zonder internet: kassa opent offline, bestellen en afrekenen (cash, kaart manueel) met voorlopig ticketnummer, later doorsturen zonder dubbels, conflicten markeren, Beheer → Offline verkopen | Verder werken als het internet wegvalt |
 | 21B *(afgerond; update-kit klaar, nog niet live)* | Wisselen met PIN zonder internet (laatste 24 u op dit toestel, niet eigenaar/manager), "Roep af" voor keuken en bar, waarschuwing bij de dagafsluiting, handleiding en terugvalplan | Ook bij een lange storing vlot verder |
+| 23 *(afgerond; update-kit klaar, nog niet live)* | Waarborgen en leeggoed: waarborgartikels die automatisch meekomen, teruggave cash of op de drankkaart van een lid (ook zonder internet), afboeken, leeggoed bij de drankenhandel | Bekers en bakken zonder rekenwerk |
+| 24 *(afgerond; update-kit klaar, nog niet live)* | Jaaroverzicht voor de algemene vergadering: minimumschema kleine vzw, instelbaar boekjaar en rubrieken, vergelijking vorig jaar, PDF/Excel/CSV | Klaar voor de AV en de neerlegging |
+| Docker *(afgerond; getest op een lokale server, nog niet op een VPS)* | Installatie op een eigen server met Docker: productie en testomgeving naast elkaar achter Nginx Proxy Manager, cron-container, nachtelijke dump en externe kopie, draaiboek `docs/DOCKER.md` | Weg van de beperkingen van gedeelde hosting |
 
 Beslissing van de uitbater (live-sprint): HorecaPOS richt zich voorlopig op **verenigingen die niet
 btw-plichtig zijn** en is **geen geregistreerd kassasysteem (GKS)**. Sprint 6 is daarom geparkeerd;

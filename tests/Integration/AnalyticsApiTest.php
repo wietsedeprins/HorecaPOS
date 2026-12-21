@@ -462,7 +462,7 @@ final class AnalyticsApiTest extends ApiTestCase
      *
      * @return array<string, string>
      */
-    private static function unzip(string $zip): array
+    public static function unzip(string $zip): array
     {
         $eocd = strrpos($zip, "PK\x05\x06");
         self::assertNotFalse($eocd, 'einde van de centrale directory');

@@ -272,6 +272,52 @@ Zie `docs/audit/2026-12-beveiliging.md` (B1–B9).
 - Status 419 (verlopen CSRF-token) krijgt een volledige statusregel: Apache maakte er anders 500
   van.
 
+## Docker-installatie
+
+- **Geen gepubliceerde poorten.** Alleen de reverse proxy (Nginx Proxy Manager) bereikt de app,
+  via het Docker-netwerk van NPM. De database is alleen bereikbaar in het interne netwerk.
+- **`APP_TRUSTED_PROXIES`**:
+  - met een lijst worden `X-Forwarded-For` en `X-Forwarded-Proto` alleen aanvaard als
+    `REMOTE_ADDR` in die lijst staat;
+  - het client-IP is het eerste adres van rechts in de keten dat geen proxy is. Wat de client
+    zelf vooraan zet, telt dus niet;
+  - ongeldige ingangen vertrouwen niets;
+  - zonder lijst blijft het oude gedrag (`APP_TRUST_PROXY`), voor one.com.
+- **Geheimen**:
+  - `docker/init-env.sh` maakt ze met `openssl rand` op de server, schrijft `.env` met rechten
+    600 en toont ze niet;
+  - ze komen niet in het image (`.dockerignore`) en niet in Git;
+  - de app krijgt ze als omgevingsvariabelen. Wie de groep `docker` heeft, kan ze lezen.
+- **Als gewone gebruiker.** Apache draait als `www-data`; alleen `storage/` is schrijfbaar.
+  Opcache controleert geen bestanden (code verandert alleen bij een nieuwe build).
+- **Back-ups**:
+  - dumps in `./backups` (map 700, bestanden 640);
+  - het databasewachtwoord gaat via `MYSQL_PWD`, niet op de opdrachtregel;
+  - externe kopie versleutelen met rclone crypt (aangeraden in `docs/DOCKER.md`).
+- **Testomgeving**:
+  - oranje rand, zodat niemand er per vergissing verkoopt;
+  - `MAIL_ALLOWLIST`: in staging altijd, lege lijst = geen mail;
+  - de kopie van productie wist en deactiveert de sleutels van betaalaanbieders en gebruikt een
+    eigen `APP_KEY`. Versleutelde geheimen van productie zijn daar dus onleesbaar.
+- **Healthcheck** in de container: `/api/health` (alleen ok/degraded).
+
+## Waarborgen en jaaroverzicht (Sprint 23 en 24)
+
+- Teruggave van leeggoed:
+  - recht `payments.take`;
+  - cash alleen als er een lade open is en genoeg cash in zit;
+  - vakjes alleen voor een lid met een digitale drankkaart;
+  - een tweede poging met dezelfde `uuid` boekt niets opnieuw.
+- Afboeken van waarborgen: recht `club.manage`. Leeggoed bij leveranciers: recht `stock.manage`.
+  Alles per organisatie (samengestelde sleutels, test in `TenantIsolationTest`).
+- Jaaroverzicht:
+  - lezen en exporteren: `reports.view`, met audit `report.annual.export`;
+  - boekjaar wijzigen: `organization.manage`;
+  - rubrieken wijzigen: `club.manage`, met audit `report.annual.settings`;
+  - alleen eigen vestigingen;
+  - CSV-cellen worden beschermd tegen formules (zoals de andere CSV-exports); in de xlsx staat
+    tekst als *inline string*, nooit als formule.
+
 ## Wisselen met PIN zonder internet (Sprint 21B)
 
 - Keuze van de uitbater (1b), met het risico erbij: wie het toestel in handen heeft én de opslag
