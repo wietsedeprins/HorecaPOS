@@ -118,6 +118,28 @@ volgt daarna die branch.
 Voor een private repository gebruik je een *deploy key* (alleen-lezen) of een token met alleen
 leesrechten. Dat token zet je nooit in `.env` of in een chat.
 
+### 3.1b Zonder GitHub: met een bronarchief
+
+Kun of wil je GitHub op de server niet gebruiken? Dan krijg je de code als één bestand,
+`horecapos-<versie>.tar.gz`.
+
+1. Zet het met `scp` op de server, bv. in je thuismap:
+   ```bash
+   scp horecapos-<versie>.tar.gz gebruiker@server:~
+   ```
+2. Pak het uit in de map van de installatie:
+   ```bash
+   mkdir -p /opt/horecapos/prod && tar -xzf ~/horecapos-<versie>.tar.gz --strip-components=1 -C /opt/horecapos/prod
+   ```
+3. Ga verder met § 3.2. `cat VERSION` toont welke versie er staat.
+
+Bijwerken gaat dan met het nieuwe archief: `docker/update.sh ~/horecapos-<nieuwe-versie>.tar.gz`
+(zie § 10).
+
+Het bouwen haalt nog twee kleine PHP-bibliotheken op met Composer (packagist.org; de bestanden
+zelf komen van github.com). Dat gebeurt anoniem: het gebruikt geen GitHub-account en telt niet
+mee voor de limieten van jouw account.
+
 ### 3.2 `.env` maken
 
 ```bash
@@ -476,6 +498,12 @@ Het script:
 - haalt de nieuwe code op (`git pull --ff-only`);
 - bouwt het image opnieuw en start;
 - wacht tot de app gezond is en toont de migratiestatus.
+
+Zonder git (§ 3.1b): geef het nieuwe bronarchief mee. De dump en de rest gebeuren hetzelfde.
+
+```bash
+docker/update.sh ~/horecapos-<nieuwe-versie>.tar.gz
+```
 
 Een bepaalde versie (tag of commit):
 
