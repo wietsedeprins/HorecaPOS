@@ -101,13 +101,20 @@ Sprint 9 + Live staat online. Controle (phpMyAdmin, tabblad SQL):
 SELECT COUNT(*) FROM POS_schema_migrations;
 ```
 
-Verwacht nu: **26**. Zie je een ander getal? Stop en meld het getal.
+Verwacht nu: **26** of **39**. Zie je een ander getal? Stop en meld het getal.
+
+> **Zie je 39?** Dan staat Sprint 21B al online (de vorige kit). Gebruik dan in stap 2
+> `24-migraties-21b-tot-24.sql` (twee stappen) in plaats van `24-migraties-10-tot-24.sql`. Dat
+> laatste bestand zou bij 39 meteen met een fout stoppen, omdat die tabellen al bestaan. De rest
+> van het stappenplan is hetzelfde.
+>
+> Zie je 26? Gebruik `24-migraties-10-tot-24.sql`, zoals hieronder beschreven.
 
 ## Wat je nodig hebt
 
 - De update-kit:
   - `horecapos-release-….zip`;
-  - `24-migraties-10-tot-24.sql`.
+  - `24-migraties-10-tot-24.sql` (van 26 migraties) of `24-migraties-21b-tot-24.sql` (van 39).
 - phpMyAdmin en Cyberduck, zoals bij de vorige updates.
 - Een e-mailadres op je eigen domein voor de afzender, bijvoorbeeld `noreply@omewiet.be`.
 
@@ -341,9 +348,11 @@ Noteer ze dus op papier.
 
    Alle tabellen zijn nu weg, ook die van een halve import.
 2. **Importeren** → je back-up van stap 1 (`….sql.gz`) → **Starten**.
-3. Controle: `SELECT COUNT(*) FROM POS_schema_migrations;` → **26**.
-4. Upload met Cyberduck de mappen van de **vorige** release-zip (kit van Sprint 9:
-   `horecapos-release-20261124-1748dbf.zip`), ook `public/.htaccess`.
+3. Controle: `SELECT COUNT(*) FROM POS_schema_migrations;` → hetzelfde getal als vóór de update
+   (**26** of **39**).
+4. Upload met Cyberduck de mappen van de **vorige** release-zip. Stond je op 39, dan is dat de
+   release-zip uit de kit van Sprint 21B. Stond je op 26, dan die uit de kit van Sprint 9:
+   `horecapos-release-20261124-1748dbf.zip`. Upload ook `public/.htaccess`.
 5. De regels die je in stap 4 aan `.env` toevoegde, mogen blijven staan.
 6. Herlaad de kassa op elk toestel. Wat na de update offline verkocht en nog niet doorgestuurd
    werd, gaat verloren: zorg dat de balk "te versturen" overal weg is vóór je teruggaat.
@@ -355,6 +364,9 @@ Zie ook `docs/TERUGVALPLAN.md` voor wat je aan de toog doet als de kassa niet we
 ## Hoe deze kit getest werd
 
 Sprint 24 (21 december 2026):
+- `24-migraties-21b-tot-24.sql` op een leeg schema van Sprint 21B (39 migraties): van 39 naar
+  **41**, schema identiek aan een verse installatie; een tweede keer importeren stopt meteen met
+  een fout bij de eerste stap (niets dubbel);
 - `24-migraties-10-tot-24.sql` op een **leeg** live-schema (de 26 migraties tot Sprint 9 + Live):
   geen fout, van 26 naar **41** migraties;
 - daarna was het schema (kolommen, sleutels, CHECK's) **identiek** aan een verse installatie van

@@ -159,6 +159,8 @@ Gevonden en opgelost:
 | Import `24-migraties-10-tot-24.sql` op het **lege** live-schema (26 migraties) | OK, 41 migraties |
 | Schema na de update vs. verse installatie (kolommen, sleutels, CHECK's: 1 750 regels) | **identiek** |
 | Gegevens behouden (`UpgradePathTest`, testgegevens in het live-schema) | OK |
+| Import `24-migraties-21b-tot-24.sql` op een leeg schema van Sprint 21B (39 migraties; one.com staat daarop, gecontroleerd 2026-12-21) | OK, 41 migraties, schema **identiek** |
+| Hetzelfde bestand een tweede keer | stopt bij de eerste stap met een fout, niets dubbel |
 
 **Niet getest**: de import op een kopie met een jaar gegevens (36 500 tickets), zoals bij 19–21B.
 Het script dat die gegevens maakte, bestaat niet meer in deze omgeving.

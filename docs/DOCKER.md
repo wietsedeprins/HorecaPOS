@@ -308,9 +308,16 @@ Dit is het Docker-specifieke deel van `docs/VERHUIS-HOSTING.md`. Volg dat draaib
 moment, de toestellen, de print-bridge, Mollie en de controlelijst. Gebruik dit hoofdstuk voor
 de server zelf.
 
-**Belangrijk:** one.com draait nu de versie *Sprint 9 + Live* (26 migraties). De Docker-versie
-voert bij de eerste start automatisch de 15 latere migraties uit (Sprint 10 tot 24). Probeer
-dat daarom eerst in **test**.
+**Belangrijk:** one.com draait nu de versie *Sprint 21B* (39 migraties, gecontroleerd op
+21 december 2026; de laatste is `2026_12_13_000001_offline_devices`). De Docker-versie voert bij
+de eerste start automatisch de 2 latere migraties uit (Sprint 23 en 24). Probeer dat toch eerst
+in **test**.
+
+Controleer het getal opnieuw vlak voor de verhuis (phpMyAdmin, tabblad SQL):
+
+```sql
+SELECT COUNT(*) FROM POS_schema_migrations;
+```
 
 ### 7.1 Generale repetitie in test (dagen vooraf)
 
