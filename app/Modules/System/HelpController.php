@@ -29,12 +29,12 @@ final class HelpController
             preg_match('/^#\s+(.+)$/m', $md, $t);
             $body = trim((string) preg_replace('/^#\s+.+$/m', '', $md, 1));
             $blocks = array_values(array_filter(array_map('trim', preg_split('/(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)/', $body) ?: []), static fn (string $b): bool => $b !== '' && !str_starts_with($b, '#')));
-            $first = (string) preg_replace('/^\s*(-|\d+\.)\s+/m', '', $blocks[0] ?? '');
+            $first = (string) preg_replace('/^\s*(-|\*|\d+\.)\s+/m', '', $blocks[0] ?? '');
             $first = (string) preg_replace('/\s+/', ' ', $first);
             // Zoektekst: zonder opmaak, maar met koppeltekens in woorden (bv. "print-bridge").
             $plain = trim((string) preg_replace(['/^!\[([^\]]*)\]\([^)]*\)$/m', '/^\s*(#+|[-*]|\d+\.)\s+/m', '/[#*`|>]+/'], ['$1', ' ', ' '], $md));
             $out[] = ['slug' => (string) preg_replace('/^\d\d-|\.md$/', '', basename($file)), 'title' => trim($t[1] ?? basename($file)),
-                'summary' => (string) preg_replace('/\*\*(.+?)\*\*/', '$1', $first), 'text' => mb_strtolower((string) preg_replace('/\s+/', ' ', $plain)), 'file' => $file];
+                'summary' => (string) preg_replace(['/\*\*(.+?)\*\*/', LegalText::EMPHASIS], '$1', $first), 'text' => mb_strtolower((string) preg_replace('/\s+/', ' ', $plain)), 'file' => $file];
         }
 
         return $out;

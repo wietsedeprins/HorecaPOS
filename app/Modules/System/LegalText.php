@@ -6,7 +6,7 @@ namespace App\Modules\System;
 
 /**
  * Toont de juridische teksten uit resources/legal/*.md (Sprint 10). Een kleine, veilige subset van
- * Markdown: koppen, alinea's, lijsten, tabellen en vet. Alles wordt eerst ge-escaped; er is geen
+ * Markdown: koppen, alinea's, lijsten, tabellen, vet en cursief. Alles wordt eerst ge-escaped; er is geen
  * ruwe HTML en er zijn geen links.
  */
 final class LegalText
@@ -31,7 +31,8 @@ final class LegalText
         $table = [];
         $flush = static function () use (&$html, &$para, &$list, &$table): void {
             if ($para !== []) {
-                $html[] = '<p>' . implode(' ', $para) . '</p>';
+                // Inline-opmaak pas na het samenvoegen: cursief mag over een regeleinde lopen.
+                $html[] = '<p>' . self::inline(implode(' ', $para)) . '</p>';
                 $para = [];
             }
             if ($list !== null) {
@@ -50,7 +51,6 @@ final class LegalText
         };
         foreach (preg_split('/\r\n|\r|\n/', $markdown) ?: [] as $raw) {
             $line = trim($raw);
-            $text = self::inline($line);
             if ($line === '') {
                 $flush();
             } elseif ($imageBase !== null && preg_match('#^!\[([^\]]{0,200})\]\(img/([a-z0-9][a-z0-9-]{0,80}\.(?:jpg|png|webp))\)$#', $line, $m) === 1) {
@@ -68,8 +68,8 @@ final class LegalText
                     $flush();
                 }
                 $table[] = array_map(static fn (string $c): string => self::inline(trim($c)), explode('|', trim($line, '|')));
-            } elseif (preg_match('/^(-|\d+\.)\s+(.*)$/', $line, $m) === 1) {
-                $type = $m[1] === '-' ? 'ul' : 'ol';
+            } elseif (preg_match('/^(-|\*|\d+\.)\s+(.*)$/', $line, $m) === 1) {
+                $type = $m[1] === '-' || $m[1] === '*' ? 'ul' : 'ol';
                 if ($list === null || $list[0] !== $type) {
                     $flush();
                     $list = [$type, []];
@@ -79,7 +79,7 @@ final class LegalText
                 if ($list !== null || $table !== []) {
                     $flush();
                 }
-                $para[] = $text;
+                $para[] = $line;
             }
         }
         $flush();
@@ -87,8 +87,24 @@ final class LegalText
         return implode("\n", $html);
     }
 
+    /**
+     * Escapen, dan **vet** en *cursief*. Cursief alleen als de sterretjes niet in een woord staan
+     * en niet tegen een spatie aan de binnenkant (dus "2 * 3 * 4" en "a*b*c" blijven tekst).
+     * Tussen `backticks` verandert niets.
+     */
     private static function inline(string $text): string
     {
-        return (string) preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+        $parts = preg_split('/(`[^`]*`)/u', htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 0) {
+                $part = (string) preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $part);
+                $parts[$i] = (string) preg_replace(self::EMPHASIS, '<em>$1</em>', $part);
+            }
+        }
+
+        return implode('', $parts);
     }
+
+    /** *cursief*: zie inline(). Ook gebruikt om opmaak uit platte samenvattingen te halen. */
+    public const EMPHASIS = '/(?<![\pL\pN*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\pL\pN*])/u';
 }

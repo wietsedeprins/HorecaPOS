@@ -106,6 +106,11 @@ final class SiteTest extends ApiTestCase
         $page = $this->get('/help/drankkaart-evenementen-leden');
         self::assertStringContainsString('<h1>Drankkaart, evenementen en ledenprijzen</h1>', $page);
         self::assertStringContainsString('<title>Drankkaart, evenementen en ledenprijzen · HorecaPOS</title>', $page);
+        // *cursief* wordt <em>, zonder zichtbare sterretjes.
+        $page = $this->get('/help/eerste-stappen');
+        self::assertStringContainsString('<em>Kassagegevens wissen</em>', $page);
+        self::assertStringNotContainsString('*Kassagegevens wissen*', $page);
+        self::assertStringContainsString('deel <em>Internet of wifi weg</em>', $this->get('/help/handleiding-kassa'));
         $this->get('/help/bestaat-niet');
         self::assertSame(404, $this->status);
         $this->get('/help/..%2F..%2Fetc');
