@@ -14,6 +14,7 @@ final class View
     public function __construct(
         private string $directory,
         private ?string $publicDirectory = null,
+        private string $environment = 'production',
     ) {
     }
 
@@ -38,7 +39,7 @@ final class View
             return $content;
         }
 
-        return $this->renderFile($layout, $data + ['content' => $content]);
+        return $this->renderFile($layout, $data + ['content' => $content, 'appEnv' => $this->environment]);
     }
 
     public static function escape(mixed $value): string

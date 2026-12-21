@@ -22,6 +22,7 @@ use App\Core\Config;
 use App\Core\Http\Request;
 
 $app = Bootstrap::createApplication($basePath, [], true);
+Request::setTrustedProxies((array) $app->container()->get(Config::class)->get('app.trusted_proxies', []));
 $request = Request::fromGlobals((string) $app->container()->get(Config::class)->get('app.base_path', ''));
 $app->handle($request)->send();
 

@@ -30,6 +30,10 @@ return [
     // Alleen true zetten als de hosting een reverse proxy gebruikt die X-Forwarded-Proto correct zet.
     'trust_proxy' => Env::bool('APP_TRUST_PROXY', false),
 
+    // Optioneel: kommagescheiden IP's of CIDR-blokken van de reverse proxy (bv. het Docker-netwerk
+    // van Nginx Proxy Manager). Ingevuld = doorgestuurde headers alleen aanvaarden van die adressen.
+    'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) Env::get('APP_TRUSTED_PROXIES', ''))))),
+
     // Middleware die op elk verzoek draait.
     'middleware' => [
         SecurityHeadersMiddleware::class,

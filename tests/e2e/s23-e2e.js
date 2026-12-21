@@ -3,9 +3,12 @@ const { chromium } = require('playwright');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 
-const BASE = 'http://127.0.0.1:8080';
+// E2E_BASE: bv. https://pos.test.local:8443 voor de Docker-test achter een proxy (zie docs/DOCKER.md).
+const BASE = process.env.E2E_BASE || 'http://127.0.0.1:8080';
+const LAUNCH = process.env.E2E_RESOLVE ? { args: ['--host-resolver-rules=MAP ' + process.env.E2E_RESOLVE] } : {};
 const SHOTS = (process.env.E2E_SHOTS || '/tmp/horecapos-e2e-shots') + '';
-const sql = (q) => execSync(`mariadb -uroot -N horecapos_e2e -e "${q.replace(/"/g, '\\"')}"`).toString().trim();
+// E2E_SQL: ander commando dat SQL op stdin leest (bv. via docker compose exec, zie docs/DOCKER.md).
+const sql = (q) => execSync(process.env.E2E_SQL || 'mariadb -uroot -N horecapos_e2e', { input: q }).toString().trim();
 const assert = (cond, text) => { if (!cond) { throw new Error('MISLUKT: ' + text); } console.log('OK  ' + text); };
 
 function base32(s) {
@@ -27,8 +30,8 @@ function totp(secret, offset = 0) {
 
 (async () => {
     require('fs').mkdirSync(SHOTS, { recursive: true });
-    const browser = await chromium.launch();
-    const admin = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const browser = await chromium.launch(LAUNCH);
+    const admin = await browser.newContext({ ignoreHTTPSErrors: !!process.env.E2E_BASE, viewport: { width: 1280, height: 900 } });
     const a = await admin.newPage();
     a.on('pageerror', (e) => console.log('PAGEERROR beheer: ' + e.message));
     await a.goto(BASE + '/aanmelden');
@@ -85,7 +88,7 @@ function totp(secret, offset = 0) {
 
     // Kassa koppelen.
     const dev = await must('POST', '/api/v1/devices', { location_id: loc, name: 'Toog', type: 'tablet' });
-    const pos = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    const pos = await browser.newContext({ ignoreHTTPSErrors: !!process.env.E2E_BASE, viewport: { width: 1024, height: 768 } });
     const k = await pos.newPage();
     k.on('pageerror', (e) => console.log('PAGEERROR kassa: ' + e.message));
     k.on('dialog', async (d) => { console.log('dialog: ' + d.message()); await d.accept(k._answer || ''); });

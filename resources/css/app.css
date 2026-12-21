@@ -914,3 +914,8 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 /* Sprint 21B: zonder internet alleen wie hier recent aanmeldde; afroepen aan keuken en bar. */
 .tile.tile-offline-no { opacity: .45; border-style: dashed; }
 .call-out { margin: .25rem 0 .75rem; padding-left: 1.25rem; font-size: 1.15rem; font-weight: 600; line-height: 1.5; }
+
+/* Docker-testomgeving (APP_ENV=staging): oranje rand en label, klikken gaan erdoorheen. */
+html.env-staging::after { content: ""; position: fixed; inset: 0; border: 4px solid #ea580c; pointer-events: none; z-index: 2147483646; }
+.env-banner { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 2147483647; pointer-events: none; background: #ea580c; color: #fff; font: 700 .75rem/1.2 system-ui, sans-serif; letter-spacing: .04em; padding: .2rem .75rem; border-radius: 0 0 .5rem .5rem; white-space: nowrap; }
+@media print { html.env-staging::after, .env-banner { display: none !important; } }

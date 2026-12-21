@@ -19,4 +19,8 @@ return [
     'smtp_port' => (int) Env::get('MAIL_SMTP_PORT', '587'),
     'smtp_username' => Env::get('MAIL_SMTP_USERNAME', ''),
     'smtp_password' => Env::get('MAIL_SMTP_PASSWORD', ''),
+    // Testomgeving: kommagescheiden adressen of domeinen (bv. "beheer@voorbeeld.be,@omewiet.be")
+    // die echt mail krijgen. Andere berichten komen in storage/logs/mail.log. Bij APP_ENV=staging
+    // geldt de lijst altijd (leeg = niets versturen).
+    'allowlist' => array_values(array_filter(array_map('trim', explode(',', (string) Env::get('MAIL_ALLOWLIST', ''))))),
 ];

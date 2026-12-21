@@ -4,9 +4,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { execSync } = require('child_process');
 
-const BASE = 'http://127.0.0.1:8080';
+// E2E_BASE: bv. https://pos.test.local:8443 voor de Docker-test achter een proxy (zie docs/DOCKER.md).
+const BASE = process.env.E2E_BASE || 'http://127.0.0.1:8080';
+const LAUNCH = process.env.E2E_RESOLVE ? { args: ['--host-resolver-rules=MAP ' + process.env.E2E_RESOLVE] } : {};
 const SHOTS = process.env.E2E_SHOTS || '/tmp/horecapos-e2e-shots';
-const sql = (q) => execSync(`mariadb -uroot -N horecapos_e2e -e "${q.replace(/"/g, '\\"')}"`).toString().trim();
+// E2E_SQL: ander commando dat SQL op stdin leest (bv. via docker compose exec, zie docs/DOCKER.md).
+const sql = (q) => execSync(process.env.E2E_SQL || 'mariadb -uroot -N horecapos_e2e', { input: q }).toString().trim();
 const assert = (cond, text) => { if (!cond) { throw new Error('MISLUKT: ' + text); } console.log('OK  ' + text); };
 function base32(s) {
     const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -26,8 +29,8 @@ function totp(secret, step) {
 
 (async () => {
     fs.mkdirSync(SHOTS, { recursive: true });
-    const browser = await chromium.launch();
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    const browser = await chromium.launch(LAUNCH);
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: !!process.env.E2E_BASE, viewport: { width: 1280, height: 900 }, acceptDownloads: true });
     const a = await ctx.newPage();
     a.on('pageerror', (e) => console.log('PAGEERROR: ' + e.message));
     await a.goto(BASE + '/aanmelden');
