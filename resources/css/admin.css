@@ -287,3 +287,4 @@ span.side-me:hover { background: none; }
 .offline-flags { margin: .5rem 0; padding-left: 1.1rem; }
 .offline-summary { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
 .offline-issue .toolbar input { flex: 1; min-width: 12rem; }
+.admin-app tr.total-row td { font-weight: 700; } /* Sprint 23 */

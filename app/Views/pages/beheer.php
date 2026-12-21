@@ -16,6 +16,7 @@
                 <button type="button" class="side-item" data-tab="catalog"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg><span>Catalogus</span></button>
                 <button type="button" class="side-item" data-tab="floor"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Zaalplan</span></button>
                 <button type="button" class="side-item" data-tab="stock"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Voorraad</span></button>
+                <button type="button" class="side-item" data-tab="deposits"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Waarborgen en leeggoed</span></button>
                 <button type="button" class="side-item" data-tab="qr"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg><span>QR-bestellen</span></button>
             </div>
             <div class="side-group" data-group="cijfers">
@@ -412,6 +413,23 @@
                 <strong data-bind="oi-count"></strong>
             </div>
             <div data-bind="oi-body" class="offline-issues"></div>
+        </section>
+
+        <section class="panel" data-panel="deposits" hidden>
+            <h2>Waarborgen en leeggoed</h2>
+            <p class="muted small">Waarborgen (bv. bekers) zijn geen omzet: de gast krijgt ze terug aan de kassa (☰ → Leeggoed terug), cash of als vakjes op de drankkaart.
+                Het leeggoed bij je drankenhandel (bakken, vaten) houd je hier bij.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="dp-location"></select></label>
+            </div>
+            <div data-bind="dp-section">
+                <h3 class="small-title">Waarborgen bij gasten</h3>
+                <div data-bind="dp-body"></div>
+            </div>
+            <div data-bind="em-section">
+                <h3 class="small-title">Leeggoed bij leveranciers</h3>
+                <div data-bind="em-body"></div>
+            </div>
         </section>
 
         <section class="panel" data-panel="stock" hidden>

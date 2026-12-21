@@ -63,14 +63,14 @@ final class DepositController
     {
         [$org, $loc] = $this->location($request, Permission::REPORTS_VIEW, Permission::STOCK_MANAGE);
 
-        return JsonResponse::data($this->empties->overview($org, $loc) + ['suppliers' => $this->empties->suppliers($org)]);
+        return JsonResponse::data($this->empties->overview($org, $loc) + ['suppliers' => $this->empties->suppliers($org), 'variants' => $this->empties->depositVariants($org)]);
     }
 
     public function emptiesMove(Request $request): JsonResponse
     {
         [$org, $loc, $userId] = $this->location($request, Permission::STOCK_MANAGE);
 
-        return JsonResponse::data($this->empties->move($org, $loc, $userId, $request->all()) + ['suppliers' => $this->empties->suppliers($org)], 201);
+        return JsonResponse::data($this->empties->move($org, $loc, $userId, $request->all()) + ['suppliers' => $this->empties->suppliers($org), 'variants' => $this->empties->depositVariants($org)], 201);
     }
 
     public function supplierCreate(Request $request): JsonResponse

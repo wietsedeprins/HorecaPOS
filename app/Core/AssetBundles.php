@@ -13,7 +13,7 @@ final class AssetBundles
 {
     public const BUNDLES = [
         'beheer.bundle.js' => ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js',
-            'activity.js', 'offline-beheer.js', 'stock.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js'],
+            'activity.js', 'offline-beheer.js', 'stock.js', 'leeggoed.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js'],
     ];
 
     /** @return list<string> de bundel als die gepubliceerd is, anders de losse scripts */

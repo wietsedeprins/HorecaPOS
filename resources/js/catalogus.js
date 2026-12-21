@@ -250,6 +250,12 @@
         var l4 = el('label', ' Op het QR-menu (gasten kunnen het zelf bestellen)', 'inline');
         l4.insertBefore(qrMenu, l4.firstChild);
         club.appendChild(l4);
+        // Sprint 23: waarborgartikel (beker, fles, bak): geen omzet, btw D, gast krijgt het terug.
+        var deposit = input('is_deposit', '', { type: 'checkbox' });
+        deposit.checked = !!p.is_deposit;
+        var l5 = el('label', ' Dit is een waarborg (bv. beker, fles, bak leeggoed; geen omzet)', 'inline');
+        l5.insertBefore(deposit, l5.firstChild);
+        club.appendChild(l5);
         form.appendChild(club);
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
@@ -257,14 +263,27 @@
         form.appendChild(el('h4', S.data.vat_exempt ? 'Varianten en prijzen' : 'Varianten en prijzen (incl. btw)'));
         var memberCol = !!S.data.member_prices;
         var tokenCol = !(S.data.features && S.data.features.tokens === false);
-        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(tokenCol ? ['Vakjes (drankkaart)'] : []).concat(['PLU (optioneel)', '']));
+        // Sprint 23: waarborg die automatisch mee op de rekening komt (bv. beker bij een pint).
+        var depositOptions = [['', '— geen —']];
+        S.data.products.forEach(function (dp) {
+            if (!dp.is_deposit || dp.status !== 'active' || dp.id === p.id) { return; }
+            dp.variants.forEach(function (dv) {
+                if (dv.status === 'active') { depositOptions.push([dv.id, dp.name + (dv.name ? ' ' + dv.name : '') + ' (€ ' + euro(dv.price_cents) + ')']); }
+            });
+        });
+        var depositCol = depositOptions.length > 1 && !p.is_deposit;
+        var vt = table(['Naam (bv. 25 cl)', 'Prijs ter plaatse', 'Prijs meenemen (optioneel)'].concat(memberCol ? ['Ledenprijs'] : []).concat(tokenCol ? ['Vakjes (drankkaart)'] : []).concat(depositCol ? ['Waarborg erbij', 'Aantal'] : []).concat(['PLU (optioneel)', '']));
         var variantRows = [];
         function addVariant(v) {
             var r = { id: v.id, name: input('v_name', v.name, { maxlength: 40 }), price: input('v_price', euro(v.price_cents), { inputmode: 'decimal', placeholder: '3,50' }),
                 ta: input('v_ta', euro(v.take_away_price_cents), { inputmode: 'decimal' }), plu: input('v_plu', v.plu, { maxlength: 20 }),
                 member: input('v_member', euro(v.member_price_cents), { inputmode: 'decimal' }),
-                tokens: input('v_tokens', v.token_count ? String(v.token_count) : '', { inputmode: 'numeric', placeholder: 'bv. 2' }) };
-            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat(tokenCol ? [r.tokens] : []).concat([r.plu, button('✕', function () {
+                tokens: input('v_tokens', v.token_count ? String(v.token_count) : '', { inputmode: 'numeric', placeholder: 'bv. 2' }),
+                deposit: select('v_deposit', depositOptions, v.deposit_variant_id || ''),
+                depositQty: input('v_deposit_qty', v.deposit_variant_id ? String(v.deposit_qty || 1) : '1', { inputmode: 'numeric', size: 3 }) };
+            r.deposit.setAttribute('aria-label', 'Waarborg erbij');
+            r.depositQty.setAttribute('aria-label', 'Aantal waarborgen');
+            var tr = row([r.name, r.price, r.ta].concat(memberCol ? [r.member] : []).concat(tokenCol ? [r.tokens] : []).concat(depositCol ? [r.deposit, r.depositQty] : []).concat([r.plu, button('✕', function () {
                 if (variantRows.length > 1) { variantRows.splice(variantRows.indexOf(r), 1); tr.remove(); }
             }, 'btn-small btn-secondary')]));
             r.tr = tr;
@@ -329,15 +348,21 @@
                     api.message(S.msg, 'Ongeldige ledenprijs of aantal vakjes bij variant ' + (i + 1) + '.');
                     return;
                 }
+                var dv = depositCol && r.deposit.value ? parseInt(r.deposit.value, 10) : null;
+                var dq = dv ? parseInt(r.depositQty.value, 10) : null;
+                if (dv && (isNaN(dq) || dq < 1 || dq > 99)) {
+                    api.message(S.msg, 'Ongeldig aantal waarborgen bij variant ' + (i + 1) + ' (1 tot 99).');
+                    return;
+                }
                 variants.push({ id: r.id || undefined, name: r.name.value.trim() || null, price_cents: price, take_away_price_cents: ta, plu: r.plu.value.trim() || null,
-                    member_price_cents: mp, token_count: tk });
+                    member_price_cents: mp, token_count: tk, deposit_variant_id: dv, deposit_qty: dq });
             }
             var payload = {
                 name: f.name.value, button_label: f.button_label.value || null, description: f.description.value || null,
                 category_id: parseInt(f.category_id.value, 10),
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
-                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked, on_qr_menu: qrMenu.checked,
+                is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked, on_qr_menu: qrMenu.checked, is_deposit: deposit.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),

@@ -36,6 +36,18 @@ final class SupplierEmptiesService
             $this->db->query('SELECT id, name, note, is_active FROM POS_suppliers WHERE organization_id = ? ORDER BY is_active DESC, name', [$org])->fetchAll());
     }
 
+    /** Actieve waarborgartikelen (voor de keuzelijst bij een leeggoedbeweging). @return list<array<string, mixed>> */
+    public function depositVariants(int $org): array
+    {
+        return array_map(static fn (array $r): array => ['variant_id' => (int) $r['id'], 'name' => $r['name'], 'price_cents' => (int) $r['price_cents']],
+            $this->db->query(
+                "SELECT v.id, TRIM(CONCAT(p.name, ' ', COALESCE(v.name, ''))) AS name, v.price_cents
+                   FROM POS_product_variants v JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
+                  WHERE v.organization_id = ? AND p.is_deposit = 1 AND p.status = 'active' AND v.status = 'active' ORDER BY p.sort_order, p.name, v.sort_order, v.id",
+                [$org],
+            )->fetchAll());
+    }
+
     /** @param array<string, mixed> $data name, note?, is_active? */
     public function saveSupplier(int $org, int $userId, ?int $id, array $data): int
     {

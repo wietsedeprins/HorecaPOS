@@ -86,6 +86,7 @@
         $('[data-bind="menu"]').hidden = false;
         $('.menu-backdrop').hidden = false;
         $('[data-action="menu"]').setAttribute('aria-expanded', 'true');
+        $('[data-action="deposit-return"]').hidden = !can('payments.take') || !depositItems().length;
         renderPrefs();
     }
 
@@ -689,7 +690,8 @@
             state.order.draft.push({
                 key: keyStr, product_id: p.id, variant_id: v.id, quantity: 1, modifiers: modifiers, note: '', course: course ? parseInt(course, 10) : null,
                 label: p.button_label + (v.name ? ' ' + v.name : ''), area: areaName(p.production_area_id),
-                unit_cents: priceOf(v) + modifiers.reduce(function (s, m) { return s + m.price_delta_cents; }, 0)
+                unit_cents: priceOf(v) + modifiers.reduce(function (s, m) { return s + m.price_delta_cents; }, 0),
+                deposit: v.deposit || null // Sprint 23: gekoppelde waarborg (bv. beker)
             });
         }
         state.order.batch = null; // inhoud gewijzigd: nieuwe verzending
@@ -702,7 +704,138 @@
         return a ? a.name : '';
     }
 
-    function draftChanged() { renderMenu(); renderTicket(); }
+    function draftChanged() { syncDeposits(); renderMenu(); renderTicket(); }
+
+    // ---------------------------------------------------------------- waarborgen (Sprint 23)
+
+    function findVariantInCatalog(id) {
+        var products = (state.catalog && state.catalog.products) || [];
+        for (var i = 0; i < products.length; i++) {
+            for (var j = 0; j < products[i].variants.length; j++) {
+                if (products[i].variants[j].id === id) { return { product: products[i], variant: products[i].variants[j] }; }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Automatische waarborgregels: één regel per waarborgartikel, met als aantal de som van de
+     * gekoppelde producten in de nieuwe bestelling. Ze volgen mee als het aantal verandert.
+     */
+    function syncDeposits() {
+        var o = state.order;
+        if (!o) { return; }
+        var need = {};
+        var order = [];
+        o.draft.forEach(function (d) {
+            if (d.auto || !d.deposit) { return; }
+            var id = d.deposit.variant_id;
+            if (!(id in need)) { need[id] = 0; order.push(id); }
+            need[id] += d.quantity * (d.deposit.quantity || 1);
+        });
+        var old = {};
+        o.draft = o.draft.filter(function (d) {
+            if (d.auto) { old[d.variant_id] = d; return false; }
+            return true;
+        });
+        order.forEach(function (id) {
+            var hit = findVariantInCatalog(id);
+            if (!hit) { return; }
+            var d = old[id] || {
+                key: 'dep|' + id, auto: true, product_id: hit.product.id, variant_id: id, quantity: 0, modifiers: [], note: '', course: null,
+                label: hit.product.button_label + (hit.variant.name ? ' ' + hit.variant.name : ''), area: '',
+                unit_cents: hit.variant.price_cents, deposit: null
+            };
+            d.quantity = need[id];
+            o.draft.push(d);
+        });
+    }
+
+    function depositItems() {
+        var list = [];
+        ((state.catalog && state.catalog.products) || []).forEach(function (p) {
+            if (!p.is_deposit) { return; }
+            p.variants.forEach(function (v) {
+                if (v.is_available) { list.push({ id: v.id, name: p.name + (v.name ? ' ' + v.name : ''), price: v.price_cents }); }
+            });
+        });
+        return list;
+    }
+
+    /** Leeggoed terug: cash uit de lade, of (online) als vakjes op de digitale drankkaart van een lid. */
+    function giveBackDeposits() {
+        closeMenu();
+        var items = depositItems();
+        if (!items.length) { fail({ message: 'Er zijn geen waarborgartikelen op deze kassa.' }); return; }
+        var qty = {};
+        var member = null;
+        var uuid = null;
+        var totalEl;
+        var memberEl;
+        var tokenValue = state.catalog.token_value_cents;
+        var digital = !!(state.catalog.members && state.catalog.members.enabled && state.catalog.members.digital && tokenValue);
+        var total = function () { return items.reduce(function (s, it) { return s + (qty[it.id] || 0) * it.price; }, 0); };
+        var update = function () {
+            uuid = null; // andere inhoud: nieuwe teruggave
+            var t = total();
+            var text = 'Terug te geven: ' + api.euro(t);
+            if (member && t > 0) {
+                var n = Math.floor(t / tokenValue);
+                text += n > 0 ? ' · ' + n + (n === 1 ? ' vakje' : ' vakjes') + ' voor ' + member.name + (t - n * tokenValue > 0 ? ' + ' + api.euro(t - n * tokenValue) + ' cash' : '')
+                    : ' · minder dan één vakje: cash teruggeven';
+            }
+            totalEl.textContent = text;
+            memberEl.textContent = member ? '👤 ' + member.name + ' (tik om te wijzigen)' : 'Naar de drankkaart van een lid…';
+        };
+        openModal('Leeggoed terug', function (body) {
+            items.forEach(function (it) {
+                var row = el('div', null, 'deposit-row');
+                row.appendChild(el('span', it.name + ' · ' + api.euro(it.price), 'deposit-name'));
+                var count = el('span', '0', 'qty');
+                var minus = button('−', 'step-btn', function () { qty[it.id] = Math.max(0, (qty[it.id] || 0) - 1); count.textContent = String(qty[it.id]); update(); });
+                minus.setAttribute('aria-label', 'Eén ' + it.name + ' minder');
+                var plus = button('+', 'step-btn', function () { qty[it.id] = Math.min(999, (qty[it.id] || 0) + 1); count.textContent = String(qty[it.id]); update(); });
+                plus.setAttribute('aria-label', 'Eén ' + it.name + ' meer');
+                row.appendChild(minus);
+                row.appendChild(count);
+                row.appendChild(plus);
+                body.appendChild(row);
+            });
+            totalEl = el('p', '', 'deposit-total');
+            body.appendChild(totalEl);
+            memberEl = button('', 'btn btn-secondary btn-small', function () {
+                var q = window.prompt('Naam of lidnummer van het lid (leeg = cash):', '');
+                if (q === null) { return; }
+                if (!q.trim()) { member = null; update(); return; }
+                api.get('/api/v1/pos/members?q=' + encodeURIComponent(q.trim())).then(function (d) {
+                    if (d.members.length !== 1) { modalError(d.members.length ? 'Meer dan één lid gevonden: typ de naam of het lidnummer volledig.' : 'Niemand gevonden.'); return; }
+                    modalError('');
+                    member = d.members[0];
+                    update();
+                }, function (e) { modalError(api.errorText(e)); });
+            });
+            memberEl.hidden = !digital || offline.offline();
+            body.appendChild(memberEl);
+            body.appendChild(el('p', 'Waarborgen zijn geen omzet: ze staan apart op het X/Z-rapport.', 'muted small'));
+            update();
+        }, function () {
+            var lines = items.filter(function (it) { return qty[it.id] > 0; }).map(function (it) { return { variant_id: it.id, quantity: qty[it.id] }; });
+            if (!lines.length) { modalError('Kies minstens één waarborg.'); return false; }
+            uuid = uuid || api.uuid(); // zelfde nummer bij een nieuwe poging: niets dubbel
+            var payload = { return_uuid: uuid, lines: lines, total_cents: total() };
+            if (member) { payload.member_id = member.id; }
+            api.post('/api/v1/pos/deposits/returns', payload).then(function (r) {
+                closeModal();
+                if (r.offline) { ok('Bewaard zonder internet: geef ' + api.euro(r.cash_cents) + ' cash terug.'); return; }
+                ok(r.tokens ? r.tokens + (r.tokens === 1 ? ' vakje' : ' vakjes') + ' op de drankkaart gezet' + (r.cash_cents ? ' + geef ' + api.euro(r.cash_cents) + ' cash terug.' : '.')
+                    : 'Geef ' + api.euro(r.cash_cents) + ' cash terug.');
+            }, function (e) {
+                if (api.isTransient(e)) { modalError('Geen verbinding. Tik opnieuw op Teruggeven (er wordt niets dubbel teruggegeven).'); return; }
+                modalError(api.errorText(e));
+            });
+            return false;
+        }, 'Teruggeven');
+    }
 
     function removeDraft(d) {
         var o = state.order;
@@ -714,6 +847,18 @@
 
     function draftLine(d) {
         var o = state.order;
+        if (d.auto) {
+            // Automatische waarborgregel: volgt het aantal van de gekoppelde producten.
+            var auto = el('li', null, 'dline dline-auto');
+            var row = el('div', null, 'dline-inner');
+            var label = el('span', d.label, 'dline-name');
+            label.appendChild(el('small', 'waarborg · automatisch'));
+            row.appendChild(label);
+            row.appendChild(el('span', String(d.quantity), 'qty'));
+            row.appendChild(el('span', api.euro(d.unit_cents * d.quantity), 'dline-amount'));
+            auto.appendChild(row);
+            return auto;
+        }
         var li = el('li', null, 'dline');
         li.appendChild(button('Verwijder', 'dline-del', function () { removeDraft(d); }));
         var inner = el('div', null, 'dline-inner');
@@ -852,7 +997,7 @@
         lines.addEventListener('pointerdown', function (ev) {
             if (ev.target.closest('.dline-del')) { return; }
             var inner = ev.target.closest('.dline-inner');
-            if (!inner) { return; }
+            if (!inner || inner.parentNode.classList.contains('dline-auto')) { return; }
             swipe = { inner: inner, li: inner.parentNode, x: ev.clientX, y: ev.clientY, dx: 0, moved: false, open: inner.parentNode.classList.contains('open'), target: ev.target.closest('button') };
             inner.style.transition = 'none';
         });
@@ -2483,6 +2628,7 @@
     on('member-toggle', chooseMember);
     on('pay-balance', payBalance);
     on('volunteer', function () { closeMenu(); addVolunteer(); });
+    on('deposit-return', giveBackDeposits);
     on('drawer-back', showFloor);
     on('tickets', function () { closeMenu(); showTickets(); });
     on('tickets-back', showFloor);
