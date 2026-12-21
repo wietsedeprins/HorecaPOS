@@ -235,11 +235,11 @@ final class OrderRepository
     {
         $this->db->query(
             'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at,
-                    price_source, token_count, is_prepaid)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    price_source, token_count, is_prepaid, is_deposit)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [Uuid::toBinary(isset($l['uuid']) && is_string($l['uuid']) ? $l['uuid'] : Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
                 $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now(),
-                $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false)],
+                $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false), (int) ($l['is_deposit'] ?? false)],
         );
         $lineId = (int) $this->db->pdo()->lastInsertId();
         foreach ($l['modifiers'] as $m) {
@@ -390,7 +390,7 @@ final class OrderRepository
     {
         $lines = $this->db->query(
             "SELECT l.id, l.order_id, l.send_id, l.variant_id, l.product_name, l.variant_name, l.quantity, l.unit_price_cents, l.modifiers_price_cents,
-                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason, l.price_source, l.token_count, l.is_prepaid
+                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason, l.price_source, l.token_count, l.is_prepaid, l.is_deposit
                FROM POS_order_lines l WHERE l.organization_id = ? AND $where ORDER BY l.id",
             array_merge([$org], $params),
         )->fetchAll();
@@ -430,6 +430,7 @@ final class OrderRepository
                 'price_source' => $l['price_source'],
                 'token_count' => $l['token_count'] !== null ? (int) $l['token_count'] : null,
                 'is_prepaid' => (bool) $l['is_prepaid'],
+                'is_deposit' => (bool) $l['is_deposit'],
             ];
         }, $lines);
     }
@@ -613,7 +614,7 @@ final class OrderRepository
             "SELECT v.id, v.name AS variant_name, v.price_cents, v.take_away_price_cents, v.status AS variant_status,
                     v.token_count, v.member_price_cents,
                     p.id AS product_id, p.name AS product_name, p.status AS product_status, p.production_area_id,
-                    p.tax_label_eat_in, p.tax_label_take_away, p.is_token_card, p.only_in_events, c.is_active AS category_active,
+                    p.tax_label_eat_in, p.tax_label_take_away, p.is_token_card, p.only_in_events, p.is_deposit, c.is_active AS category_active,
                     s.price_cents AS location_price_cents, s.is_available,
                     ep.variant_id AS in_event, ep.price_cents AS event_price_cents
                FROM POS_product_variants v

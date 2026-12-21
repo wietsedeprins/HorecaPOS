@@ -26,4 +26,5 @@ return [
     'Platform',
     'Qr',
     'Hardware',
+    'Deposits',
 ];

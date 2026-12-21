@@ -84,7 +84,7 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertCount(1, $sprint18);
         self::assertCount(1, $sprint19);
         self::assertCount(1, $sprint20);
-        self::assertCount(2, $sprint21); // 21A en 21B
+        self::assertCount(3, $sprint21); // 21A, 21B en 23
         self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
@@ -294,11 +294,16 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_error_events')->fetchColumn());
 
         // Sprint 21A en 21B: offline verkoop; bestaande tickets en toestellen krijgen lege offline-kolommen.
+        // Sprint 23: waarborgen; bestaande producten en regels zijn geen waarborg.
         $this->runScript(Migrator::buildManualScript($sprint21));
         self::assertSame([], $migrator->pending());
         self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_devices WHERE offline_pending <> 0 OR offline_pending_since IS NOT NULL')->fetchColumn());
-        self::assertSame(39, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        self::assertSame(40, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_products WHERE is_deposit <> 0')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_order_lines WHERE is_deposit <> 0')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_product_variants WHERE deposit_variant_id IS NOT NULL')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_deposit_returns')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_offline_issues')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_tickets WHERE offline_ref IS NOT NULL OR sold_at IS NOT NULL OR offline_flags IS NOT NULL')->fetchColumn());
     }

@@ -389,6 +389,8 @@ final class CatalogService
             'is_membership' => $this->bool($in, $data, 'is_membership', false),
             // Sprint 14: zichtbaar op het QR-menu voor gasten.
             'on_qr_menu' => $this->bool($in, $data, 'on_qr_menu', true),
+            // Sprint 23: waarborgartikel (beker, fles, bak): geld dat binnenkomt maar geen omzet is.
+            'is_deposit' => $this->bool($in, $data, 'is_deposit', false),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];
@@ -397,6 +399,19 @@ final class CatalogService
 
         if ($p['is_membership'] && $p['is_token_card']) {
             throw ValidationException::field('is_membership', 'Een product is lidgeld of een drankkaart, niet allebei.');
+        }
+        if ($p['is_deposit']) {
+            if ($p['is_membership'] || $p['is_token_card'] || $p['only_in_events']) {
+                throw ValidationException::field('is_deposit', 'Een waarborg is geen lidgeld, drankkaart of evenementproduct.');
+            }
+            // Geen bon naar keuken of bar, niet op het QR-menu (komt daar automatisch mee) en
+            // buiten de btw (aparte vermelding van een waarborg op herbruikbare verpakking): label D.
+            $p['production_area_id'] = null;
+            $p['on_qr_menu'] = false;
+            $p['tax_label_eat_in'] = 'D';
+            $p['tax_label_take_away'] = 'D';
+        } elseif ($productId !== null && $this->catalog->depositInUse($org, $productId)) {
+            throw ValidationException::field('is_deposit', 'Dit waarborgartikel hoort bij andere producten of heeft al bewegingen; maak eerst die koppelingen los.');
         }
         if ($this->catalog->findCategory($org, (int) $p['category_id']) === null) {
             throw ValidationException::field('category_id', 'Onbekende categorie.');
@@ -429,8 +444,29 @@ final class CatalogService
                 'plu' => $v->string('plu', false, 20),
                 'token_count' => $v->int('token_count', false, 1, 1000),
                 'member_price_cents' => $v->int('member_price_cents', false, 0, self::MAX_PRICE_CENTS),
+                // Sprint 23: waarborg die bij elke verkoop meekomt (bv. 1 × beker).
+                'deposit_variant_id' => $v->int('deposit_variant_id', false, 1),
+                'deposit_qty' => $v->int('deposit_qty', false, 1, 100),
             ];
             $this->validateNested($v, "variants.$i");
+            if ($p['is_deposit']) {
+                $variant['token_count'] = null;
+                $variant['member_price_cents'] = null;
+                $variant['take_away_price_cents'] = null;
+                if ($variant['deposit_variant_id'] !== null) {
+                    throw ValidationException::field("variants.$i.deposit_variant_id", 'Een waarborg kan zelf geen waarborg meebrengen.');
+                }
+            }
+            if ($variant['deposit_variant_id'] === null) {
+                $variant['deposit_qty'] = null;
+            } else {
+                $variant['deposit_qty'] ??= 1;
+                $target = $this->catalog->findVariant($org, $variant['deposit_variant_id']);
+                if ($target === null || (int) $target['is_deposit'] !== 1 || $target['status'] !== 'active' || $target['product_status'] !== 'active'
+                    || ($productId !== null && (int) $target['product_id'] === $productId)) {
+                    throw ValidationException::field("variants.$i.deposit_variant_id", 'Kies een actief waarborgartikel.');
+                }
+            }
             if ($variant['id'] !== null && !isset($existing[$variant['id']])) {
                 throw ValidationException::field("variants.$i.id", 'Variant hoort niet bij dit product.');
             }

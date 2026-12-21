@@ -24,6 +24,10 @@ final class TrialResetSql
         // Sprint 19: dagtabel van de omzet (afgeleid van de tickets).
         // Sprint 21A: markeringen van offline verkoop.
         'POS_offline_issues' => null,
+        // Sprint 23: teruggegeven en afgeboekte waarborgen, leeggoed bij leveranciers (leveranciers zelf blijven).
+        'POS_deposit_return_lines' => null,
+        'POS_deposit_returns' => null,
+        'POS_supplier_empties' => null,
         'POS_daily_product_sales' => null,
         'POS_daily_sales' => null,
         // Sprint 12: logboek van de digitale drankkaart en lidgeld (verwijzen naar tickets).

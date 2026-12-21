@@ -1,6 +1,32 @@
 # Sprint 23, 24 en Docker: voorstel
 
-Status: **voorstel (2026-12-21)**, wacht op antwoorden op de vragen onderaan.
+Status: **goedgekeurd (2026-12-21)**. Antwoorden: **1b 2a 3b 4b 5a 6b 7a 8b**:
+1. algemene waarborgartikelen;
+2. automatisch meerekenen via een koppeling per product of variant;
+3. **leeggoed bij de drankenhandel komt mee in Sprint 23**;
+4. **teruggave ook op het saldo van het lid** (digitale drankkaart, in vakjes);
+5. betalingen buiten de kassa niet opnemen;
+6. boekjaar instelbaar per vereniging;
+7. NPM draait in Docker, HorecaPOS op hetzelfde netwerk;
+8. **testomgeving verstuurt echte e-mail, maar alleen naar adressen op een lijst**.
+
+### Uitwerking na de antwoorden
+
+- Een waarborgartikel is een **product met de vlag "waarborg"** (zoals de drankkaart een product
+  met een vlag is). Zo werken prijs per vestiging, verbergen, volgorde en de kassaknoppen meteen.
+  Beheer → Catalogus → Waarborgen toont alleen die producten, met hun saldo.
+- Teruggave op het saldo van een lid (4b): het bedrag wordt omgezet in vakjes tegen de waarde van
+  één vakje in die vestiging. Gaat dat niet op in hele vakjes, dan gaat de rest cash terug.
+  Een papieren drankkaart kan je niet bijvullen; daarom alleen het saldo van een lid.
+- Leeggoed bij de drankenhandel (3b): Beheer → Voorraad → **Leeggoed**:
+  - leveranciers (naam, aan/uit);
+  - bewegingen per leverancier en artikel: **vol ontvangen** (waarborg betaald) en
+    **leeg terug** (waarborg terug), met aantal en bedrag per stuk (de waarborg bij de leverancier
+    is vaak anders dan die bij de gast);
+  - saldo per leverancier: stuks en bedrag "tegoed bij de leverancier";
+  - de betaling zelf gebeurt meestal via de bank en blijft buiten de kassa (zoals vraag 5).
+- Testmail (8b): `MAIL_ALLOWLIST` in `.env` met adressen of domeinen; e-mail naar andere adressen
+  gaat naar het logboek.
 
 Gevraagd door de uitbater:
 - Sprint 23: leeggoed en herbruikbare bekers;

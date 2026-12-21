@@ -97,6 +97,11 @@
         }
         box.appendChild(el('div', 'Betaalwijzen', 'r-strong'));
         if (r.prepaid_cents) { row(box, 'Voorverkoop drankkaart', api.euro(r.prepaid_cents)); }
+        if (r.deposits) {
+            row(box, 'Waarborg ontvangen (geen omzet)', api.euro(r.deposits.received_cents));
+            row(box, 'Waarborg terug (' + r.deposits.returned_count + ')', '-' + api.euro(r.deposits.returned_cents));
+            if (r.deposits.returned_token_cents) { row(box, '  waarvan op saldo leden', r.deposits.returned_tokens + ' vakjes', 'r-small'); }
+        }
         r.payments.forEach(function (p) { row(box, (METHODS[p.method] || p.method) + ' (' + (p.tokens !== undefined ? p.tokens + ' vakjes' : p.count) + ')', api.euro(p.amount_cents)); });
         box.appendChild(el('hr'));
         var t = r.tickets;
@@ -105,6 +110,7 @@
         row(box, 'Pro forma', String(t.proforma.count));
         row(box, 'Annuleringen', r.voids.count + ' · ' + api.euro(r.voids.amount_cents));
         row(box, 'Storting / opname', api.euro(r.cash_movements.paid_in) + ' / ' + api.euro(r.cash_movements.paid_out));
+        if (r.cash_movements.deposit_return) { row(box, 'Waarborg cash terug', api.euro(r.cash_movements.deposit_return)); }
         row(box, 'Lade zonder verkoop', String(r.cash_movements.no_sale));
         if (r.drawers.length) {
             box.appendChild(el('hr'));

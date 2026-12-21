@@ -24,7 +24,7 @@ use App\Core\Database\Database;
 final class DailySales
 {
     /** Kolommen van het dagoverzicht (zelfde namen als AnalyticsService::summary). */
-    public const FIELDS = ['sale_count', 'gross_cents', 'discount_cents', 'sales_cents', 'refund_count', 'refunds_cents', 'rounding_cents', 'tips_cents', 'prepaid_cents', 'void_count', 'voids_cents'];
+    public const FIELDS = ['sale_count', 'gross_cents', 'discount_cents', 'sales_cents', 'refund_count', 'refunds_cents', 'rounding_cents', 'tips_cents', 'prepaid_cents', 'deposit_cents', 'void_count', 'voids_cents'];
 
     public function __construct(private Database $db)
     {
@@ -186,6 +186,18 @@ final class DailySales
         )->fetchAll() as $r) {
             $day($days, (string) $r['d']);
             $days[(string) $r['d']]['prepaid_cents'] += (int) $r['c'];
+        }
+        // Sprint 23: waarborgen (geen omzet).
+        foreach ($this->db->query(
+            "SELECT t.business_date d, SUM(IF(t.ticket_type = 'refund', -tl.total_cents, tl.total_cents)) c
+               FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
+               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund') AND ol.is_deposit = 1
+              GROUP BY t.business_date",
+            [$org, $loc, $from, $to],
+        )->fetchAll() as $r) {
+            $day($days, (string) $r['d']);
+            $days[(string) $r['d']]['deposit_cents'] += (int) $r['c'];
         }
         foreach ($this->db->query(
             'SELECT o.business_date d, COUNT(*) n, COALESCE(SUM((l.unit_price_cents + l.modifiers_price_cents) * l.quantity), 0) a

@@ -30,7 +30,7 @@ final class OrganizationData
 {
     /** Tabellen met organization_id, in een volgorde die de foreign keys respecteert (verwijzende rijen eerst). */
     public const TABLES = [
-        'POS_offline_issues', 'POS_daily_product_sales', 'POS_daily_sales', 'POS_hw_rental_units', 'POS_hw_rentals', 'POS_hw_order_lines', 'POS_hw_orders',
+        'POS_offline_issues', 'POS_deposit_return_lines', 'POS_deposit_returns', 'POS_supplier_empties', 'POS_suppliers', 'POS_daily_product_sales', 'POS_daily_sales', 'POS_hw_rental_units', 'POS_hw_rentals', 'POS_hw_order_lines', 'POS_hw_orders',
         'POS_member_token_movements', 'POS_member_fees', 'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
         'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_line_modifiers',
         'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_order_events', 'POS_orders', 'POS_z_reports',

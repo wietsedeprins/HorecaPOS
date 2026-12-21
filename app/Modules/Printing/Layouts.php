@@ -156,6 +156,10 @@ final class Layouts
         if (!empty($r['prepaid_cents'])) {
             $p->row('Voorverkoop drankkaart', self::euro($r['prepaid_cents']));
         }
+        if (!empty($r['deposits'])) {
+            $p->row('Waarborg ontvangen', self::euro($r['deposits']['received_cents']))
+                ->row('Waarborg terug (' . $r['deposits']['returned_count'] . ')', '-' . self::euro($r['deposits']['returned_cents']));
+        }
         $p->rule();
         foreach (empty($r['vat_exempt']) ? $r['vat'] : [] as $v) {
             $p->row('Btw ' . $v['tax_label'] . ' ' . self::rate($v['tax_rate_basis_points']), self::euro($v['vat_cents']));

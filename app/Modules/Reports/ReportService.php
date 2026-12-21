@@ -200,6 +200,13 @@ final class ReportService
         if (!empty($report['prepaid_cents'])) {
             $rows[] = ['Voorverkoop drankkaarten (geen omzet)', self::eur($report['prepaid_cents'])];
         }
+        if (!empty($report['deposits'])) {
+            $rows[] = ['Waarborgen ontvangen (geen omzet)', self::eur($report['deposits']['received_cents'])];
+            $rows[] = ['Waarborgen terug (' . $report['deposits']['returned_count'] . ')', self::eur(-$report['deposits']['returned_cents'])];
+            if (!empty($report['deposits']['returned_token_cents'])) {
+                $rows[] = ['  waarvan op het saldo van leden (' . $report['deposits']['returned_tokens'] . ' vakjes)', self::eur(-$report['deposits']['returned_token_cents'])];
+            }
+        }
         $rows[] = ['Afronding cash', self::eur($report['rounding_cents'])];
         $rows[] = ['Fooien (buiten omzet)', self::eur($report['tips_cents'])];
         $rows[] = [];
@@ -280,6 +287,20 @@ final class ReportService
               WHERE $where AND t.ticket_type IN ('sale', 'refund') AND ol.is_prepaid = 1",
             $range,
         )->fetchColumn();
+        // Sprint 23: waarborgen ontvangen (ticketregels) en teruggegeven (journaal), geen omzet.
+        $deposit = (int) $this->db->query(
+            "SELECT COALESCE(SUM(IF(t.ticket_type = 'refund', -tl.total_cents, tl.total_cents)), 0)
+               FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
+               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
+              WHERE $where AND t.ticket_type IN ('sale', 'refund') AND ol.is_deposit = 1",
+            $range,
+        )->fetchColumn();
+        $depositReturns = $this->db->query(
+            "SELECT COUNT(*) n, COALESCE(SUM(d.amount_cents), 0) a, COALESCE(SUM(d.cash_cents), 0) c, COALESCE(SUM(d.token_cents), 0) tc, COALESCE(SUM(d.tokens), 0) tk
+               FROM POS_fiscal_journal j JOIN POS_deposit_returns d ON d.organization_id = j.organization_id AND d.id = j.entity_id
+              WHERE j.organization_id = ? AND j.location_id = ? AND j.seq BETWEEN ? AND ? AND j.type = 'deposit.return'",
+            $range,
+        )->fetch();
         ksort($payments, SORT_STRING);
         $drawers = array_map(static fn (array $r): array => [
             'session_id' => (int) $r['id'], 'device' => $r['device_name'], 'opened_at' => $r['opened_at'], 'closed_at' => $r['closed_at'],
@@ -313,12 +334,22 @@ final class ReportService
         if ($prepaid !== 0) {
             $exempt['prepaid_cents'] = $prepaid;
         }
+        if ($deposit !== 0 || (int) $depositReturns['n'] > 0) {
+            $exempt['deposits'] = [
+                'received_cents' => $deposit, 'returned_cents' => (int) $depositReturns['a'], 'returned_count' => (int) $depositReturns['n'],
+                'returned_cash_cents' => (int) $depositReturns['c'], 'returned_token_cents' => (int) $depositReturns['tc'], 'returned_tokens' => (int) $depositReturns['tk'],
+                'net_cents' => $deposit - (int) $depositReturns['a'],
+            ];
+            if ((int) $depositReturns['c'] !== 0) {
+                $movements['deposit_return'] = -(int) $depositReturns['c'];
+            }
+        }
 
         return $exempt + [
             'tickets' => $tickets,
             'sales' => ['gross_cents' => $sums['sale']['gross_cents'], 'discount_cents' => $sums['sale']['discount_cents'], 'total_cents' => $sums['sale']['total_cents']],
             'refunds' => ['total_cents' => $sums['refund']['total_cents']],
-            'net_total_cents' => $sums['sale']['total_cents'] - $sums['refund']['total_cents'] - $prepaid,
+            'net_total_cents' => $sums['sale']['total_cents'] - $sums['refund']['total_cents'] - $prepaid - $deposit,
             'rounding_cents' => $sums['sale']['rounding_cents'] - $sums['refund']['rounding_cents'],
             'tips_cents' => $sums['sale']['tip_cents'],
             'vat' => array_values($vat),
