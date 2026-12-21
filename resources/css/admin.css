@@ -288,3 +288,32 @@ span.side-me:hover { background: none; }
 .offline-summary { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
 .offline-issue .toolbar input { flex: 1; min-width: 12rem; }
 .admin-app tr.total-row td { font-weight: 700; } /* Sprint 23 */
+
+/* Sprint 24: Cijfers → Jaaroverzicht (ook om af te drukken op A4). */
+.annual-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.annual-card { display: grid; gap: .2rem; border: 1px solid var(--a-line); border-radius: 10px; padding: .75rem 1rem; }
+.annual-card strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.annual-section { margin: 1.25rem 0; break-inside: avoid; }
+.annual-section h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+.annual-result { font-weight: 700; }
+.annual-report tr.head-row td { font-weight: 650; }
+.annual-report tr.sub-row td:first-child { padding-left: 2rem; color: var(--color-muted, #5b625d); }
+.admin-app td.num, .admin-app th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.annual-chart { display: flex; align-items: flex-end; gap: 4px; height: 140px; margin: .5rem 0; }
+.annual-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+.annual-bar-fill { display: block; width: 100%; background: var(--color-primary, #14532d); border-radius: 3px 3px 0 0; min-height: 1px; }
+.annual-bar small { font-size: .7rem; color: var(--color-muted, #5b625d); }
+.annual-settings { margin-top: 1.5rem; }
+.annual-settings summary { cursor: pointer; font-weight: 600; }
+@media print {
+    .no-print, .page-head, [data-bind="message"], [data-bind="billing-alert"] { display: none !important; }
+    /* De regel voor de kassabon (app.css) verbergt alles behalve .print-area; het jaaroverzicht blijft. */
+    body.print-annual > .admin-shell { display: block !important; }
+    body.print-annual > .print-area { display: none !important; }
+    body.print-annual [data-panel]:not([data-panel="annual"]) { display: none !important; }
+    .annual-panel > h2 { display: none; }
+    .annual-report { font-size: 10pt; }
+    .annual-bar-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .admin-app .table-wrap { overflow: visible; border: 0; }
+    @page { size: A4; margin: 15mm; }
+}

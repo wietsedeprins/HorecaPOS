@@ -84,7 +84,7 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertCount(1, $sprint18);
         self::assertCount(1, $sprint19);
         self::assertCount(1, $sprint20);
-        self::assertCount(3, $sprint21); // 21A, 21B en 23
+        self::assertCount(4, $sprint21); // 21A, 21B, 23 en 24
         self::assertCount(5, $sprint4);
         self::assertCount(6, $sprint1);
         self::assertNotEmpty($sprint2);
@@ -299,7 +299,10 @@ final class UpgradePathTest extends DatabaseTestCase
         self::assertSame([], $migrator->pending());
         self::assertSame(['applied'], array_values(array_unique(array_column($migrator->status(), 'status'))));
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_devices WHERE offline_pending <> 0 OR offline_pending_since IS NOT NULL')->fetchColumn());
-        self::assertSame(40, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        self::assertSame(41, (int) $pdo->query('SELECT COUNT(*) FROM POS_schema_migrations')->fetchColumn());
+        // Sprint 24: kalenderjaar en standaardrubrieken voor bestaande zaken.
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_organizations WHERE fiscal_year_start_month <> 1')->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_categories WHERE annual_heading IS NOT NULL')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_products WHERE is_deposit <> 0')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_order_lines WHERE is_deposit <> 0')->fetchColumn());
         self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM POS_product_variants WHERE deposit_variant_id IS NOT NULL')->fetchColumn());

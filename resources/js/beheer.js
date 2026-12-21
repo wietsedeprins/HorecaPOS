@@ -249,7 +249,7 @@
 
     // Sprint 11: "? Hulp" opent het artikel bij het actieve tabblad.
     var HELP = { start: 'eerste-stappen', users: 'personeel-vrijwilligers', roles: 'personeel-vrijwilligers', catalog: 'eerste-stappen', floor: 'eerste-stappen',
-        devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', offline: 'storing', stock: 'rapporten-kasboek', deposits: 'waarborgen-leeggoed',
+        devices: 'eerste-stappen', reports: 'rapporten-kasboek', analytics: 'rapporten-kasboek', activity: 'rapporten-kasboek', offline: 'storing', stock: 'rapporten-kasboek', deposits: 'waarborgen-leeggoed', annual: 'jaaroverzicht',
         club: 'drankkaart-evenementen-leden', billing: 'abonnement-gegevens', printers: 'printer', terminals: 'betaalterminal', audit: 'veiligheid', account: 'veiligheid',
         settings: 'abonnement-gegevens', qr: 'qr-bestellen', hardware: 'hardware', locations: 'vestigingen' };
 
@@ -313,6 +313,7 @@
             offline: function () { if (window.HorecaOfflineIssues) { window.HorecaOfflineIssues.open(state.me, msg); } },
             stock: function () { if (window.HorecaStock) { window.HorecaStock.open(state.me, msg); } },
             deposits: function () { if (window.HorecaDeposits) { window.HorecaDeposits.open(state.me, msg); } },
+            annual: function () { if (window.HorecaAnnual) { window.HorecaAnnual.open(state.me, msg); } },
             start: function () { if (window.HorecaStart) { window.HorecaStart.open(state.me, msg); } },
             club: function () { if (window.HorecaClub) { window.HorecaClub.open(state.me, msg); } },
             qr: function () { if (window.HorecaQrAdmin) { window.HorecaQrAdmin.open(state.me, msg); } },
@@ -390,6 +391,7 @@
         $('[data-tab="analytics"]').hidden = !can('reports.view');
         $('[data-tab="activity"]').hidden = !can('reports.view');
         $('[data-tab="offline"]').hidden = !can('reports.view'); // Sprint 21A
+        $('[data-tab="annual"]').hidden = !can('reports.view'); // Sprint 24
         var features = me.features || {};
         $('[data-tab="stock"]').hidden = (!can('stock.manage') && !can('reports.view')) || features.stock === false;
         $('[data-tab="deposits"]').hidden = !can('stock.manage') && !can('reports.view'); // Sprint 23

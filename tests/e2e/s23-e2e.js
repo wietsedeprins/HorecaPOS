@@ -41,6 +41,7 @@ function totp(secret, offset = 0) {
 
     const login = await must('POST', '/api/v1/auth/login', { email: 'eigenaar@example.test', password: process.env.E2E_PASSWORD });
     const enroll = await must('POST', '/api/v1/auth/mfa/enroll');
+    require('fs').writeFileSync(SHOTS + '/owner-secret.txt', enroll.secret); // alleen lokale testdatabase (s24-e2e.js)
     await must('POST', '/api/v1/auth/mfa/enroll/confirm', { code: totp(enroll.secret) });
     await a.evaluate(() => window.HorecaApi.resetCsrf());
     const me = await must('GET', '/api/v1/auth/me');

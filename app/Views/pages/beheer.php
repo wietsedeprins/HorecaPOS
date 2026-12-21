@@ -23,6 +23,7 @@
                 <button type="button" class="side-label" data-main="cijfers">Cijfers</button>
                 <button type="button" class="side-item" data-tab="reports"><svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg><span>Dagafsluiting (X/Z)</span></button>
                 <button type="button" class="side-item" data-tab="analytics"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Rapporten</span></button>
+                <button type="button" class="side-item" data-tab="annual"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Jaaroverzicht</span></button>
                 <button type="button" class="side-item" data-tab="activity"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Activiteit</span></button>
                 <button type="button" class="side-item" data-tab="offline"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Offline verkopen</span></button>
             </div>
@@ -354,6 +355,24 @@
                     <div class="receipt-wrap" data-bind="bo-receipt"><p class="muted">Kies een rapport of ticket.</p></div>
                 </div>
             </div>
+        </section>
+
+        <section class="panel annual-panel" data-panel="annual" hidden>
+            <h2>Jaaroverzicht</h2>
+            <p class="muted small no-print">Voor de algemene vergadering en de boekhouder: alles wat door de kassa en het kasboek ging in één boekjaar,
+                volgens het minimumschema voor kleine vzw's. Afdrukken bewaart als PDF via je browser.</p>
+            <div class="toolbar period-bar no-print">
+                <label class="inline">Boekjaar <select data-bind="ar-year"></select></label>
+                <label class="inline">Vestiging <select data-bind="ar-location"></select></label>
+                <button type="button" class="btn btn-small" data-action="ar-print">Afdrukken / PDF</button>
+                <button type="button" class="btn btn-small btn-secondary" data-action="ar-xlsx">Excel</button>
+                <button type="button" class="btn btn-small btn-secondary" data-action="ar-csv">CSV</button>
+            </div>
+            <div data-bind="ar-body" class="annual-report"></div>
+            <details class="no-print annual-settings">
+                <summary>Boekjaar en rubrieken instellen</summary>
+                <div data-bind="ar-settings"></div>
+            </details>
         </section>
 
         <section class="panel" data-panel="analytics" hidden>
