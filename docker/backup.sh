@@ -18,6 +18,9 @@ dump() {
     if mariadb-dump --host="${DB_HOST:-db}" --user="$DB_USERNAME" --single-transaction --quick \
         --routines --triggers --hex-blob --default-character-set=utf8mb4 "$DB_DATABASE" | gzip -6 > "$tmp"; then
         mv "$tmp" "$out"
+        # Eigenaar = eigenaar van de map op de server, zodat rclone en restore.sh (als gewone
+        # gebruiker) de dump kunnen lezen. Anders hoort ze bij root.
+        chown "$(stat -c %u:%g "$DIR")" "$out" 2>/dev/null || true
         chmod 0640 "$out"
         echo "$(date -Iseconds) back-up gemaakt: $(basename "$out") ($(du -h "$out" | cut -f1))"
     else
