@@ -5,6 +5,37 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 26: kiosk B (QR-code, talen, menu's, suggesties, papier)
+- **Betalen met een QR-code** (Bancontact via Mollie) op de kiosk. De QR-code bevat de betaallink
+  van Mollie; na het betalen gaat de gsm naar de bedankpagina `/betaald` (NL/FR/EN). Webhook en
+  opvolging zoals bij de terminal; de server haalt de status altijd zelf op.
+  - Mollie-sleutel voor QR ook naast een SumUp-terminal (Beheer → Betaalterminal → *QR-code op de
+    kiosk*); vereist een https-`APP_URL`.
+  - Na 3 minuten zonder betaling annuleert de kiosk; met de oefenterminal een oefen-QR.
+  - Terugbetalen via de aanbieder van de betaling zelf.
+- **Per kiosk**: betaalwijze (kaart en QR, alleen kaart, alleen QR) en standaardtaal.
+- **Talen NL/FR/EN** op de kiosk, met een taalkeuze op het startscherm. Vertalingen van
+  categorieën, producten, varianten, extra's en menu's in Beheer → Catalogus → **Vertalingen**
+  (zonder vertaling: Nederlands). Allergenen ook in het Engels.
+- **Menu's met een eigen prijs** aan de kassa en op de kiosk (Beheer → Catalogus → **Menu's**):
+  2 tot 6 onderdelen, keuzes met meerprijs, eigen meeneemprijs.
+  - Verkocht als gewone regels per onderdeel; de menuprijs wordt verdeeld over de onderdelen
+    (prijsbron `menu`), extra's komen erbovenop. De server rekent; zonder internet blijft de prijs
+    van de kassa, met een markering bij een verschil.
+  - Eén onderdeel annuleren annuleert het hele menu. Een verkocht menu kan alleen gearchiveerd
+    worden.
+  - Een kioskmenu mag geen alcohol, waarborg, drankkaart of lidgeld bevatten.
+- **Suggesties op de kiosk**: "Maak er een menu van?" en "Iets erbij?" (tot 4 producten per
+  product).
+- **Print-bridge 1.1** leest de papiersensor (ESC/POS `DLE EOT 4`): "Papier op" als fout en
+  "Papier bijna op" als waarschuwing in Beheer → Printers. De kiosk zegt dan "geen bon, onthoud
+  je nummer".
+- Migratie `2026_12_26_000001_kiosk_b.sql`. Docs: `docs/KIOSK.md`, `docs/UPDATE-SPRINT-26.md`,
+  hulpartikels *Kiosk* en *Handleiding Beheer*. Tests: `tests/Integration/Sprint26Test.php`,
+  `tests/Unit/PrintBridgePaperTest.php`, `tests/e2e/s26-e2e.js`.
+- Test `Sprint21BTest` maakte soms een vals alarm (het willekeurige CSRF-token bevatte de cijfers
+  van de PIN); de controle kijkt nu alleen naar de rest van het antwoord.
+
 ### Sprint 25: module Kiosk (zelf bestellen en betalen)
 - Nieuw toesteltype **Kiosk** met een technische medewerker "Kiosk <naam>" (geen PIN, niet in
   Team, kan niet aanmelden).

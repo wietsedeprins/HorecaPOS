@@ -576,7 +576,7 @@
     /** Kies per onderdeel één product (en daarna eventueel de extra's van dat product). */
     function pickMenu(m) {
         var radios = [];
-        openModal('Menu ' + m.name + ' · ' + api.euro(menuPrice(m)), function (body) {
+        openModal((/menu/i.test(m.name) ? '' : 'Menu ') + m.name + ' · ' + api.euro(menuPrice(m)), function (body) {
             m.slots.forEach(function (s) {
                 var box = el('fieldset', null, 'modifier-group');
                 box.appendChild(el('legend', s.name));
@@ -625,7 +625,7 @@
         var mods = parts.reduce(function (s, p) { return s + p.extra_cents + p.modifiers.reduce(function (a, x) { return a + x.price_delta_cents; }, 0); }, 0);
         state.order.draft.push({
             key: 'menu|' + api.uuid(), menu: m, group: api.uuid(), parts: parts, product_id: null, variant_id: null, quantity: 1, modifiers: [], note: '',
-            course: course ? parseInt(course, 10) : null, label: 'Menu ' + m.name, area: '', unit_cents: menuPrice(m) + mods, deposit: null
+            course: course ? parseInt(course, 10) : null, label: (/menu/i.test(m.name) ? '' : 'Menu ') + m.name, area: '', unit_cents: menuPrice(m) + mods, deposit: null
         });
         state.order.batch = null;
         draftChanged();

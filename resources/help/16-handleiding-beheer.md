@@ -46,6 +46,8 @@ Hier staan je **producten** met hun prijs, per **categorie**. Elk product hoort 
 - **Categorieën**: de knoppen op de kassa, in de volgorde die je hier kiest.
 - **Afdelingen**: Bar, Keuken… Elk keukenscherm en elke printer kan bij een afdeling horen.
 - **Extra's**: keuzes bij een product (bv. saus, cuisson), met of zonder meerprijs.
+- **Menu's**: een vaste combinatie met een eigen prijs (bv. burger + frieten + drank). Per onderdeel kies je de producten die mogen, eventueel met een meerprijs. Aan de kassa tik je de menutegel en kies je per onderdeel; in de keuken en de rapporten blijven het gewone producten (de menuprijs wordt over de onderdelen verdeeld). Hier stel je ook de **suggesties** voor de kiosk in.
+- **Vertalingen**: de namen van je producten, categorieën, extra's en menu's in het Frans en Engels, voor de kiosk.
 - **Importeren**: een hele lijst in één keer uit Excel (CSV). Je ziet eerst een controle; pas daarna wordt er iets opgeslagen.
 
 Een prijs wijzigen geldt meteen voor nieuwe bestellingen. Oude tickets blijven zoals ze waren.

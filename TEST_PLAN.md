@@ -89,6 +89,29 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten Sprint 26 (kiosk B: QR-code, talen, menu's, suggesties, papier)
+
+Lokaal (PHP 8.3, MariaDB 10.11), met de oefenterminal en een nagebootste Mollie-API
+(`tests/Support/FakeMollie.php`).
+
+| Test | Resultaat |
+|---|---|
+| `Sprint26Test` (7 tests): menuprijs verdelen (som klopt altijd, gelijke resten, alles gratis) | OK |
+| Menu's beheren: minstens 2 onderdelen, alcohol niet op de kiosk (wel aan de kassa), vakken behouden hun id, archiveren, verwijderen zolang nooit verkocht | OK |
+| Menu aan de kassa: server rekent (prijs van de kassa genegeerd), meerprijzen erbovenop, één onderdeel annuleren = hele menu | OK |
+| Ongeldige menu's geweigerd: onderdeel ontbreekt, product hoort er niet bij, ongelijke aantallen, twee keer hetzelfde onderdeel | OK |
+| Kiosk: alleen QR, standaardtaal Frans, vertalingen, suggesties (alleen kioskproducten, niet zichzelf), product alleen-in-menu niet los te koop, menu meenemen met oefen-QR, menu met alcohol verdwijnt van de kiosk | OK |
+| QR via Mollie naast een SumUp-terminal: sleutel nooit terug naar de browser, `bancontact` en `redirectUrl` `/betaald`, idempotentiesleutel, vervalste webhook genegeerd, echte webhook → betaald → afgewerkt, terugbetalen via Mollie (niet SumUp) | OK |
+| Zonder https-`APP_URL` geen QR; klant annuleert → ook bij Mollie geannuleerd, niets naar de keuken | OK |
+| `PrintBridgePaperTest`: statusbyte papier ok / bijna op / op, geen of ongeldig antwoord | OK |
+| `UpgradePathTest`: 43 migraties, bestaande regels zonder menu | OK |
+| `TenantIsolationTest`: menu's van een andere vereniging lezen, wijzigen of verwijderen | geweigerd |
+| Volledige suite | 356 tests, 20 075 asserties OK; lint 0 fouten (370 bestanden) |
+| Playwright `s23` → `s25` → `s26-e2e.js`: menu via het formulier, vertalingen, taal en betaalwijze per kiosk, kiosk in het Frans, "En faire un menu ?", menu met meerprijs, oefen-QR, nummer, taal wisselen; kassa: menutegel, onderdelen kiezen, versturen, menu annuleren | **OK** |
+
+Niet getest: een echte Mollie-account (QR scannen met de Bancontact-app, webhook van buitenaf),
+een echte printer zonder papier (papiersensor), de kiosk op de Raspberry Pi.
+
 ## Resultaten stresstest (scripts/stresstest.php)
 
 Lokaal (PHP 8.3, ingebouwde server met 8 werkers, MariaDB 10.11), testbanner aan, oefenterminal:

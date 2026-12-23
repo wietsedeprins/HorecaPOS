@@ -984,6 +984,6 @@ html.env-staging::after { content: ""; position: fixed; inset: 0; border: 4px so
 .kiosk-menu-tile { border: 3px solid var(--color-primary); }
 .kiosk-menu-mods { margin: 0 0 .6em 1em; padding-left: .8em; border-left: 3px solid var(--color-border); }
 .kiosk-suggest .kiosk-choice { font-size: 1.1em; }
-.ptile-menu { border-style: dashed; }
+.ptile-menu { background: var(--color-ok-bg); }
 .menu-slot { border: 1px solid var(--color-border); border-radius: 10px; padding: .6rem .8rem; margin: 0 0 .8rem; }
 .menu-slot legend { font-weight: 700; padding: 0 .3rem; }

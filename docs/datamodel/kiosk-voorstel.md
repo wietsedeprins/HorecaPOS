@@ -1,6 +1,7 @@
 # Module Kiosk: voorstel
 
-> **Status:** Sprint 25 (Kiosk A) is gebouwd; zie `docs/KIOSK.md`. Sprint 26 (Kiosk B) volgt nog.
+> **Status:** Sprint 25 (Kiosk A) en Sprint 26 (Kiosk B: QR-betaling, talen, menu's, suggesties,
+> papiersensor) zijn gebouwd; zie `docs/KIOSK.md`.
 
 Een zuil met een groot aanraakscherm waar de klant zelf bestelt en betaalt. De bestelling gaat
 naar keuken en bar zoals een kassabestelling, en de klant krijgt een bon met afhaalnummer.
