@@ -50,7 +50,7 @@
     function renderOrgs(orgs) {
         var box = $('[data-bind="orgs"]');
         box.textContent = '';
-        box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Vestigingen', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
+        box.appendChild(table(['#', 'Vereniging', 'Abonnement', 'Proef tot', 'Betaald tot', 'Vestigingen', 'Kiosken', 'Toestellen', 'Gebruikers', 'Laatste activiteit', 'Ondersteuning', ''], orgs.map(function (o) {
             var a = el('span', null, 'actions');
             a.appendChild(button(o.complimentary ? 'Gratis uit' : 'Gratis aan', 'btn-secondary', function () { act(o.id, 'complimentary', { on: !o.complimentary }); }));
             a.appendChild(button(o.module_qr_complimentary ? 'QR gratis uit' : 'QR gratis aan', 'btn-secondary', function () { act(o.id, 'module-qr-free', { on: !o.module_qr_complimentary }); }));
@@ -64,6 +64,13 @@
                 var body = { price_cents: Math.round(parseFloat(price.replace(',', '.')) * 100), complimentary: free };
                 if (max.trim()) { body.max = parseInt(max, 10); }
                 act(o.id, 'locations', body);
+            }));
+            // Sprint 25: kiosken (prijs per kiosk per maand, gratis).
+            a.appendChild(button('Kiosken', 'btn-secondary', function () {
+                var price = window.prompt('Prijs per kiosk per maand in euro (nu ' + api.euro(o.kiosk_price_cents || 0) + '):', String((o.kiosk_price_cents || 0) / 100).replace('.', ','));
+                if (price === null) { return; }
+                var free = window.confirm('Kiosken GRATIS voor ' + o.name + '?\n\nOK = gratis, Annuleren = betalend.');
+                act(o.id, 'kiosk', { price_cents: Math.round(parseFloat(price.replace(',', '.')) * 100), complimentary: free });
             }));
             a.appendChild(button('Proef +', 'btn-secondary', function () {
                 var d = parseInt(window.prompt('Proef verlengen met hoeveel dagen (1–90)?', '15') || '', 10);
@@ -82,7 +89,7 @@
                 }));
             }
             if (o.support_until) { a.appendChild(button('Bekijken', '', function () { support(o); })); }
-            return [o.id, o.name + (o.demo ? ' (demo)' : ''), (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.locations + (o.locations > 1 ? (o.locations_complimentary ? ' (extra gratis)' : ' (+' + api.euro((o.locations - 1) * o.location_price_cents) + ')') : ''), o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
+            return [o.id, o.name + (o.demo ? ' (demo)' : ''), (LABEL[o.subscription] || o.subscription) + (o.module_qr_complimentary ? ' + QR (gratis)' : (o.module_qr ? ' + QR' : '')), o.complimentary ? '—' : date(o.trial_ends_at), date(o.paid_until), o.locations + (o.locations > 1 ? (o.locations_complimentary ? ' (extra gratis)' : ' (+' + api.euro((o.locations - 1) * o.location_price_cents) + ')') : ''), o.kiosks ? o.kiosks + (o.kiosk_complimentary ? ' (gratis)' : ' (+' + api.euro(o.kiosks * (o.kiosk_price_cents || 0)) + ')') : '—', o.devices, o.users, date(o.last_activity), o.support_until ? 'tot ' + date(o.support_until) : '—', a];
         })));
     }
 

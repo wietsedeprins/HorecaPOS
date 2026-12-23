@@ -86,6 +86,12 @@ final class PagesController
         return $this->page('pages/kds', ['api.js', 'kds.js'], 'kds-app');
     }
 
+    /** Sprint 25: kiosk (zelf bestellen en betalen), schermvullend op een Raspberry Pi. */
+    public function kiosk(Request $request): Response
+    {
+        return $this->page('pages/kiosk', ['api.js', 'kiosk.js'], 'kiosk-app');
+    }
+
     public function kassa(Request $request): Response
     {
         // Sprint 21A: offline.js tussen api.js en kassa.js (bewaart gegevens, wachtrij zonder internet).

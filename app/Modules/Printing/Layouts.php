@@ -76,6 +76,11 @@ final class Layouts
         if ($copy) {
             $p->bold()->text('*** KOPIE ***')->bold(false);
         }
+        if (isset($t['pickup'])) {
+            // Sprint 25: klantenbon van de kiosk, met het afhaalnummer bovenaan (groot).
+            $p->text('Je bestelnummer')->size(2, 2)->bold()->text('# ' . $t['pickup']['number'])->bold(false)->size();
+            $p->bold()->text($t['pickup']['mode'] === 'take_away' ? 'MEENEMEN' : 'TER PLAATSE')->bold(false)->text('Wacht tot je nummer wordt afgeroepen.')->rule('=');
+        }
         $p->size(2, 2)->bold()->text((string) $h['name'])->size()->bold(false);
         foreach ([$h['legal_name'] !== $h['name'] ? $h['legal_name'] : null, $h['street'], trim(($h['postal_code'] ?? '') . ' ' . ($h['city'] ?? '')), $h['vat_number'] ? 'Btw ' . $h['vat_number'] : null] as $line) {
             if ($line !== null && $line !== '') {

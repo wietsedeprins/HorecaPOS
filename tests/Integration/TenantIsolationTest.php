@@ -35,7 +35,7 @@ final class TenantIsolationTest extends ApiTestCase
         'terminal-payments' => 'POS_terminal_payments', 'cash-categories' => 'POS_cash_categories', 'events' => 'POS_events',
         'costs' => 'POS_event_costs', 'tables' => 'POS_tables', 'catalog/areas' => 'POS_production_areas', 'floor/areas' => 'POS_floor_areas',
         'orders' => 'POS_orders', 'invoices' => 'POS_invoices', 'members' => 'POS_members',
-        'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points',
+        'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points', 'kiosk/img' => 'POS_products',
         'hardware/orders' => 'POS_hw_orders', 'hardware/rentals' => 'POS_hw_rentals',
         'organization/locations' => 'POS_locations', 'offline-issues' => 'POS_offline_issues', 'suppliers' => 'POS_suppliers',
     ];

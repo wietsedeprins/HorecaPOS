@@ -185,6 +185,21 @@ final class OrderService
     }
 
     /** @param array<string, mixed> $meta @return array<string, mixed> */
+    /**
+     * Sprint 25: prijs van een bestelling berekenen zonder ze te bewaren (kiosk: eerst betalen,
+     * dan pas naar de keuken). Dezelfde regels als bij versturen; de server rekent altijd.
+     *
+     * @param list<mixed> $rawLines
+     * @return list<array<string, mixed>> regels met unit_price_cents en modifiers_price_cents
+     */
+    public function quote(array $device, string $serviceMode, array $rawLines): array
+    {
+        $location = $this->location($device);
+        $rates = $this->taxRates->ratesOn($this->clock->now()->setTimezone(new DateTimeZone((string) $location['timezone'])));
+
+        return $this->priceLines($device, ['service_mode' => $serviceMode === 'take_away' ? 'take_away' : 'eat_in', 'is_member' => false], $rawLines, $rates);
+    }
+
     private function openOrder(array $device, array $staff, string $orderUuid, array $meta, string $businessDate): array
     {
         $in = new Input($meta);

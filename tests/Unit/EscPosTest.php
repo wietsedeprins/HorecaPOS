@@ -79,6 +79,19 @@ final class EscPosTest extends TestCase
         self::assertStringEndsWith("\x1DVB\x03", (new Layouts(48, true))->receipt($this->ticket(), 43, false), 'Snijder: knippen');
     }
 
+    public function testKioskReceiptShowsPickupNumberOnTop(): void
+    {
+        $bytes = (new Layouts(32, true))->receipt($this->ticket() + ['pickup' => ['number' => 7, 'mode' => 'take_away']], 44, false);
+        $text = implode("\n", self::lines($bytes));
+        self::assertStringContainsString('# 7', $text);
+        self::assertStringContainsString('MEENEMEN', $text);
+        self::assertLessThan(strpos($text, 'KASTICKET'), strpos($text, '# 7'), 'Nummer boven het kasticket');
+        self::assertStringNotContainsString("\x1Bp", $bytes, 'Geen lade');
+        $eatIn = implode("\n", self::lines((new Layouts(48, true))->receipt($this->ticket() + ['pickup' => ['number' => 8, 'mode' => 'eat_in']], 45, false)));
+        self::assertStringContainsString('TER PLAATSE', $eatIn);
+        self::assertStringNotContainsString('Je bestelnummer', implode("\n", self::lines((new Layouts(32, true))->receipt($this->ticket(), 46, false))));
+    }
+
     public function testKitchenTicketIsLargeWithModifiersAndNotes(): void
     {
         $send = ['area' => 'Keuken', 'order_number' => 3, 'table' => '12', 'order_type' => 'table', 'course' => 2, 'sent_at' => '2026-11-22 18:05:00.000', 'staff' => 'Sarah',

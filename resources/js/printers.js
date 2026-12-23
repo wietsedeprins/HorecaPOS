@@ -114,7 +114,7 @@
 
         // ---- kassatoestellen
         body.appendChild(el('h3', 'Bonprinter per kassatoestel', 'small-title'));
-        d.devices.filter(function (x) { return ['pos', 'tablet', 'handheld'].indexOf(x.type) !== -1; }).forEach(function (dev) {
+        d.devices.filter(function (x) { return ['pos', 'tablet', 'handheld', 'kiosk'].indexOf(x.type) !== -1; }).forEach(function (dev) {
             var route = d.routes.filter(function (r) { return Number(r.device_id) === dev.id; })[0];
             var printer = select(printerOptions('— geen (afdrukken via de browser) —'), route ? route.printer_id : '');
             var mode = select([['manual', 'Ticket op verzoek (knop)'], ['auto', 'Ticket automatisch na afrekenen']], route ? route.mode : 'manual');

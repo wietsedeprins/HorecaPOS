@@ -266,8 +266,8 @@ final class UserService
     private function manageableTarget(AuthContext $ctx, int $userId): array
     {
         $target = $this->users->find($ctx->organizationId, $userId);
-        if ($target === null) {
-            throw HttpException::notFound(); // ook voor gebruikers van een andere organisatie
+        if ($target === null || (bool) ($target['is_system'] ?? false)) {
+            throw HttpException::notFound(); // ook voor gebruikers van een andere organisatie en technische (kiosk)
         }
         $targetPermissions = array_map(
             static fn (array $l): array => $l['permissions'],

@@ -129,6 +129,9 @@ final class DeviceCatalog
                 'description' => $p['description'] ?? null,
                 'on_qr_menu' => $p['on_qr_menu'] ?? true,
                 'is_deposit' => $p['is_deposit'] ?? false,
+                // Sprint 25: kiosk.
+                'on_kiosk' => $p['on_kiosk'] ?? false,
+                'contains_alcohol' => $p['contains_alcohol'] ?? false,
             ];
         }
         // Sprint 23: een koppeling naar een waarborg die hier niet te koop is (verborgen,

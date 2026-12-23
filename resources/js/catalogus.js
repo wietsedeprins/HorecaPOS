@@ -256,7 +256,62 @@
         var l5 = el('label', ' Dit is een waarborg (bv. beker, fles, bak leeggoed; geen omzet)', 'inline');
         l5.insertBefore(deposit, l5.firstChild);
         club.appendChild(l5);
+        // Sprint 25: kiosk (zelf bestellen) en alcohol (dan nooit op de kiosk: geen leeftijdscontrole).
+        var kiosk = input('on_kiosk', '', { type: 'checkbox' });
+        kiosk.checked = !!p.on_kiosk;
+        var alcohol = input('contains_alcohol', '', { type: 'checkbox' });
+        alcohol.checked = !!p.contains_alcohol;
+        var l6 = el('label', ' Op de kiosk (klanten bestellen en betalen het zelf)', 'inline');
+        l6.insertBefore(kiosk, l6.firstChild);
+        var l7 = el('label', ' Bevat alcohol (komt nooit op de kiosk)', 'inline');
+        l7.insertBefore(alcohol, l7.firstChild);
+        function kioskRules() {
+            var blocked = alcohol.checked || deposit.checked || tokenCard.checked || membership.checked;
+            if (blocked) { kiosk.checked = false; }
+            kiosk.disabled = blocked;
+        }
+        [alcohol, deposit, tokenCard, membership].forEach(function (c) { c.addEventListener('change', kioskRules); });
+        kioskRules();
+        club.appendChild(l7);
+        club.appendChild(l6);
         form.appendChild(club);
+        // Sprint 25: foto (voor de kiosk), max. 500 kB.
+        if (!isNew) {
+            var photo = el('div', null, 'product-photo');
+            var version = (S.data.image_versions || {})[p.id];
+            var img = el('img', null, 'product-photo-img');
+            img.alt = '';
+            img.hidden = !version;
+            if (version) { img.src = api.base + '/api/v1/catalog/products/' + p.id + '/image?v=' + version; }
+            var file = input('photo', '', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+            file.setAttribute('aria-label', 'Foto kiezen');
+            var removeBtn = button('Foto wissen', function () {
+                api.put('/api/v1/catalog/products/' + p.id + '/image', { image: null }).then(function () {
+                    S.data.image_versions[p.id] = undefined; img.hidden = true; removeBtn.hidden = true; ok('Foto gewist.');
+                }, fail);
+            }, 'btn-small btn-secondary');
+            removeBtn.hidden = !version;
+            file.addEventListener('change', function () {
+                var f0 = file.files && file.files[0];
+                if (!f0) { return; }
+                if (f0.size > 512000) { api.message(S.msg, 'De foto is groter dan 500 kB. Verklein ze eerst (bv. 800 × 800 pixels).'); file.value = ''; return; }
+                var rd = new FileReader();
+                rd.onload = function () {
+                    api.put('/api/v1/catalog/products/' + p.id + '/image', { image: String(rd.result) }).then(function (d) {
+                        S.data.image_versions = S.data.image_versions || {};
+                        S.data.image_versions[p.id] = d.image_version;
+                        img.src = api.base + '/api/v1/catalog/products/' + p.id + '/image?v=' + d.image_version;
+                        img.hidden = false; removeBtn.hidden = false; file.value = ''; ok('Foto bewaard.');
+                    }, fail);
+                };
+                rd.readAsDataURL(f0);
+            });
+            photo.appendChild(el('span', 'Foto (voor de kiosk; JPEG, PNG of WebP, max. 500 kB)', 'label-text'));
+            photo.appendChild(img);
+            photo.appendChild(file);
+            photo.appendChild(removeBtn);
+            form.appendChild(photo);
+        }
         form.appendChild(el('p', 'Typisch: gerecht B / C, frisdrank A / C, alcohol A / A. Laat de tarieven bevestigen door je boekhouder.', 'muted'));
 
         // Varianten
@@ -363,6 +418,7 @@
                 production_area_id: f.production_area_id.value ? parseInt(f.production_area_id.value, 10) : null,
                 tax_label_eat_in: f.tax_label_eat_in.value, tax_label_take_away: f.tax_label_take_away.value,
                 is_token_card: tokenCard.checked, only_in_events: onlyEvents.checked, is_membership: membership.checked, on_qr_menu: qrMenu.checked, is_deposit: deposit.checked,
+                on_kiosk: kiosk.checked, contains_alcohol: alcohol.checked,
                 color: f.color.value.trim() || null, sort_order: p.sort_order || 0,
                 variants: variants,
                 modifier_group_ids: groupBoxes.filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); }),

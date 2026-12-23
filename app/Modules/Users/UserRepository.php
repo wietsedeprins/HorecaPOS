@@ -13,7 +13,7 @@ use App\Core\Database\Database;
  */
 final class UserRepository
 {
-    private const COLUMNS = 'id, organization_id, display_name, full_name, email, password_hash, pin_hash, session_version, status, last_login_at, created_at, valid_until';
+    private const COLUMNS = 'id, organization_id, display_name, full_name, email, password_hash, pin_hash, session_version, status, last_login_at, created_at, valid_until, is_system';
 
     public function __construct(
         private Database $db,
@@ -48,7 +48,7 @@ final class UserRepository
         $users = $this->db->query(
             "SELECT id, display_name, full_name, email, status, last_login_at, created_at, valid_until, archived_at,
                     password_hash IS NOT NULL AS has_password, pin_hash IS NOT NULL AS has_pin
-               FROM POS_users WHERE organization_id = ? AND status <> 'anonymized'" . ($includeArchived ? '' : ' AND archived_at IS NULL') . ' ORDER BY display_name, id',
+               FROM POS_users WHERE organization_id = ? AND status <> 'anonymized' AND is_system = 0" . ($includeArchived ? '' : ' AND archived_at IS NULL') . ' ORDER BY display_name, id',
             [$organizationId],
         )->fetchAll();
         $assignments = $this->db->query(

@@ -2558,6 +2558,7 @@
             state.info = info;
             setTitle(deviceTitle());
             if (info.device.type === 'kds') { window.location.href = api.base + '/kds'; return; }
+            if (info.device.type === 'kiosk') { window.location.href = api.base + '/kiosk'; return; } // Sprint 25
             if (info.staff) { loggedIn(info.staff); } else { renderTiles(); }
         }, function (err) {
             if (err.code === 'device_not_paired') { show('unpaired'); return; }

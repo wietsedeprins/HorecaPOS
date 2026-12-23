@@ -25,6 +25,7 @@ return [
     'Billing',
     'Platform',
     'Qr',
+    'Kiosk', // Sprint 25
     'Hardware',
     'Deposits',
 ];

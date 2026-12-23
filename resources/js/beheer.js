@@ -153,10 +153,18 @@
             var body = $('[data-bind="devices"]');
             body.textContent = '';
             var labels = { pending: 'wacht op koppeling', active: 'actief', revoked: 'ingetrokken' };
+            var TYPES = { pos: 'kassa', tablet: 'tablet', handheld: 'handheld', kds: 'keuken-/barscherm', print_bridge: 'print-bridge', kiosk: 'kiosk' };
+            // Sprint 25: wat een kiosk extra kost (getoond bij het toevoegen).
+            var kp = $('[data-bind="kiosk-price"]');
+            if (kp && d.kiosk) {
+                kp.textContent = d.kiosk.complimentary || d.kiosk.quote_add.free ? 'Kiosken zijn gratis voor deze vereniging.'
+                    : 'Een kiosk kost ' + api.euro(d.kiosk.price_cents) + ' per maand. Met een kiosk erbij wordt je maandprijs ' + api.euro(d.kiosk.quote_add.after_cents) + ' (nu ' + api.euro(d.kiosk.quote_add.before_cents) + ').';
+                kp.hidden = false;
+            }
             d.devices.forEach(function (dev) {
                 var tr = document.createElement('tr');
                 tr.appendChild(api.el('td', dev.name + ' · ' + locationName(dev.location_id)));
-                tr.appendChild(api.el('td', dev.type));
+                tr.appendChild(api.el('td', (TYPES[dev.type] || dev.type) + (dev.kiosk && dev.kiosk.closed ? ' (gesloten)' : '')));
                 tr.appendChild(api.el('td', dev.archived_at ? 'verwijderd' : (labels[dev.status] || dev.status)));
                 tr.appendChild(api.el('td', dev.last_seen_at || '—'));
                 var actions = document.createElement('td');
@@ -168,6 +176,19 @@
                 }
                 if (dev.type === 'kds') {
                     actions.appendChild(button('Afdelingen', function () { editDeviceAreas(dev, actions); }));
+                }
+                if (dev.kiosk) {
+                    // Sprint 25: tijdelijk sluiten (bv. keuken dicht) en maximumbedrag per bestelling.
+                    actions.appendChild(button(dev.kiosk.closed ? 'Kiosk openen' : 'Kiosk sluiten', function () {
+                        api.put('/api/v1/devices/' + dev.id + '/kiosk', { closed: !dev.kiosk.closed }).then(function () { ok(dev.kiosk.closed ? 'De kiosk neemt weer bestellingen aan.' : 'De kiosk toont "Tijdelijk gesloten".'); return loadDevices(); }, fail);
+                    }, 'btn-secondary'));
+                    actions.appendChild(button('Maximum', function () {
+                        var v = window.prompt('Maximumbedrag per kioskbestelling in euro (5 tot 1000):', String(dev.kiosk.max_cents / 100).replace('.', ','));
+                        if (v === null) { return; }
+                        var c = Math.round(parseFloat(v.replace(',', '.')) * 100);
+                        if (!(c >= 500 && c <= 100000)) { api.message(msg, 'Kies een bedrag tussen 5 en 1000 euro.'); return; }
+                        api.put('/api/v1/devices/' + dev.id + '/kiosk', { max_cents: c }).then(function () { ok('Maximum bewaard.'); return loadDevices(); }, fail);
+                    }, 'btn-secondary'));
                 }
                 if (dev.status === 'active') {
                     actions.appendChild(button('Intrekken', function () {
@@ -486,6 +507,7 @@
         ev.preventDefault();
         var d = api.formData(ev.target);
         d.location_id = parseInt(d.location_id, 10);
+        if (d.type === 'kiosk' && !window.confirm('Een kiosk is een betalende module (per kiosk per maand). Toevoegen?')) { return; }
         api.post('/api/v1/devices', d).then(function (r) { ev.target.reset(); showCode(r); return loadDevices(); }, fail);
     });
 

@@ -134,12 +134,12 @@ final class TerminalRepository
         $this->update('POS_payment_terminals', $org, $id, $fields);
     }
 
-    /** @return list<array{id: int, name: string, type: string, payment_terminal_id: ?int}> kassatoestellen van de vestiging */
+    /** @return list<array{id: int, name: string, type: string, payment_terminal_id: ?int}> kassatoestellen (en kiosken, Sprint 25) van de vestiging */
     public function posDevices(int $org, int $locationId): array
     {
         $rows = $this->db->query(
             "SELECT id, name, type, payment_terminal_id FROM POS_devices
-              WHERE organization_id = ? AND location_id = ? AND type IN ('pos', 'tablet', 'handheld') AND revoked_at IS NULL ORDER BY name, id",
+              WHERE organization_id = ? AND location_id = ? AND type IN ('pos', 'tablet', 'handheld', 'kiosk') AND revoked_at IS NULL AND archived_at IS NULL ORDER BY name, id",
             [$org, $locationId],
         )->fetchAll();
 

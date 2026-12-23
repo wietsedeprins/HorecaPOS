@@ -156,6 +156,31 @@ Gevonden en opgelost tijdens het testen:
 De build had in deze testomgeving een extra CA-certificaat nodig voor Composer (proxy van de
 testomgeving). Dat staat niet in het Dockerfile en is op een gewone server niet nodig.
 
+## Resultaten Sprint 25 (kiosk)
+
+Uitgevoerd op 2026-12-23, lokaal (PHP 8.3, MariaDB). Niet in Docker en niet op een Raspberry Pi.
+
+| Test | Resultaat |
+|---|---|
+| PHPUnit volledig, PHP 8.3.6 | **347 tests, 19 883 controles: OK** (daarna kwam de test voor de kioskbon in `EscPosTest` erbij; die apart: 6 tests OK) |
+| `KioskTest` (7): technische medewerker (niet in Team, geen PIN, niet beheerbaar); kaart alleen kioskproducten, nooit alcohol; eerst betaald, dan keuken en ticket (meeneemprijs, btw C, geen lade, verkoper = kiosk); dubbele aanvraag; geweigerde betaling stuurt niets; cron werkt af als de kiosk wegvalt; gesloten, maximum, annuleren; aanrekening per kiosk en verwijderen; afgeleide UUID's | OK |
+| `UpgradePathTest`: 42 migraties; bestaande producten niet op de kiosk; geen technische gebruikers | OK |
+| `TenantIsolationTest`: kioskfoto van een andere organisatie niet bereikbaar | OK |
+| Playwright `s25-e2e.js` (lokaal, 540 × 960 staand): alcohol + kiosk geweigerd; foto via het formulier; "Bevat alcohol" schakelt "Op de kiosk" uit; koppelen stuurt naar `/kiosk`; meenemen; kaart zonder alcohol; foto; verplichte keuze; prijs in het venster; mandje € 16,50; tijdens het betalen niets in de keuken; oefenterminal → nummer; bestelling en ticket € 16,50; gesloten kiosk | **OK** |
+| `EscPosTest`: klantenbon met nummer bovenaan, MEENEMEN / TER PLAATSE, geen lade | OK |
+| `scripts/lint.php` | OK |
+| `bash -n scripts/kiosk-pi-setup.sh` | OK (shellcheck niet beschikbaar) |
+
+Niet uitgevoerd:
+- de Raspberry Pi, het aanraakscherm en `kiosk-pi-setup.sh` op echte hardware;
+- een echte betaalterminal (alleen de oefenterminal);
+- de klantenbon op een echte printer; dat de afdrukopdracht na het afwerken aangemaakt wordt, staat in geen test;
+- de stresstest met kiosken.
+
+Gevonden en opgelost:
+- het venster met keuzes had geen achtergrond (alleen een grijs vlak);
+- een oude foutmelding bleef staan bij het openen van een ander product.
+
 ## Resultaten Sprint 24 (jaaroverzicht)
 
 Uitgevoerd op 2026-12-21.

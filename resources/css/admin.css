@@ -317,3 +317,8 @@ span.side-me:hover { background: none; }
     .admin-app .table-wrap { overflow: visible; border: 0; }
     @page { size: A4; margin: 15mm; }
 }
+
+/* Sprint 25: foto van een product (kiosk). */
+.product-photo { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0; }
+.product-photo .label-text { width: 100%; font-weight: 600; }
+.product-photo-img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--color-border, #ddd); }

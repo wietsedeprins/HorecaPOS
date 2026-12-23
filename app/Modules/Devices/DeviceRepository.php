@@ -10,7 +10,7 @@ use App\Core\Database\Database;
 
 final class DeviceRepository
 {
-    public const TYPES = ['pos', 'tablet', 'handheld', 'kds', 'print_bridge'];
+    public const TYPES = ['pos', 'tablet', 'handheld', 'kds', 'print_bridge', 'kiosk'];
 
     public function __construct(
         private Database $db,
@@ -22,7 +22,8 @@ final class DeviceRepository
     public function find(int $organizationId, int $id): ?array
     {
         $row = $this->db->query(
-            'SELECT id, organization_id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at
+            'SELECT id, organization_id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at,
+                    kiosk_user_id, kiosk_closed, kiosk_max_cents
                FROM POS_devices WHERE organization_id = ? AND id = ?',
             [$organizationId, $id],
         )->fetch();
@@ -39,6 +40,7 @@ final class DeviceRepository
     {
         $row = $this->db->query(
             "SELECT d.id, d.organization_id, d.location_id, d.name, d.type, d.last_seen_at, d.offline_pending, d.offline_pending_since,
+                    d.kiosk_user_id, d.kiosk_closed, d.kiosk_max_cents,
                     l.name AS location_name, l.staff_auto_lock_seconds
                FROM POS_devices d
                JOIN POS_locations l ON l.organization_id = d.organization_id AND l.id = d.location_id AND l.status = 'active'
@@ -73,7 +75,7 @@ final class DeviceRepository
         }
         $in = implode(',', array_fill(0, count($locationIds), '?'));
         $rows = $this->db->query(
-            "SELECT id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at, archived_at
+            "SELECT id, location_id, name, type, status, pairing_expires_at, paired_at, last_seen_at, revoked_at, created_at, archived_at, kiosk_closed, kiosk_max_cents
                FROM POS_devices WHERE organization_id = ? AND location_id IN ($in)" . ($includeArchived ? '' : ' AND archived_at IS NULL') . ' ORDER BY location_id, name, id',
             array_merge([$organizationId], $locationIds),
         )->fetchAll();
@@ -81,6 +83,8 @@ final class DeviceRepository
         return array_map(static function (array $r): array {
             $r['id'] = (int) $r['id'];
             $r['location_id'] = (int) $r['location_id'];
+            $r['kiosk'] = $r['type'] === 'kiosk' ? ['closed' => (bool) $r['kiosk_closed'], 'max_cents' => (int) $r['kiosk_max_cents']] : null;
+            unset($r['kiosk_closed'], $r['kiosk_max_cents']);
 
             return $r;
         }, $rows);

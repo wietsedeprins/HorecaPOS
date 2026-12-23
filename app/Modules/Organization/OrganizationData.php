@@ -32,13 +32,13 @@ final class OrganizationData
     public const TABLES = [
         'POS_offline_issues', 'POS_deposit_return_lines', 'POS_deposit_returns', 'POS_supplier_empties', 'POS_suppliers', 'POS_daily_product_sales', 'POS_daily_sales', 'POS_hw_rental_units', 'POS_hw_rentals', 'POS_hw_order_lines', 'POS_hw_orders',
         'POS_member_token_movements', 'POS_member_fees', 'POS_print_jobs', 'POS_stock_movements', 'POS_ticket_payments', 'POS_ticket_vat', 'POS_ticket_lines',
-        'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_line_modifiers',
+        'POS_kiosk_orders', 'POS_terminal_payments', 'POS_tickets', 'POS_cash_movements', 'POS_cash_sessions', 'POS_guest_order_lines', 'POS_guest_orders', 'POS_order_line_modifiers',
         'POS_order_lines', 'POS_order_sends', 'POS_order_batches', 'POS_order_events', 'POS_orders', 'POS_z_reports',
         'POS_fiscal_journal', 'POS_journal_heads', 'POS_stock_items', 'POS_event_prices', 'POS_event_costs', 'POS_qr_points', 'POS_events',
         'POS_cash_categories', 'POS_print_routes', 'POS_printers', 'POS_payment_terminals', 'POS_payment_providers',
         'POS_device_production_areas', 'POS_devices', 'POS_tables', 'POS_floor_areas', 'POS_variant_location_settings',
         'POS_product_modifier_groups', 'POS_product_allergens', 'POS_modifier_allergens', 'POS_modifiers', 'POS_modifier_groups',
-        'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas', 'POS_user_recovery_codes',
+        'POS_product_images', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas', 'POS_user_recovery_codes',
         'POS_user_mfa', 'POS_user_location_roles', 'POS_roles', 'POS_users', 'POS_locations', 'POS_support_grants',
         'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit', 'POS_invoices', 'POS_members',
     ];
@@ -54,6 +54,7 @@ final class OrganizationData
         'POS_printers' => ['sdp_token_hash'],
         'POS_payment_providers' => ['api_key_encrypted', 'affiliate_key_encrypted', 'webhook_token_encrypted', 'webhook_token_hash'],
         'POS_mail_outbox' => ['body'],
+        'POS_product_images' => ['image'], // Sprint 25: foto's (binair) niet in de JSON-export
     ];
 
     /** Kolommen die naar een rij in dezelfde tabel verwijzen: die rijen eerst wissen. */

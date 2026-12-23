@@ -168,7 +168,10 @@ final class CheckoutService
         }
 
         return $this->issue($device, $uuid, function (array $position) use ($device, $staff, $org, $uuid, $businessDate, $selection, $ticketDiscount, $rawPayments, $reason, $approvedBy, $hasDiscount, $offline): int {
-            if ($offline === null) {
+            if ($device['type'] === 'kiosk') {
+                // Sprint 25: een kiosk heeft geen kassalade en neemt geen cash aan.
+                $session = null;
+            } elseif ($offline === null) {
                 $session = $this->cash->requireOpen($device, true);
             } else {
                 // Sprint 21A: lade intussen gesloten → het ticket staat, het cashgeld in geen enkele lade (markering).
@@ -200,6 +203,9 @@ final class CheckoutService
                 throw ValidationException::field('payments', 'Zonder verbinding alleen cash of kaart (manueel).');
             }
             $cash = $this->cashInDrawer($payments);
+            if ($device['type'] === 'kiosk' && array_filter($payments, static fn (array $p): bool => $p['method'] !== 'card' || ($p['terminal_uuid'] ?? null) === null) !== []) {
+                throw ValidationException::field('payments', 'Een kiosk rekent alleen af met de betaalterminal.');
+            }
             if ($offline !== null && $session === null && $cash !== 0) {
                 $offline->flag('no_drawer', ['cash_cents' => $cash]);
             }

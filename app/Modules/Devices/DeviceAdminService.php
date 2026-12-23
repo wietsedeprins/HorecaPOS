@@ -29,6 +29,7 @@ final class DeviceAdminService
         private AuditLogger $audit,
         private \App\Core\Database\Database $db,
         private \App\Core\Clock\ClockInterface $clock,
+        private \App\Modules\Billing\SubscriptionService $subscriptions,
     ) {
     }
 
@@ -49,11 +50,28 @@ final class DeviceAdminService
     public function remove(AuthContext $ctx, int $deviceId): string
     {
         $device = $this->manageable($ctx, $deviceId);
+        $before = $device['type'] === 'kiosk' ? $this->subscriptions->locationCounts($ctx->organizationId) : null;
+        $result = $this->removeDevice($ctx, $device);
+        if ($before !== null) {
+            $this->subscriptions->priceChanged($ctx->organizationId, $ctx->userId, 'kiosk "' . $device['name'] . '" verwijderd', $before);
+        }
+
+        return $result;
+    }
+
+    /** @param array<string, mixed> $device */
+    private function removeDevice(AuthContext $ctx, array $device): string
+    {
+        $deviceId = (int) $device['id'];
         $used = $device['paired_at'] !== null
             || $this->db->query('SELECT 1 FROM POS_audit_log WHERE organization_id = ? AND actor_device_id = ? LIMIT 1', [$ctx->organizationId, $deviceId])->fetchColumn() !== false;
         if (!$used) {
             try {
                 $this->devices->hardDelete($ctx->organizationId, $deviceId);
+                if ($device['kiosk_user_id'] !== null) {
+                    // De technische medewerker deed nog niets: mee weg.
+                    $this->db->query('DELETE FROM POS_users WHERE organization_id = ? AND id = ? AND is_system = 1', [$ctx->organizationId, $device['kiosk_user_id']]);
+                }
                 $this->audit->record($ctx->organizationId, 'device.deleted', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId, ['name' => $device['name']]);
 
                 return 'deleted';
@@ -76,8 +94,32 @@ final class DeviceAdminService
     public function restore(AuthContext $ctx, int $deviceId): void
     {
         $device = $this->manageable($ctx, $deviceId);
+        $before = $device['type'] === 'kiosk' ? $this->subscriptions->locationCounts($ctx->organizationId) : null;
         $this->devices->setArchived($ctx->organizationId, $deviceId, null);
         $this->audit->record($ctx->organizationId, 'device.restored', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId);
+        if ($before !== null) {
+            $this->subscriptions->priceChanged($ctx->organizationId, $ctx->userId, 'kiosk "' . $device['name'] . '" teruggehaald', $before);
+        }
+    }
+
+    /**
+     * Sprint 25: instellingen van een kiosk (tijdelijk gesloten, maximumbedrag per bestelling).
+     *
+     * @param array<string, mixed> $data closed?, max_cents?
+     */
+    public function updateKiosk(AuthContext $ctx, int $deviceId, array $data): void
+    {
+        $device = $this->manageable($ctx, $deviceId);
+        if ($device['type'] !== 'kiosk') {
+            throw HttpException::conflict('not_kiosk', 'Dit toestel is geen kiosk.');
+        }
+        $in = new \App\Core\Http\Input($data);
+        $max = $in->int('max_cents', false, 500, 100000);
+        $in->validate();
+        $closed = array_key_exists('closed', $data) ? ($data['closed'] === true) : (bool) $device['kiosk_closed'];
+        $max ??= (int) $device['kiosk_max_cents'];
+        $this->db->query('UPDATE POS_devices SET kiosk_closed = ?, kiosk_max_cents = ? WHERE organization_id = ? AND id = ?', [(int) $closed, $max, $ctx->organizationId, $deviceId]);
+        $this->audit->record($ctx->organizationId, 'device.kiosk_updated', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId, ['closed' => $closed, 'max_cents' => $max]);
     }
 
     /** @return array{device_id: int, pairing_code: string, expires_in: int} */
@@ -91,10 +133,22 @@ final class DeviceAdminService
             throw ValidationException::field('type', 'Ongeldig type.');
         }
 
+        $before = $type === 'kiosk' ? $this->subscriptions->locationCounts($ctx->organizationId) : null;
         for ($attempt = 0; ; $attempt++) {
             $code = $this->tokens->pairingCode();
             try {
-                $id = $this->devices->createPending($ctx->organizationId, $locationId, $name, $type, $this->codeHash($code), $ctx->userId, self::PAIRING_TTL);
+                $id = $this->db->transaction(function () use ($ctx, $locationId, $name, $type, $code): int {
+                    $id = $this->devices->createPending($ctx->organizationId, $locationId, $name, $type, $this->codeHash($code), $ctx->userId, self::PAIRING_TTL);
+                    if ($type === 'kiosk') {
+                        // Sprint 25: technische medewerker (geen PIN, geen wachtwoord, geen rol): journaal
+                        // en audit tonen "Kiosk <naam>" als verkoper. Niet in Team, kan niet aanmelden.
+                        $this->db->query("INSERT INTO POS_users (organization_id, display_name, full_name, status, is_system) VALUES (?, ?, ?, 'active', 1)",
+                            [$ctx->organizationId, mb_substr('Kiosk ' . $name, 0, 50), 'Technische medewerker van kiosk ' . $name]);
+                        $this->db->query('UPDATE POS_devices SET kiosk_user_id = ? WHERE organization_id = ? AND id = ?', [(int) $this->db->pdo()->lastInsertId(), $ctx->organizationId, $id]);
+                    }
+
+                    return $id;
+                });
                 break;
             } catch (PDOException $e) {
                 if ($attempt >= 2 || $e->getCode() !== '23000') {
@@ -104,6 +158,9 @@ final class DeviceAdminService
             }
         }
         $this->audit->record($ctx->organizationId, 'device.created', $locationId, $ctx->userId, null, 'device', $id, ['type' => $type]);
+        if ($before !== null) {
+            $this->subscriptions->priceChanged($ctx->organizationId, $ctx->userId, 'kiosk "' . $name . '" toegevoegd', $before);
+        }
 
         return ['device_id' => $id, 'pairing_code' => $code, 'expires_in' => self::PAIRING_TTL];
     }

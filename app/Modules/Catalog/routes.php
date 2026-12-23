@@ -21,6 +21,8 @@ return static function (Router $router): void {
         $r->put('/categories/{id:\d+}', [C::class, 'updateCategory'], $write);
         $r->post('/products', [C::class, 'createProduct'], $write);
         $r->put('/products/{id:\d+}', [C::class, 'updateProduct'], $write);
+        $r->put('/products/{id:\d+}/image', [C::class, 'productImage'], $write); // Sprint 25
+        $r->get('/products/{id:\d+}/image', [C::class, 'productImageFile'], $read);
         $r->post('/products/{id:\d+}/archive', [C::class, 'archiveProduct'], $write);
         $r->post('/products/{id:\d+}/restore', [C::class, 'restoreProduct'], $write);
         $r->post('/modifier-groups', [C::class, 'createModifierGroup'], $write);

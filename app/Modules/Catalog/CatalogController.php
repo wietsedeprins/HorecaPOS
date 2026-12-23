@@ -19,6 +19,7 @@ final class CatalogController
         private CsvImporter $importer,
         private DeviceCatalog $deviceCatalog,
         private StaffAuth $staff,
+        private ProductImages $images,
     ) {
     }
 
@@ -153,6 +154,26 @@ final class CatalogController
         $this->catalog->setAvailabilityFromDevice($device, $staff, (int) $variantId, $available);
 
         return JsonResponse::data(['is_available' => $available]);
+    }
+
+    /** Sprint 25: foto van een product opladen (base64) of wissen (leeg). */
+    public function productImage(Request $request, string $id): JsonResponse
+    {
+        $image = $request->all()['image'] ?? null;
+
+        return JsonResponse::data(['image_version' => $this->images->save($this->ctx($request), (int) $id, is_string($image) ? $image : null)]);
+    }
+
+    /** Foto voor Beheer (sessie) of voor een toestel van dezelfde organisatie. */
+    public function productImageFile(Request $request, string $id): Response
+    {
+        $device = $request->attribute('device');
+        $org = is_array($device) ? (int) $device['organization_id'] : $this->ctx($request)->organizationId;
+        $img = $this->images->get((int) $org, (int) $id) ?? throw HttpException::notFound();
+        $cache = $request->query('v') === $img[2] ? 'private, max-age=604800, immutable' : 'private, no-cache';
+
+        return new Response($img[0], 200, ['Content-Type' => $img[1], 'Cache-Control' => $cache, 'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'"]);
     }
 
     private function ctx(Request $request): AuthContext
