@@ -17,6 +17,10 @@ Het is een betalende module, aangerekend per kiosk per maand.
 | Ter plaatse / meenemen | **Altijd vragen** |
 | Talen | **Nederlands, Frans en Engels** |
 | Kaart | Dezelfde kaart als de kassa met een vinkje "op de kiosk", plus **foto's** en **suggesties** ("Maak er een menu van?") |
+| Alcohol | **Niet op de kiosk** (er is geen leeftijdscontrole); alcohol bestel je aan de toog |
+| Menu's | **Echte menu's met een eigen prijs**, ook aan de kassa |
+| QR-betaling | Er is **nog geen Mollie-account**: bouwen en testen met een testsleutel van Mollie |
+| Toestel | **Raspberry Pi 5** met een 27"-aanraakscherm |
 
 ## 1. Voor de klant
 
@@ -47,6 +51,10 @@ zodat ook kleinere mensen of rolstoelgebruikers erbij kunnen.
   - de betaalterminal die naast de kiosk staat;
   - de bonprinter voor de klantenbon;
   - welke betaalwijzen getoond worden (kaart, QR of beide).
+- **Catalogus**: per artikel een vinkje **bevat alcohol**. Zo'n artikel komt **nooit** op de
+  kiosk, ook niet als iemand het vinkje "op de kiosk" aanzet, en ook niet als onderdeel van een
+  menu. Bij het invoeren van de module zet de eigenaar dit vinkje bij de dranken; de kiosk toont
+  tot dan alleen wat expliciet "op de kiosk" staat (standaard uit).
 - **Catalogus**: per artikel een vinkje **op de kiosk**, een **foto**, en optioneel een vertaling
   van naam en beschrijving in het Frans en Engels. Zonder vertaling toont de kiosk de
   Nederlandse naam.
@@ -71,6 +79,9 @@ Er staat niemand bij de kiosk. Daarom is de volgorde: **eerst betaald, dan pas n
    - **QR**: een betaling bij **Mollie** met Bancontact. Mollie geeft de QR-code terug, en meldt
      met een webhook wanneer de betaling binnen is. Dat werkt alleen als de zaak een eigen
      Mollie-account heeft. Wie alleen SumUp heeft, ziet de QR-knop niet.
+     - Er is nog geen account. Gebouwd en getest wordt met een nagebootste Mollie in de tests, en
+       daarna met een **testsleutel** van Mollie (`test_…`). Die geeft echte QR-codes, maar er
+       gaat geen geld over.
 3. Is de betaling gelukt, dan doet de server in één transactie:
    - de bestelling naar keuken en bar sturen (bonnen en keukenscherm);
    - het ticket uitgeven met de kaartbetaling;
@@ -142,8 +153,8 @@ is, kloppen de tarieven al.
 | Betaalterminal | SumUp Solo of een Mollie-terminal | Al gekoppeld in HorecaPOS |
 | Netwerk | Liefst een **kabel**; anders goede wifi bij de zuil | Betalen vraagt een stabiele verbinding |
 
-**Te nemen beslissing:** een "alles-in-één" scherm met Android of Windows kan ook. De Pi is
-goedkoper, en wij beheren de software zelf.
+Gekozen: de Pi. Een "alles-in-één" scherm met Android of Windows kan later ook, want de kiosk is
+gewoon een webpagina.
 
 **Installatie op de Pi** (een script `scripts/kiosk-pi-setup.sh`, zoals `pi-setup.sh` voor de
 print-bridge):
@@ -171,7 +182,7 @@ print-bridge):
 
 **Sprint 25: Kiosk A, bestellen en betalen met de terminal**
 - toesteltype `kiosk` met de technische medewerker, en kioskinstellingen per toestel;
-- vinkje "op de kiosk" en foto's in de catalogus;
+- vinkjes "op de kiosk" en "bevat alcohol" en foto's in de catalogus; alcohol nooit op de kiosk;
 - de kioskpagina met wachtscherm, ter plaatse of meenemen, kaart, mandje, betalen met de
   terminal, nummer en klantenbon;
 - de afwerking op de server, met de cron als vangnet;
@@ -182,7 +193,8 @@ print-bridge):
 **Sprint 26: Kiosk B, QR-betaling, suggesties en talen**
 - betalen met QR via Mollie (Bancontact), met webhook;
 - talen NL/FR/EN: vertaalbestand en vertalingen van artikels in Beheer;
-- suggesties: extra's en menu's met een eigen prijs, verdeeld over de onderdelen;
+- suggesties: extra's, en **menu's met een eigen prijs** (ook aan de kassa), waarbij de korting
+  verdeeld wordt over de onderdelen;
 - de grenzen per kiosk en de melding "printer zonder papier".
 
 ## 11. Testen
@@ -199,6 +211,7 @@ print-bridge):
 - Op de echte Pi met het 27"-scherm: opstarten, stroom eraf en weer erop, wifi weg, en een
   printer zonder papier.
 
-## Vragen (derde ronde)
+## Open punten
 
-Zie het gesprek.
+- Mollie-account van de zaak (voor de QR-betaling in Sprint 26).
+- Merk en type van het 27"-scherm, de zuil en de bonprinter: na een eerste test met de Pi.
