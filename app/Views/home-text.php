@@ -9,7 +9,7 @@ declare(strict_types=1);
 return [
     'nl' => [
         'title' => 'Kassa voor verenigingen',
-        'description' => 'Kassasysteem voor verenigingen: bestellen, afrekenen, drankkaart, QR-bestellen, evenementen en rapporten op gsm en tablet.',
+        'description' => 'Kassasysteem voor verenigingen: bestellen, afrekenen, drankkaart, QR-bestellen, kiosk, evenementen en rapporten op gsm en tablet.',
         'nav' => ['features' => 'Functies', 'steps' => 'Zo werkt het', 'price' => 'Prijs', 'faq' => 'Vragen', 'login' => 'Aanmelden', 'help' => 'Hulp'],
         'h1' => 'Minder gedoe aan de toog',
         'lead' => 'De kassa voor je vereniging, op de gsm of tablet die je al hebt. Bestellingen gaan naar bar en keuken, de drankkaart rekent zichzelf uit en de penningmeester heeft alle cijfers.',
@@ -34,6 +34,9 @@ return [
             ['Evenementen', 'Een eigen prijslijst voor de fuif, het eetfestijn of de kwis, met een rapport.'],
             ['Vrijwilligers', 'Een PIN voor één avond. Je ziet wie wanneer aan de kassa stond.'],
             ['Cijfers', 'Z-rapport, kasboek, omzet per product en een export voor de boekhouding.'],
+            ['Kiosk', 'Klanten bestellen en betalen zelf aan een zuil met aanraakscherm: met kaart of een QR-code, in het Nederlands, Frans of Engels.'],
+            ['Menu\'s met een eigen prijs', 'Burger, frieten en een drank voor één prijs. Keuken, voorraad en rapporten blijven per product kloppen.'],
+            ['Bekers en leeggoed', 'De waarborg komt vanzelf op de rekening. Teruggebrachte bekers in cash of op de drankkaart.'],
         ],
         'steps_title' => 'In drie stappen aan de slag',
         'steps' => [
@@ -47,7 +50,7 @@ return [
         'vat_text' => 'Tickets zonder btw, met de vermelding dat je vereniging niet btw-plichtig is. HorecaPOS is geen geregistreerd kassasysteem (GKS).',
         'price_title' => 'Eén prijs, alles inbegrepen',
         'per_month' => 'per maand',
-        'price_items' => ['{days} dagen gratis proberen, zonder betaalgegevens', 'Onbeperkt toestellen, gebruikers en evenementen', 'Maandelijks opzegbaar; daarna nog 90 dagen je gegevens exporteren', 'Bestellen via QR: + € {module} per maand (in de proef inbegrepen)'],
+        'price_items' => ['{days} dagen gratis proberen, zonder betaalgegevens', 'Onbeperkt toestellen, gebruikers en evenementen', 'Maandelijks opzegbaar; daarna nog 90 dagen je gegevens exporteren', 'Bestellen via QR: + € {module} per maand (in de proef inbegrepen)', 'Kiosk: + € {kiosk} per kiosk per maand'],
         'quote_title' => 'Wat ze zeggen',
         'faq_title' => 'Veelgestelde vragen',
         'faq' => [
@@ -57,6 +60,8 @@ return [
             ['Welke toestellen werken?', 'Elke recente gsm, tablet of pc met een browser: Android, iPhone, iPad, Windows, Mac.'],
             ['Waar staan mijn gegevens?', 'In de Europese Unie. Je kunt altijd alles exporteren, en niemand kijkt mee zonder jouw toestemming.'],
             ['Kan ik opzeggen?', 'Maandelijks. Daarna kun je je gegevens nog 90 dagen bekijken en exporteren.'],
+            ['Kunnen klanten zelf bestellen en betalen?', 'Ja: met een QR-code op de tafel, of aan een kiosk waar ze ook meteen betalen (met kaart op een terminal of een QR-code met Bancontact). Alcohol staat nooit op de kiosk, want die kan de leeftijd niet nakijken.'],
+            ['Kan ik een menu met een vaste prijs verkopen?', 'Ja. Je stelt de onderdelen en keuzes in, eventueel met een meerprijs. De korting wordt verdeeld over de producten, zodat de keuken en de rapporten blijven kloppen.'],
         ],
         'final_title' => 'Klaar voor de volgende avond?',
         'final_text' => 'Probeer HorecaPOS {days} dagen gratis. Je hebt alleen een gsm of tablet nodig.',
@@ -70,7 +75,7 @@ return [
     ],
     'fr' => [
         'title' => 'Caisse pour associations',
-        'description' => 'Système de caisse pour associations et clubs : commandes, encaissement, carte de boissons, commande par QR, événements et rapports sur smartphone et tablette.',
+        'description' => 'Système de caisse pour associations et clubs : commandes, encaissement, carte de boissons, commande par QR, borne, événements et rapports sur smartphone et tablette.',
         'nav' => ['features' => 'Fonctions', 'steps' => 'Comment ça marche', 'price' => 'Prix', 'faq' => 'Questions', 'login' => 'Se connecter', 'help' => 'Aide'],
         'h1' => 'Moins de tracas au bar',
         'lead' => 'La caisse de votre association, sur le smartphone ou la tablette que vous avez déjà. Les commandes partent au bar et en cuisine, la carte de boissons se calcule toute seule et le trésorier a tous les chiffres.',
@@ -95,6 +100,9 @@ return [
             ['Événements', 'Une liste de prix pour la fête, le souper ou le quiz, avec un rapport.'],
             ['Bénévoles', 'Un code PIN pour une soirée. Vous voyez qui était à la caisse.'],
             ['Chiffres', 'Rapport Z, livre de caisse, ventes par produit et export pour la comptabilité.'],
+            ['Borne', 'Les clients commandent et paient eux-mêmes sur une borne tactile : par carte ou QR code, en néerlandais, français ou anglais.'],
+            ['Menus à prix fixe', 'Burger, frites et boisson pour un seul prix. Cuisine, stock et rapports restent justes par produit.'],
+            ['Gobelets et vidanges', 'La consigne s\'ajoute toute seule. Gobelets rendus en espèces ou sur la carte de boissons.'],
         ],
         'steps_title' => 'Démarrer en trois étapes',
         'steps' => [
@@ -108,7 +116,7 @@ return [
         'vat_text' => 'Des tickets sans TVA, avec la mention que votre association n\'est pas assujettie. HorecaPOS n\'est pas un système de caisse enregistreuse (SCE).',
         'price_title' => 'Un seul prix, tout compris',
         'per_month' => 'par mois',
-        'price_items' => ['{days} jours d\'essai gratuit, sans données de paiement', 'Appareils, utilisateurs et événements illimités', 'Résiliable chaque mois ; ensuite 90 jours pour exporter vos données', 'Commande par QR : + {module} € par mois (inclus dans l\'essai)'],
+        'price_items' => ['{days} jours d\'essai gratuit, sans données de paiement', 'Appareils, utilisateurs et événements illimités', 'Résiliable chaque mois ; ensuite 90 jours pour exporter vos données', 'Commande par QR : + {module} € par mois (inclus dans l\'essai)', 'Borne : + {kiosk} € par borne et par mois'],
         'quote_title' => 'Ils en parlent',
         'faq_title' => 'Questions fréquentes',
         'faq' => [
@@ -118,6 +126,8 @@ return [
             ['Quels appareils conviennent ?', 'Tout smartphone, tablette ou PC récent avec un navigateur : Android, iPhone, iPad, Windows, Mac.'],
             ['Où sont mes données ?', 'Dans l\'Union européenne. Vous pouvez toujours tout exporter, et personne ne regarde sans votre accord.'],
             ['Puis-je résilier ?', 'Chaque mois. Ensuite, vous pouvez encore consulter et exporter vos données pendant 90 jours.'],
+            ['Les clients peuvent-ils commander et payer eux-mêmes ?', 'Oui : avec un QR code sur la table, ou sur une borne où ils paient tout de suite (par carte sur un terminal ou avec un QR code Bancontact). L\'alcool n\'est jamais sur la borne, car elle ne peut pas vérifier l\'âge.'],
+            ['Puis-je vendre un menu à prix fixe ?', 'Oui. Vous définissez les composants et les choix, avec un supplément éventuel. La remise est répartie sur les produits : la cuisine et les rapports restent justes.'],
         ],
         'final_title' => 'Prêt pour la prochaine soirée ?',
         'final_text' => 'Essayez HorecaPOS gratuitement pendant {days} jours. Il vous faut seulement un smartphone ou une tablette.',
@@ -131,7 +141,7 @@ return [
     ],
     'en' => [
         'title' => 'Point of sale for clubs',
-        'description' => 'Point of sale for clubs and associations: ordering, payments, drinks cards, QR ordering, events and reports on phone and tablet.',
+        'description' => 'Point of sale for clubs and associations: ordering, payments, drinks cards, QR ordering, kiosk, events and reports on phone and tablet.',
         'nav' => ['features' => 'Features', 'steps' => 'How it works', 'price' => 'Pricing', 'faq' => 'Questions', 'login' => 'Log in', 'help' => 'Help'],
         'h1' => 'Less hassle behind the bar',
         'lead' => 'The till for your club, on the phone or tablet you already own. Orders go to the bar and kitchen, the drinks card counts itself and the treasurer gets every figure.',
@@ -156,6 +166,9 @@ return [
             ['Events', 'A price list for the party, the dinner or the quiz, with a report.'],
             ['Volunteers', 'A PIN for one night. You see who was at the till and when.'],
             ['Figures', 'Z report, cash book, sales per product and an export for the accounts.'],
+            ['Kiosk', 'Customers order and pay themselves at a touchscreen kiosk: by card or QR code, in Dutch, French or English.'],
+            ['Meal deals', 'Burger, fries and a drink for one price. Kitchen, stock and reports stay correct per product.'],
+            ['Cups and returns', 'The deposit is added automatically. Returned cups paid back in cash or on the drinks card.'],
         ],
         'steps_title' => 'Up and running in three steps',
         'steps' => [
@@ -169,7 +182,7 @@ return [
         'vat_text' => 'Tickets without VAT, stating that your club is not VAT-registered. HorecaPOS is not a certified cash register system (GKS/SCE).',
         'price_title' => 'One price, everything included',
         'per_month' => 'per month',
-        'price_items' => ['{days}-day free trial, no payment details', 'Unlimited devices, users and events', 'Cancel any month; then 90 days to export your data', 'QR ordering: + € {module} per month (included in the trial)'],
+        'price_items' => ['{days}-day free trial, no payment details', 'Unlimited devices, users and events', 'Cancel any month; then 90 days to export your data', 'QR ordering: + € {module} per month (included in the trial)', 'Kiosk: + € {kiosk} per kiosk per month'],
         'quote_title' => 'What they say',
         'faq_title' => 'Frequently asked questions',
         'faq' => [
@@ -179,6 +192,8 @@ return [
             ['Which devices work?', 'Any recent phone, tablet or PC with a browser: Android, iPhone, iPad, Windows, Mac.'],
             ['Where is my data?', 'In the European Union. You can always export everything, and nobody looks without your permission.'],
             ['Can I cancel?', 'Every month. Afterwards you can still view and export your data for 90 days.'],
+            ['Can customers order and pay themselves?', 'Yes: with a QR code on the table, or at a kiosk where they pay straight away (by card on a terminal or with a Bancontact QR code). Alcohol is never on the kiosk, because it cannot check ages.'],
+            ['Can I sell a meal deal at a fixed price?', 'Yes. You set the components and choices, with an optional surcharge. The discount is spread over the products, so the kitchen and the reports stay correct.'],
         ],
         'final_title' => 'Ready for the next night?',
         'final_text' => 'Try HorecaPOS free for {days} days. All you need is a phone or tablet.',

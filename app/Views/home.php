@@ -8,11 +8,12 @@
 /** @var int $priceCents */
 /** @var int $trialDays */
 /** @var int $moduleCents */
+/** @var int $kioskCents */
 /** @var ?string $demoLink */
 /** @var ?string $demoQr */
 /** @var ?array<string, string> $quote */
 /** @var ?string $season */
-$fill = static fn (string $s): string => strtr($s, ['{days}' => (string) $trialDays, '{price}' => number_format($priceCents / 100, 0, ',', '.'), '{module}' => number_format($moduleCents / 100, 0, ',', '.')]);
+$fill = static fn (string $s): string => strtr($s, ['{days}' => (string) $trialDays, '{price}' => number_format($priceCents / 100, 0, ',', '.'), '{module}' => number_format($moduleCents / 100, 0, ',', '.'), '{kiosk}' => number_format($kioskCents / 100, 0, ',', '.')]);
 $img = static fn (string $f): string => $basePath . '/assets/img/' . $f;
 $home = $basePath . ($lang === 'nl' ? '/' : '/' . $lang);
 $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.');
@@ -102,6 +103,9 @@ $eur = static fn (int $c): string => '€ ' . number_format($c / 100, 2, ',', '.
                         '<path d="M10 30l6-18 6 18M12 24h8M26 12v18M22 16h8"/>',
                         '<circle cx="20" cy="14" r="5"/><path d="M10 32c0-6 4-10 10-10s10 4 10 10"/>',
                         '<path d="M9 31V19M17 31V12M25 31V22M33 31V9"/>',
+                        '<rect x="12" y="5" width="16" height="24" rx="2"/><path d="M16 24h8M20 29v6M14 35h12"/>',
+                        '<path d="M8 22h24M10 22c0 6 4 10 10 10s10-4 10-10M14 17c0-3 2-3 2-6M20 17c0-3 2-3 2-6M26 17c0-3 2-3 2-6"/>',
+                        '<path d="M12 9h16l-2 23H14zM13 16h14"/><path d="M30 30l3 3 4-5"/>',
                     ][$i] ?? '' ?></svg>
                     <h3><?= $e($title) ?></h3>
                     <p><?= $e($text) ?></p>
