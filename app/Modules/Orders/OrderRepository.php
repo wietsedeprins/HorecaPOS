@@ -235,11 +235,13 @@ final class OrderRepository
     {
         $this->db->query(
             'INSERT INTO POS_order_lines (uuid, organization_id, order_id, send_id, variant_id, product_name, variant_name, quantity, unit_price_cents, modifiers_price_cents, tax_label, tax_rate_basis_points, note, created_at,
-                    price_source, token_count, is_prepaid, is_deposit)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    price_source, token_count, is_prepaid, is_deposit, menu_id, menu_group, menu_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [Uuid::toBinary(isset($l['uuid']) && is_string($l['uuid']) ? $l['uuid'] : Uuid::v7()), $org, $orderId, $sendId, $l['variant_id'], $l['product_name'], $l['variant_name'], $l['quantity'],
                 $l['unit_price_cents'], $l['modifiers_price_cents'], $l['tax_label'], $l['tax_rate_basis_points'], $l['note'], $this->now(),
-                $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false), (int) ($l['is_deposit'] ?? false)],
+                $l['price_source'] ?? 'normal', $l['token_count'] ?? null, (int) ($l['is_prepaid'] ?? false), (int) ($l['is_deposit'] ?? false),
+                // Sprint 26: onderdeel van een menu (zelfde menu_group = hetzelfde verkochte menu).
+                $l['menu_id'] ?? null, isset($l['menu_group']) ? Uuid::toBinary($l['menu_group']) : null, $l['menu_name'] ?? null],
         );
         $lineId = (int) $this->db->pdo()->lastInsertId();
         foreach ($l['modifiers'] as $m) {
@@ -256,7 +258,7 @@ final class OrderRepository
     public function findLine(int $org, int $lineId): ?array
     {
         $row = $this->db->query(
-            'SELECT l.id, l.order_id, l.send_id, l.product_name, l.variant_name, l.quantity, l.voided_at, o.location_id, o.status AS order_status
+            'SELECT l.id, l.order_id, l.send_id, l.product_name, l.variant_name, l.quantity, l.voided_at, l.menu_group, l.menu_name, o.location_id, o.status AS order_status
                FROM POS_order_lines l JOIN POS_orders o ON o.organization_id = l.organization_id AND o.id = l.order_id
               WHERE l.organization_id = ? AND l.id = ?',
             [$org, $lineId],
@@ -272,6 +274,15 @@ final class OrderRepository
               WHERE organization_id = ? AND id = ? AND voided_at IS NULL',
             [$this->now(), $userId, $approverId, $reason, $org, $lineId],
         )->rowCount() === 1;
+    }
+
+    /** @return list<array<string, mixed>> Sprint 26: alle niet-geannuleerde regels van hetzelfde verkochte menu */
+    public function menuGroupLines(int $org, int $orderId, string $groupBin): array
+    {
+        return $this->db->query(
+            'SELECT id, send_id, product_name, variant_name, quantity FROM POS_order_lines WHERE organization_id = ? AND order_id = ? AND menu_group = ? AND voided_at IS NULL ORDER BY id',
+            [$org, $orderId, $groupBin],
+        )->fetchAll();
     }
 
     /** @return list<int> id's van nog niet geannuleerde regels */
@@ -390,7 +401,8 @@ final class OrderRepository
     {
         $lines = $this->db->query(
             "SELECT l.id, l.order_id, l.send_id, l.variant_id, l.product_name, l.variant_name, l.quantity, l.unit_price_cents, l.modifiers_price_cents,
-                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason, l.price_source, l.token_count, l.is_prepaid, l.is_deposit
+                    l.tax_label, l.tax_rate_basis_points, l.note, l.voided_at, l.void_reason, l.price_source, l.token_count, l.is_prepaid, l.is_deposit,
+                    l.menu_id, l.menu_group, l.menu_name
                FROM POS_order_lines l WHERE l.organization_id = ? AND $where ORDER BY l.id",
             array_merge([$org], $params),
         )->fetchAll();
@@ -431,6 +443,7 @@ final class OrderRepository
                 'token_count' => $l['token_count'] !== null ? (int) $l['token_count'] : null,
                 'is_prepaid' => (bool) $l['is_prepaid'],
                 'is_deposit' => (bool) $l['is_deposit'],
+                'menu' => $l['menu_group'] !== null ? ['id' => (int) $l['menu_id'], 'group' => Uuid::toString($l['menu_group']), 'name' => $l['menu_name']] : null,
             ];
         }, $lines);
     }

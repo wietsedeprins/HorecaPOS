@@ -65,7 +65,8 @@
             tr.appendChild(el('td', p.driver === 'epson_sdp' ? 'Zonder pc (haalt zelf op)' : p.address + (p.transport === 'epos' ? ' · ePOS' : '')));
             tr.appendChild(el('td', p.paper_width_mm + ' mm' + (p.has_cutter ? ' · snijder' : '')));
             tr.appendChild(el('td', p.has_drawer ? 'ja' : '—'));
-            var st = el('td', (p.last_status === 'error' ? '✗ ' + (p.last_error || 'fout') : p.last_seen_at ? '✓ ' + ago(p.last_seen_at) : 'nog niet gezien')
+            // Sprint 26: "ok" met een tekst is een waarschuwing van de papiersensor (bv. papier bijna op).
+            var st = el('td', (p.last_status === 'error' ? '✗ ' + (p.last_error || 'fout') : p.last_seen_at ? '✓ ' + ago(p.last_seen_at) + (p.last_error ? ' · ⚠ ' + p.last_error : '') : 'nog niet gezien')
                 + (problem ? ' · ' + problem.waiting + ' wachtend' + (problem.failed ? ', ' + problem.failed + ' mislukt' : '') : ''));
             st.className = p.last_status === 'error' || problem ? 'verify-fail' : (p.last_seen_at ? 'verify-ok' : 'muted');
             tr.appendChild(st);

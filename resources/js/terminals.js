@@ -46,6 +46,7 @@
         var body = $('[data-terminals-body]');
         body.textContent = '';
         renderProvider(body, d.provider);
+        renderQr(body, d);
         if (!d.provider) { return; }
         renderTerminals(body, d);
         renderUnattached(body, d.unattached);
@@ -109,6 +110,33 @@
             }
             body.appendChild(bar);
         }
+    }
+
+    // ---- Sprint 26: QR-code op de kiosk (Bancontact via Mollie), ook naast een SumUp-terminal.
+    function renderQr(body, d) {
+        var q = d.qr || {};
+        body.appendChild(el('h3', 'QR-code op de kiosk (Bancontact)', 'small-title'));
+        var info = q.simulator ? 'Oefenterminal actief: de kiosk toont een oefen-QR die na 4 s "betaald" is.'
+            : q.available ? '✓ De kiosk kan een QR-code tonen (Mollie).'
+                : q.mollie_key_set ? '⚠ Er is een Mollie-sleutel, maar APP_URL is geen https-adres: Mollie kan de klant dan niet terugsturen.'
+                    : 'Nog geen QR-betaling. Vul de API-sleutel van Mollie in (ook als je terminal van SumUp is).';
+        body.appendChild(el('p', info, 'muted small'));
+        if (d.provider && d.provider.type === 'mollie') {
+            body.appendChild(el('p', 'Je terminal is van Mollie: de QR-code gebruikt dezelfde sleutel.', 'muted small'));
+            return;
+        }
+        var f = el('form', null, 'form grid-form');
+        var key = input('password', '', { maxlength: 200, autocomplete: 'new-password', placeholder: q.mollie_key_set ? '•••••••• (ingesteld)' : 'test_… of live_…' });
+        f.appendChild(labeled('API-sleutel van Mollie', key, 'Mollie → Ontwikkelaars → API-sleutels. Begin met de testsleutel (test_…). Wordt versleuteld bewaard en nooit meer getoond.'));
+        var save = el('button', 'Sleutel opslaan', 'btn');
+        save.type = 'submit';
+        f.appendChild(save);
+        f.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            if (!key.value.trim()) { api.message(state.msg, 'Vul de sleutel in.'); return; }
+            api.put('/api/v1/terminals/qr-key', { api_key: key.value.trim() }).then(function () { ok('Sleutel voor QR-betalingen bewaard.'); return load(); }, fail);
+        });
+        body.appendChild(f);
     }
 
     // ---- terminals en toewijzing

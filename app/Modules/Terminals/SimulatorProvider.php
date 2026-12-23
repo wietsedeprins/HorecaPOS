@@ -13,7 +13,7 @@ use DateTimeZone;
  * - eindigt het bedrag op ,13 → geweigerd (om "mislukt" te oefenen);
  * - annuleren vóór die 4 seconden → geannuleerd.
  */
-final class SimulatorProvider implements TerminalProvider
+final class SimulatorProvider implements TerminalProvider, QrProvider
 {
     public const DELAY_SECONDS = 4;
 
@@ -43,6 +43,12 @@ final class SimulatorProvider implements TerminalProvider
     public function startCheckout(array $config, string $externalId, int $totalCents, string $uuid, string $description, ?string $returnUrl): array
     {
         return ['checkout_id' => 'sim-' . $uuid, 'client_transaction_id' => 'sim-' . $uuid];
+    }
+
+    /** Sprint 26: oefen-QR. De code verwijst naar niets; de betaling lukt vanzelf na 4 seconden. */
+    public function startQr(array $config, int $totalCents, string $uuid, string $description, ?string $webhookUrl, string $redirectUrl): array
+    {
+        return ['checkout_id' => 'sim-' . $uuid, 'url' => 'HorecaPOS oefen-QR ' . substr($uuid, 0, 8) . ' (er wordt niets betaald)'];
     }
 
     public function checkoutStatus(array $config, string $externalId, array $payment): array

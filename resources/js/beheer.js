@@ -189,6 +189,23 @@
                         if (!(c >= 500 && c <= 100000)) { api.message(msg, 'Kies een bedrag tussen 5 en 1000 euro.'); return; }
                         api.put('/api/v1/devices/' + dev.id + '/kiosk', { max_cents: c }).then(function () { ok('Maximum bewaard.'); return loadDevices(); }, fail);
                     }, 'btn-secondary'));
+                    // Sprint 26: betaalwijzen en standaardtaal (de klant kan op het startscherm een andere taal kiezen).
+                    var PAY = { both: 'kaart en QR-code', card: 'alleen kaart (terminal)', qr: 'alleen QR-code' };
+                    var LANG = { nl: 'Nederlands', fr: 'Frans', en: 'Engels' };
+                    var pay = api.el('select');
+                    pay.setAttribute('aria-label', 'Betalen aan kiosk ' + dev.name);
+                    Object.keys(PAY).forEach(function (k) { var o = api.el('option', 'Betalen: ' + PAY[k]); o.value = k; o.selected = (dev.kiosk.pay || 'both') === k; pay.appendChild(o); });
+                    pay.addEventListener('change', function () {
+                        api.put('/api/v1/devices/' + dev.id + '/kiosk', { pay: pay.value }).then(function () { ok('Betaalwijze bewaard: ' + PAY[pay.value] + '.'); return loadDevices(); }, fail);
+                    });
+                    var lang = api.el('select');
+                    lang.setAttribute('aria-label', 'Taal van kiosk ' + dev.name);
+                    Object.keys(LANG).forEach(function (k) { var o = api.el('option', 'Taal: ' + LANG[k]); o.value = k; o.selected = (dev.kiosk.language || 'nl') === k; lang.appendChild(o); });
+                    lang.addEventListener('change', function () {
+                        api.put('/api/v1/devices/' + dev.id + '/kiosk', { language: lang.value }).then(function () { ok('Standaardtaal bewaard: ' + LANG[lang.value] + '.'); return loadDevices(); }, fail);
+                    });
+                    actions.appendChild(pay);
+                    actions.appendChild(lang);
                 }
                 if (dev.status === 'active') {
                     actions.appendChild(button('Intrekken', function () {

@@ -92,6 +92,16 @@ final class TerminalsController
         return JsonResponse::data(['saved' => true]);
     }
 
+    /** Sprint 26: Mollie-sleutel voor de QR-betaling op de kiosk. */
+    public function saveQrKey(Request $request): JsonResponse
+    {
+        $ctx = $request->attribute('auth');
+        $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE);
+        $this->terminals->saveQrKey($ctx->organizationId, $ctx->userId, $request->all());
+
+        return JsonResponse::data(['saved' => true]);
+    }
+
     public function test(Request $request): JsonResponse
     {
         $ctx = $request->attribute('auth');

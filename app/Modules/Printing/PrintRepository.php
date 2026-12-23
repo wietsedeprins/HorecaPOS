@@ -68,9 +68,10 @@ final class PrintRepository
     public function markPrinter(int $org, int $printerId, bool $ok, ?string $error): void
     {
         $this->db->query(
-            $ok ? "UPDATE POS_printers SET last_seen_at = ?, last_status = 'ok', last_error = NULL WHERE organization_id = ? AND id = ?"
+            // Sprint 26: ok mét een tekst = waarschuwing (bv. "Papier bijna op"); de printer drukt nog af.
+            $ok ? "UPDATE POS_printers SET last_seen_at = ?, last_status = 'ok', last_error = ? WHERE organization_id = ? AND id = ?"
                 : "UPDATE POS_printers SET last_status = 'error', last_error = ? WHERE organization_id = ? AND id = ?",
-            $ok ? [$this->now(), $org, $printerId] : [mb_substr((string) $error, 0, 200), $org, $printerId],
+            $ok ? [$this->now(), $error !== null ? mb_substr($error, 0, 200) : null, $org, $printerId] : [mb_substr((string) $error, 0, 200), $org, $printerId],
         );
     }
 

@@ -284,6 +284,8 @@
                 <button type="button" class="tab" data-cat-tab="categories">Categorieën</button>
                 <button type="button" class="tab" data-cat-tab="areas">Afdelingen</button>
                 <button type="button" class="tab" data-cat-tab="modifiers">Extra's</button>
+                <button type="button" class="tab" data-cat-tab="menus">Menu's</button>
+                <button type="button" class="tab" data-cat-tab="translations">Vertalingen</button>
                 <button type="button" class="tab" data-cat-tab="import">Importeren</button>
             </nav>
             <div data-cat-body></div>

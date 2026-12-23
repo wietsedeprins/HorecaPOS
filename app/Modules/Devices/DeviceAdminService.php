@@ -115,11 +115,17 @@ final class DeviceAdminService
         }
         $in = new \App\Core\Http\Input($data);
         $max = $in->int('max_cents', false, 500, 100000);
+        $pay = $in->oneOf('pay', ['card', 'qr', 'both'], false); // Sprint 26
+        $language = $in->oneOf('language', ['nl', 'fr', 'en'], false);
         $in->validate();
         $closed = array_key_exists('closed', $data) ? ($data['closed'] === true) : (bool) $device['kiosk_closed'];
         $max ??= (int) $device['kiosk_max_cents'];
-        $this->db->query('UPDATE POS_devices SET kiosk_closed = ?, kiosk_max_cents = ? WHERE organization_id = ? AND id = ?', [(int) $closed, $max, $ctx->organizationId, $deviceId]);
-        $this->audit->record($ctx->organizationId, 'device.kiosk_updated', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId, ['closed' => $closed, 'max_cents' => $max]);
+        $pay ??= (string) $device['kiosk_pay'];
+        $language ??= (string) $device['kiosk_language'];
+        $this->db->query('UPDATE POS_devices SET kiosk_closed = ?, kiosk_max_cents = ?, kiosk_pay = ?, kiosk_language = ? WHERE organization_id = ? AND id = ?',
+            [(int) $closed, $max, $pay, $language, $ctx->organizationId, $deviceId]);
+        $this->audit->record($ctx->organizationId, 'device.kiosk_updated', (int) $device['location_id'], $ctx->userId, null, 'device', $deviceId,
+            ['closed' => $closed, 'max_cents' => $max, 'pay' => $pay, 'language' => $language]);
     }
 
     /** @return array{device_id: int, pairing_code: string, expires_in: int} */

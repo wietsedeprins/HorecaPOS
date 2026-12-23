@@ -50,6 +50,8 @@ final class KioskService
         private DeviceCatalog $catalog,
         private ProductImages $images,
         private SubscriptionService $subscriptions,
+        private \App\Modules\Catalog\MenuService $menus,
+        private \App\Modules\Catalog\TranslationService $translations,
         private ?Logger $logger = null,
     ) {
     }
@@ -78,6 +80,11 @@ final class KioskService
             'location' => $location['name'] ?? '',
             'max_cents' => (int) $device['kiosk_max_cents'],
             'terminal' => $this->terminals->deviceInfo($device)['terminal'],
+            // Sprint 26: betaalwijzen (kaart op de terminal, QR-code) en de taal waarmee de kiosk begint.
+            'payment_methods' => $this->methods($device),
+            'language' => (string) ($device['kiosk_language'] ?? 'nl'),
+            // Sprint 26: bonprinter (ok, none = geen bonprinter, error = bv. zonder papier): dan zegt de kiosk "onthoud je nummer".
+            'receipt' => $this->receiptState($device),
             'catalog' => $closed === null || $closed === 'closed' ? $this->menu($org, $device['location_id']) : null,
         ];
     }
@@ -92,13 +99,34 @@ final class KioskService
         if ((bool) $device['kiosk_closed']) {
             return 'closed';
         }
-        if ($this->terminals->deviceInfo($device)['terminal'] === null) {
-            return 'no_terminal';
+        if ($this->methods($device) === []) {
+            return 'no_terminal'; // geen terminal en geen QR: niet betalen = niet bestellen
         }
         $day = $this->db->query("SELECT 1 FROM POS_z_reports z JOIN POS_locations l ON l.organization_id = z.organization_id AND l.id = z.location_id
                                   WHERE z.organization_id = ? AND z.location_id = ? AND z.business_date = ?", [$org, $device['location_id'], $this->businessDate($device)])->fetchColumn();
 
         return $day !== false ? 'day_closed' : null;
+    }
+
+    /**
+     * Sprint 26: hoe kan de klant hier betalen? Kaart als er een terminal aan de kiosk hangt, QR als
+     * Mollie (of de oefenterminal) ingesteld is; telkens alleen als de kiosk die betaalwijze toont.
+     *
+     * @param array<string, mixed> $device
+     * @return list<string>
+     */
+    private function methods(array $device): array
+    {
+        $pay = (string) ($device['kiosk_pay'] ?? 'both');
+        $out = [];
+        if ($pay !== 'qr' && $this->terminals->deviceInfo($device)['terminal'] !== null) {
+            $out[] = 'card';
+        }
+        if ($pay !== 'card' && $this->terminals->qrAvailable($device['organization_id'])) {
+            $out[] = 'qr';
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed> alleen wat op de kiosk mag */
@@ -116,29 +144,104 @@ final class KioskService
         }
         $products = [];
         foreach ($full['products'] as $p) {
-            if (!self::allowed($p)) {
+            if (self::allowed($p)) {
+                $products[] = self::kioskProduct($p, $images);
+            }
+        }
+        // Sprint 26: menu's op de kiosk. Een onderdeel hoeft zelf niet "op de kiosk" te staan, maar
+        // alcohol, waarborgen, drankkaarten en lidgeld nooit (ook niet als onderdeel van een menu).
+        $byId = [];
+        foreach ($full['products'] as $p) {
+            $byId[$p['id']] = $p;
+        }
+        $extra = [];
+        $menus = [];
+        foreach ($full['menus'] as $m) {
+            if (!$m['on_kiosk'] || !self::menuAllowed($m, $byId)) {
                 continue;
             }
-            $products[] = [
-                'id' => $p['id'], 'category_id' => $p['category_id'], 'name' => $p['name'], 'description' => $p['description'], 'color' => $p['color'],
-                'image_version' => $images[$p['id']] ?? null, 'allergens' => $p['allergens'], 'modifier_group_ids' => $p['modifier_group_ids'],
-                'variants' => array_map(static fn (array $v): array => [
-                    'id' => $v['id'], 'name' => $v['name'], 'price_cents' => $v['price_cents'], 'take_away_price_cents' => $v['take_away_price_cents'],
-                    'is_available' => $v['is_available'], 'deposit' => $v['deposit'],
-                ], $p['variants']),
-            ];
+            foreach ($m['slots'] as $s) {
+                foreach ($s['options'] as $o) {
+                    $extra[$o['product_id']] = true;
+                }
+            }
+            $menus[] = $m;
         }
-        $used = array_unique(array_column($products, 'category_id'));
-        $groupIds = array_unique(array_merge([], ...array_column($products, 'modifier_group_ids')));
+        $listed = array_column($products, 'id');
+        $parts = [];
+        foreach (array_keys($extra) as $pid) {
+            if (!in_array($pid, $listed, true)) {
+                $parts[] = self::kioskProduct($byId[$pid], $images) + ['menu_only' => true];
+            }
+        }
+        $used = array_unique(array_merge(array_column($products, 'category_id'), array_column($menus, 'category_id')));
+        $all = array_merge($products, $parts);
+        $groupIds = array_unique(array_merge([], ...array_column($all, 'modifier_group_ids')));
+        // Suggesties ("iets erbij?"): alleen producten die zelf op de kiosk staan.
+        $suggestions = [];
+        foreach ($this->menus->suggestions($org) as $pid => $ids) {
+            $ok = array_values(array_intersect($ids, $listed));
+            if ($ok !== [] && in_array($pid, $listed, true)) {
+                $suggestions[$pid] = $ok;
+            }
+        }
 
         return [
             'version' => $full['version'],
             'categories' => array_values(array_filter($full['categories'], static fn (array $c): bool => in_array($c['id'], $used, true))),
-            'products' => $products,
+            'products' => $all,
+            'menus' => $menus,
+            'suggestions' => (object) $suggestions,
             'modifier_groups' => array_values(array_filter($full['modifier_groups'], static fn (array $g): bool => in_array($g['id'], $groupIds, true))),
             'deposits' => (object) $deposits,
             'allergens' => $full['allergens'],
+            // Sprint 26: Frans en Engels (zonder vertaling: Nederlands).
+            'translations' => (object) $this->translations->all($org),
         ];
+    }
+
+    /** @param array<string, mixed> $device */
+    private function receiptState(array $device): string
+    {
+        $printer = $this->printing->devicePrinter($device, false);
+        if ($printer === null) {
+            return 'none';
+        }
+
+        return $printer['last_status'] === 'error' ? 'error' : 'ok';
+    }
+
+    /** @param array<string, mixed> $p @param array<int, string> $images @return array<string, mixed> */
+    private static function kioskProduct(array $p, array $images): array
+    {
+        return [
+            'id' => $p['id'], 'category_id' => $p['category_id'], 'name' => $p['name'], 'description' => $p['description'], 'color' => $p['color'],
+            'image_version' => $images[$p['id']] ?? null, 'allergens' => $p['allergens'], 'modifier_group_ids' => $p['modifier_group_ids'],
+            'variants' => array_map(static fn (array $v): array => [
+                'id' => $v['id'], 'name' => $v['name'], 'price_cents' => $v['price_cents'], 'take_away_price_cents' => $v['take_away_price_cents'],
+                'is_available' => $v['is_available'], 'deposit' => $v['deposit'],
+            ], $p['variants']),
+        ];
+    }
+
+    /** Mag dit product in een menu op de kiosk? (Het hoeft zelf niet "op de kiosk" te staan.) @param array<string, mixed> $p */
+    public static function allowedInMenu(array $p): bool
+    {
+        return !($p['contains_alcohol'] ?? false) && !($p['is_deposit'] ?? false) && !($p['is_token_card'] ?? false) && !($p['is_membership'] ?? false);
+    }
+
+    /** @param array<string, mixed> $m menu zoals DeviceCatalog het geeft @param array<int, array<string, mixed>> $products */
+    private static function menuAllowed(array $m, array $products): bool
+    {
+        foreach ($m['slots'] as $s) {
+            foreach ($s['options'] as $o) {
+                if (!isset($products[$o['product_id']]) || !self::allowedInMenu($products[$o['product_id']])) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /** @param array<string, mixed> $p product zoals DeviceCatalog het geeft */
@@ -154,7 +257,7 @@ final class KioskService
      * Mandje → prijs (server) → betaling op de terminal. Idempotent op uuid.
      *
      * @param array<string, mixed> $device
-     * @param array<string, mixed> $data uuid, service_mode, lines[{variant_id, quantity, modifier_ids?}], language?
+     * @param array<string, mixed> $data uuid, service_mode, lines[{variant_id, quantity, modifier_ids?}], language?, method? (card|qr)
      * @return array<string, mixed>
      */
     public function create(array $device, array $data): array
@@ -164,6 +267,7 @@ final class KioskService
         $uuid = strtolower((string) $in->string('uuid', true, 36));
         $mode = $in->oneOf('service_mode', ['eat_in', 'take_away'], true);
         $language = $in->oneOf('language', ['nl', 'fr', 'en'], false) ?? 'nl';
+        $method = $in->oneOf('method', ['card', 'qr'], false) ?? 'card';
         $rawLines = $in->list('lines', true, self::MAX_LINES) ?? [];
         $in->validate();
         if (!Uuid::isValid($uuid)) {
@@ -179,6 +283,9 @@ final class KioskService
         if ($rawLines === []) {
             throw ValidationException::field('lines', 'Het mandje is leeg.');
         }
+        if (!in_array($method, $this->methods($device), true)) {
+            throw ValidationException::field('method', $method === 'qr' ? 'Betalen met een QR-code kan hier niet.' : 'Betalen met de kaart kan hier niet.');
+        }
         $cart = $this->normalize($device, $rawLines);
         $lines = $this->orders->quote($device, (string) $mode, $this->withDeposits($device, $cart));
         $total = array_sum(array_map(static fn (array $l): int => ($l['unit_price_cents'] + $l['modifiers_price_cents']) * $l['quantity'], $lines));
@@ -192,10 +299,10 @@ final class KioskService
         $now = SystemClock::toDb($this->clock->now());
         try {
             $this->db->query(
-                "INSERT INTO POS_kiosk_orders (uuid, organization_id, location_id, device_id, service_mode, language, cart, total_cents, status, terminal_payment_uuid, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paying', ?, ?)",
+                "INSERT INTO POS_kiosk_orders (uuid, organization_id, location_id, device_id, service_mode, language, cart, total_cents, pay_method, status, terminal_payment_uuid, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'paying', ?, ?)",
                 [Uuid::toBinary($uuid), $device['organization_id'], $device['location_id'], $device['id'], $mode, $language,
-                    json_encode($cart, JSON_THROW_ON_ERROR), $total, Uuid::toBinary($paymentUuid), $now],
+                    json_encode($cart, JSON_THROW_ON_ERROR), $total, $method, Uuid::toBinary($paymentUuid), $now],
             );
         } catch (\PDOException $e) {
             if ($e->getCode() !== '23000' || ($existing = $this->find($device, $uuid)) === null) {
@@ -206,7 +313,12 @@ final class KioskService
         }
         $order = (array) $this->find($device, $uuid);
         try {
-            $this->terminals->start($device, $this->staff($device), ['uuid' => $paymentUuid, 'amount_cents' => $total, 'description' => 'Kiosk ' . $device['name']]);
+            $payment = ['uuid' => $paymentUuid, 'amount_cents' => $total, 'description' => 'Kiosk ' . $device['name']];
+            if ($method === 'qr') {
+                $this->terminals->startQr($device, $this->staff($device), $payment);
+            } else {
+                $this->terminals->start($device, $this->staff($device), $payment);
+            }
         } catch (HttpException $e) {
             $this->update($order, ['status' => 'failed', 'last_error' => mb_substr($e->getMessage(), 0, 200)]);
             throw $e;
@@ -351,19 +463,20 @@ final class KioskService
     {
         $now = $this->clock->now();
         $rows = $this->db->query(
-            "SELECT k.*, d.name, d.type, d.status AS device_status, d.kiosk_user_id, d.kiosk_closed, d.kiosk_max_cents
+            "SELECT k.*, d.name, d.type, d.status AS device_status, d.kiosk_user_id, d.kiosk_closed, d.kiosk_max_cents, d.kiosk_pay, d.kiosk_language
                FROM POS_kiosk_orders k JOIN POS_devices d ON d.organization_id = k.organization_id AND d.id = k.device_id
               WHERE (k.status = 'paid' OR (k.status = 'paying' AND k.created_at < ?)) ORDER BY k.id LIMIT 50",
             [SystemClock::toDb($now->modify('-30 seconds'))],
         )->fetchAll();
         foreach ($rows as $r) {
             $device = ['id' => (int) $r['device_id'], 'organization_id' => (int) $r['organization_id'], 'location_id' => (int) $r['location_id'],
-                'name' => $r['name'], 'type' => $r['type'], 'kiosk_user_id' => $r['kiosk_user_id'], 'kiosk_closed' => $r['kiosk_closed'], 'kiosk_max_cents' => $r['kiosk_max_cents']];
-            $order = array_diff_key($r, array_flip(['name', 'type', 'device_status', 'kiosk_user_id', 'kiosk_closed', 'kiosk_max_cents']));
+                'name' => $r['name'], 'type' => $r['type'], 'kiosk_user_id' => $r['kiosk_user_id'], 'kiosk_closed' => $r['kiosk_closed'], 'kiosk_max_cents' => $r['kiosk_max_cents'],
+                'kiosk_pay' => $r['kiosk_pay'], 'kiosk_language' => $r['kiosk_language']];
+            $order = array_diff_key($r, array_flip(['name', 'type', 'device_status', 'kiosk_user_id', 'kiosk_closed', 'kiosk_max_cents', 'kiosk_pay', 'kiosk_language']));
             try {
                 $order = $this->advance($device, $order);
                 if ($order['status'] === 'paying' && strtotime($order['created_at'] . ' UTC') < $now->getTimestamp() - self::PAYING_TIMEOUT) {
-                    $this->update($order, ['status' => 'cancelled', 'last_error' => 'Geen antwoord van de terminal.']);
+                    $this->update($order, ['status' => 'cancelled', 'last_error' => $order['pay_method'] === 'qr' ? 'Niet betaald met de QR-code.' : 'Geen antwoord van de terminal.']);
                 }
             } catch (\Throwable $e) {
                 $this->logger?->warning('Kiosk: opvolgen mislukt', ['kiosk_order_id' => $order['id'], 'error' => $e::class]);
@@ -391,6 +504,7 @@ final class KioskService
             $variantId = $li->int('variant_id', true, 1);
             $qty = $li->int('quantity', true, 1, 20);
             $mods = $li->list('modifier_ids', false, 20) ?? [];
+            $menu = is_array($raw) && is_array($raw['menu'] ?? null) ? $raw['menu'] : null;
             try {
                 $li->validate();
             } catch (ValidationException $e) {
@@ -404,7 +518,21 @@ final class KioskService
                    JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id WHERE v.organization_id = ? AND v.id = ?",
                 [$device['organization_id'], $variantId],
             )->fetch();
-            if ($p === false || !self::allowed(array_map('boolval', $p))) {
+            $p = $p === false ? null : array_map('boolval', $p);
+            if ($menu !== null) {
+                // Sprint 26: onderdeel van een menu. Het menu moet op de kiosk staan; de rest (één
+                // product per onderdeel, prijs) controleert OrderService.
+                $menuId = is_int($menu['menu_id'] ?? null) ? $menu['menu_id'] : 0;
+                $def = $menuId > 0 ? $this->menus->forSale($device['organization_id'], $menuId) : null;
+                if ($p === null || $def === null || !$def['on_kiosk'] || !self::allowedInMenu($p) || !is_string($menu['group'] ?? null) || !is_int($menu['slot_id'] ?? null)) {
+                    $errors["lines.$i.menu"] = 'Dit menu is niet te koop aan de kiosk.';
+                    continue;
+                }
+                $out[] = ['variant_id' => (int) $variantId, 'quantity' => (int) $qty, 'modifier_ids' => array_values(array_filter($mods, 'is_int')),
+                    'menu' => ['group' => strtolower($menu['group']), 'menu_id' => $menuId, 'slot_id' => $menu['slot_id']]];
+                continue;
+            }
+            if ($p === null || !self::allowed($p)) {
                 $errors["lines.$i.variant_id"] = 'Dit product is niet te koop aan de kiosk.';
                 continue;
             }
@@ -502,11 +630,20 @@ final class KioskService
             'status' => $order['status'],
             'service_mode' => $order['service_mode'],
             'total_cents' => (int) $order['total_cents'],
+            'method' => $order['pay_method'],
+            // Sprint 26: de QR-code om te scannen, zolang er betaald moet worden.
+            'qr' => $payment !== null && ($payment['qr_url'] ?? null) !== null ? self::qrImage((string) $payment['qr_url']) : null,
             'order_number' => $order['order_number'] !== null ? (int) $order['order_number'] : null,
             // Betaald maar (nog) niet afgewerkt: de klant gaat met dit scherm naar de toog.
             'problem' => $order['status'] === 'failed' || ($order['status'] === 'paid' && (int) $order['attempts'] > 0),
             'payment' => $payment !== null ? ['status' => $payment['status'], 'reason' => $payment['reason']] : null,
         ];
+    }
+
+    /** QR-code als afbeelding (data-URI, SVG), zoals de QR-kaartjes. */
+    private static function qrImage(string $text): string
+    {
+        return (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions(['outputBase64' => true, 'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M])))->render($text);
     }
 
     /** @param array<string, mixed> $device */

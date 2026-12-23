@@ -8,6 +8,7 @@ use App\Middleware\RequireBackofficeUserMiddleware;
 use App\Middleware\RequireDeviceMiddleware;
 use App\Middleware\StartSessionMiddleware;
 use App\Modules\Catalog\CatalogController as C;
+use App\Modules\Catalog\MenuController as M;
 
 return static function (Router $router): void {
     $read = [StartSessionMiddleware::class, RequireBackofficeUserMiddleware::class];
@@ -29,6 +30,16 @@ return static function (Router $router): void {
         $r->put('/modifier-groups/{id:\d+}', [C::class, 'updateModifierGroup'], $write);
         $r->put('/variants/{variantId:\d+}/locations/{locationId:\d+}', [C::class, 'locationSetting'], $write);
         $r->post('/import', [C::class, 'import'], $write);
+        // Sprint 26: menu's met een eigen prijs, suggesties, vertalingen.
+        $r->get('/menus', [M::class, 'index'], $read);
+        $r->post('/menus', [M::class, 'create'], $write);
+        $r->put('/menus/{id:\d+}', [M::class, 'update'], $write);
+        $r->post('/menus/{id:\d+}/archive', [M::class, 'archive'], $write);
+        $r->post('/menus/{id:\d+}/restore', [M::class, 'restore'], $write);
+        $r->post('/menus/{id:\d+}/delete', [M::class, 'delete'], $write);
+        $r->put('/products/{id:\d+}/suggestions', [M::class, 'suggestions'], $write);
+        $r->get('/translations', [M::class, 'translations'], $read);
+        $r->put('/translations', [M::class, 'saveTranslations'], $write);
         // Sprint 13: verwijderen en terughalen
         $r->post('/{kind:products|categories|modifier-groups|areas}/{id:\d+}/delete', [C::class, 'remove'], $write);
         $r->post('/{kind:products|categories|modifier-groups|areas}/{id:\d+}/restore', [C::class, 'restore'], $write);

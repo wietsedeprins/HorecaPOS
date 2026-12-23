@@ -18,7 +18,7 @@
 
 declare(strict_types=1);
 
-const BRIDGE_VERSION = '1.0';
+const BRIDGE_VERSION = '1.1'; // 1.1 (Sprint 26): papiersensor
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -219,7 +219,28 @@ final class Bridge
         return [false, 'Printer meldt: ' . ($m[1] ?? 'onbekende fout')];
     }
 
-    /** Elke 30 s: bereikbaarheid van elke printer (alleen een verbinding openen). */
+    /**
+     * Sprint 26: papiersensor via ESC/POS "real-time status" (DLE EOT 4). Bit 5-6 (0x60) = papier
+     * op, bit 2-3 (0x0C) = papier bijna op. Geen of een ongeldig antwoord (printer kent het niet):
+     * null, dan blijft alleen "bereikbaar" gelden.
+     */
+    public static function paperStatus(?string $byte): ?string
+    {
+        if ($byte === null || strlen($byte) !== 1) {
+            return null;
+        }
+        $b = ord($byte);
+        if (($b & 0x93) !== 0x12) { // vaste bits van een statusbyte: 0xx1 xx10
+            return null;
+        }
+        if (($b & 0x60) !== 0) {
+            return 'Papier op';
+        }
+
+        return ($b & 0x0C) !== 0 ? 'Papier bijna op' : 'ok';
+    }
+
+    /** Elke 30 s: bereikbaarheid van elke printer en, bij een gewone netwerkprinter, het papier. */
     private function checkPrinters(array $printers): void
     {
         if (time() - $this->lastStatusCheck < 30) {
@@ -235,10 +256,23 @@ final class Bridge
             [$host, $port] = array_pad(explode(':', (string) $p['address'], 2), 2, null);
             $port = $port !== null ? (int) $port : ($p['transport'] === 'epos' ? 80 : 9100);
             $fp = @stream_socket_client("tcp://$host:$port", $errno, $errstr, 3);
+            $paper = null;
             if ($fp !== false) {
+                if ($p['transport'] !== 'epos') {
+                    stream_set_timeout($fp, 1);
+                    @fwrite($fp, "\x10\x04\x04");
+                    $read = @fread($fp, 1);
+                    $paper = self::paperStatus($read === false || $read === '' ? null : $read);
+                }
                 fclose($fp);
             }
-            $this->statuses[(int) $p['id']] = ['ok' => $fp !== false, 'error' => $fp === false ? "Niet bereikbaar ($errstr)" : null];
+            $error = match (true) {
+                $fp === false => "Niet bereikbaar ($errstr)",
+                $paper !== null && $paper !== 'ok' => $paper,
+                default => null,
+            };
+            // "Papier bijna op" is een waarschuwing: de printer drukt nog af.
+            $this->statuses[(int) $p['id']] = ['ok' => $fp !== false && $paper !== 'Papier op', 'error' => $error];
         }
         $this->statuses = array_intersect_key($this->statuses, $known);
     }

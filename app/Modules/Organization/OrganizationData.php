@@ -38,6 +38,7 @@ final class OrganizationData
         'POS_cash_categories', 'POS_print_routes', 'POS_printers', 'POS_payment_terminals', 'POS_payment_providers',
         'POS_device_production_areas', 'POS_devices', 'POS_tables', 'POS_floor_areas', 'POS_variant_location_settings',
         'POS_product_modifier_groups', 'POS_product_allergens', 'POS_modifier_allergens', 'POS_modifiers', 'POS_modifier_groups',
+        'POS_translations', 'POS_product_suggestions', 'POS_menu_slot_options', 'POS_menu_slots', 'POS_menus',
         'POS_product_images', 'POS_product_variants', 'POS_products', 'POS_categories', 'POS_production_areas', 'POS_user_recovery_codes',
         'POS_user_mfa', 'POS_user_location_roles', 'POS_roles', 'POS_users', 'POS_locations', 'POS_support_grants',
         'POS_billing_payments', 'POS_mail_outbox', 'POS_audit_log', 'POS_subscriptions', 'POS_platform_audit', 'POS_invoices', 'POS_members',

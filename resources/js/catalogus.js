@@ -149,6 +149,11 @@
         });
         var b = body();
         b.textContent = '';
+        if (S.tab === 'menus' || S.tab === 'translations') {
+            // Sprint 26: menu's en suggesties, vertalingen (catalogus-menus.js).
+            window.HorecaCatalogMenus[S.tab](b, S.data, S.msg);
+            return;
+        }
         ({ products: renderProducts, categories: renderCategories, areas: renderAreas, modifiers: renderModifiers, import: renderImport })[S.tab](b);
         paintSwatches(b);
     }
