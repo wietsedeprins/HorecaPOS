@@ -16,6 +16,24 @@ final class LegalTextTest extends TestCase
             . '<ol><li>eerste</li></ol>' . "\n" . '<div class="table-wrap"><table class="table"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>&lt;b&gt;2&lt;/b&gt;</td></tr></tbody></table></div>', $html);
     }
 
+    public function testItalicWithoutBreakingBoldListsOrLiteralAsterisks(): void
+    {
+        self::assertSame('<p>Kies <em>Kassagegevens wissen</em>, na een export.</p>', LegalText::toHtml('Kies *Kassagegevens wissen*, na een export.'));
+        self::assertSame('<p><strong>Vet</strong> en <em>schuin</em> en <strong>weer vet</strong></p>', LegalText::toHtml('**Vet** en *schuin* en **weer vet**'));
+        self::assertSame('<p><em>x</em></p>', LegalText::toHtml('*x*'));
+        // Cursief over een regeleinde binnen één alinea.
+        self::assertSame('<p>als <em>betaald maar nog niet afgerekend</em>.</p>', LegalText::toHtml("als *betaald maar\nnog niet afgerekend*."));
+        // Lijst met "* " als opsommingsteken, met cursief in het item.
+        self::assertSame('<ul><li>een <em>a</em></li><li><strong>twee</strong></li></ul>', LegalText::toHtml("* een *a*\n* **twee**"));
+        // Sterretjes in woorden, met spaties eromheen, alleen of in `code`: gewoon tekst.
+        foreach (['a*b*c', '2 * 3 * 4', 'tel*', 'een * ster', '* ', 'Code `*niet*` hier', 'leeg ** hier'] as $md) {
+            self::assertStringNotContainsString('<em>', LegalText::toHtml($md), $md);
+        }
+        self::assertSame('<p>Code `*niet*` en <em>wel</em></p>', LegalText::toHtml('Code `*niet*` en *wel*'));
+        // Geen ruwe HTML via cursief.
+        self::assertSame('<p><em>&lt;b onclick=&quot;x&quot;&gt;</em></p>', LegalText::toHtml('*<b onclick="x">*'));
+    }
+
     public function testImagesOnlyForHelpAndOnlyFromOwnFolder(): void
     {
         $md = "![Het menu](img/kassa-menu.jpg)\n\n![Gsm](img/gsm-pin.jpg)";
