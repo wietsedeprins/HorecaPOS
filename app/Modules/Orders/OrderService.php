@@ -167,7 +167,7 @@ final class OrderService
                 $this->stock->consume($org, $device['location_id'], $stockLines, $staff['id'], $device['id']);
 
                 return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
-            });
+            }, 3); // deadlock bij veel kassa's tegelijk: opnieuw (keukenbon en voorraad zitten ook in de database)
         } catch (PDOException $e) {
             if ($e->getCode() !== '23000') {
                 throw $e;

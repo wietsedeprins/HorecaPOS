@@ -89,6 +89,25 @@ sessie is verlopen", geen menu of oude gegevens meer; (b) niets doen (test met
 
 **Niet getest**: platformbeheer in de browser (zelfde code als Beheer), op de echte server.
 
+## Resultaten stresstest (scripts/stresstest.php)
+
+Lokaal (PHP 8.3, ingebouwde server met 8 werkers, MariaDB 10.11), testbanner aan, oefenterminal:
+
+| Test | Resultaat |
+|---|---|
+| 4 kassa's, 20 bestellingen/min, 40 % kaart, 60 s | 79 tickets, 0 fouten, 95 % ≤ 21 ms |
+| 8 kassa's zo snel mogelijk, 45 s (vóór correctie) | 493 tickets, **2 × HTTP 500 door een deadlock** |
+| 10 kassa's zo snel mogelijk, 90 s (na correctie) | 1010 tickets (220 kaart), 0 fouten, 95 % ≤ 18 ms; journaal intact (1020 posities) |
+| In het Docker-image (PHP 8.5), 3 kassa's | 19 tickets, 0 fouten |
+| Via `http://localhost` met `SESSION_SECURE=true` | werkt (zoals in de container) |
+| Zonder testbanner / foute PIN / foute opties | geweigerd; bij een foute PIN start alleen kassa 1 |
+
+`TransactionRetryTest` (3 tests): opnieuw na een deadlock, standaard niet, en nooit bij een
+andere fout. Volledige suite: 340 tests OK, lint 0 fouten.
+
+Niet getest: de stresstest op de VPS en via Cloudflare; de hardwarecontrolelijst (§ 6 van
+`docs/STRESSTEST.md`) met de echte toestellen.
+
 ## Resultaten Docker-installatie
 
 Uitgevoerd op 2026-12-21 op een lokale Linux-machine (Docker 29, Compose 5). Nginx Proxy Manager

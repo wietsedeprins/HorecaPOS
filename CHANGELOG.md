@@ -5,6 +5,24 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Stresstest en deadlock bij veel kassa's tegelijk
+- `scripts/stresstest.php`: gesimuleerde kassa's (1 tot 10) koppelen, melden een medewerker aan
+  met de PIN (verborgen ingave of `STRESS_PIN`), openen de lade en verkopen in een lus:
+  doorsturen, afrekenen cash of met de **oefenterminal**, status opvragen. Overzicht per stap
+  (fouten, mediaan, 95 %, max) en een beoordeling.
+  - Weigert een omgeving zonder testbanner, tenzij `--ook-productie` en `PRODUCTIE` typen.
+  - Gebruikt nooit een echte terminal.
+  - Eerst één kassa: bij een foute PIN starten de andere niet, zodat de medewerker niet
+    geblokkeerd raakt.
+- **Bevinding en correctie**: met 8 kassa's op volle snelheid gaf MariaDB af en toe een deadlock
+  (HTTP 500 bij doorsturen of afrekenen).
+  - `Database::transaction()` probeert nu opnieuw bij een deadlock (1213) of een verlopen
+    vergrendeling (1205), maar alleen als de aanroeper dat vraagt.
+  - Gevraagd bij doorsturen, afrekenen en pro-forma (3 keer), die alleen in de database werken.
+  - Niet bij terugbetalen, want dat spreekt de betaalprovider aan.
+- `docs/STRESSTEST.md`: werkwijze op de testomgeving, opruimen, en een controlelijst voor de
+  hardware (kassa's, wifi, zonder internet, printers en print-bridge, betaalterminal, keukenscherm).
+
 ### Docker-installatie (productie en testomgeving)
 - Keuzes uitbater: VPS met Linux (x86-64); productie én testomgeving; bestaande **Nginx Proxy
   Manager** in Docker (HorecaPOS komt in het netwerk van NPM); MariaDB in een container; bouwen

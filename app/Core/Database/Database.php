@@ -73,25 +73,39 @@ final class Database
      * @param callable(PDO): T $callback
      * @return T
      */
-    public function transaction(callable $callback): mixed
+    public function transaction(callable $callback, int $retries = 0): mixed
     {
         $pdo = $this->pdo();
         if ($pdo->inTransaction()) {
             // Geneste aanroep: maakt deel uit van de buitenste transactie.
             return $callback($pdo);
         }
-        $pdo->beginTransaction();
-        try {
-            $result = $callback($pdo);
-            $pdo->commit();
+        for ($attempt = 0; ; $attempt++) {
+            $pdo->beginTransaction();
+            try {
+                $result = $callback($pdo);
+                $pdo->commit();
 
-            return $result;
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+                return $result;
+            } catch (\Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                // Stresstest: bij veel gelijktijdige kassa's kiest MariaDB soms een transactie als
+                // slachtoffer van een deadlock. Die is dan volledig teruggedraaid en mag opnieuw.
+                // Alleen voor callbacks die niets buiten de database doen ($retries > 0).
+                if ($attempt >= $retries || !self::isRetryable($e)) {
+                    throw $e;
+                }
+                usleep(random_int(10_000, 40_000) * ($attempt + 1));
             }
-            throw $e;
         }
+    }
+
+    /** Deadlock (1213) of wachttijd op een vergrendeling verlopen (1205). */
+    public static function isRetryable(\Throwable $e): bool
+    {
+        return $e instanceof PDOException && in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true);
     }
 
     /**
