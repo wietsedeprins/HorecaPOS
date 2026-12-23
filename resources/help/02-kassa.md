@@ -11,7 +11,7 @@ vergrendelt de kassa vanzelf.
 
 1. Kies een **tafel**, of bestel aan de toog.
 2. Tik de producten aan. Met **+** en **−** pas je het aantal aan, het potlood geeft een opmerking
-   of extra's.
+   of extra's. Een **menu** heeft een vaste prijs: je kiest per onderdeel (bv. welke drank).
 3. Tik **Versturen**: bar en keuken krijgen de bestelling (op hun scherm of als bon).
 
 Een tafel blijft open tot alles betaald is. Tafels samenvoegen of een bestelling verplaatsen kan

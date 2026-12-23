@@ -15,6 +15,10 @@ Beheer → Toestellen → **Hardware** toont:
   - **Niet ondersteund**: koop dit niet voor HorecaPOS.
 - **Zonder pc**: deze printer haalt de bonnen zelf op (zie de help over de printer).
 
+Voor een **kiosk** (zelf bestellen en betalen) heb je een Raspberry Pi 5 met een aanraakscherm,
+een betaalterminal of een Mollie-account voor de QR-code, en een bonprinter nodig. Zie het
+hulpartikel *Kiosk*.
+
 Sommige links naar webwinkels zijn **partnerlinks**: koop je via zo'n link, dan krijgen wij een
 kleine vergoeding. Jij betaalt niets extra, en het verandert niets aan ons advies.
 

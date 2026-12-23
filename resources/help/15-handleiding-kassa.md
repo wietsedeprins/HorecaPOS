@@ -57,6 +57,7 @@ Tik op een tafel (of op + Toog). Links staan de producten per categorie, rechts 
 - Met **−** en **+** pas je het aantal aan, het **potlood** ✎ geeft een opmerking of extra's.
 - **Gang** (voorgerecht, hoofdgerecht, dessert) helpt de keuken.
 - Een rood bolletje met een getal bij een product: zoveel stuks zitten al in deze bestelling.
+- Een **menu** (een tegel met een eigen kleur, bv. *Croquemenu*) heeft een vaste prijs. Je kiest per onderdeel (bv. welke drank), en daarna eventueel extra's. Op de bon en in de keuken staan de gewone producten; op de kassa staat de naam van het menu erbij. Annuleer je één onderdeel na het versturen, dan wordt het hele menu geannuleerd.
 
 ![Een product met varianten: kies de juiste.](img/kassa-variant.jpg)
 

@@ -90,6 +90,7 @@ final class HomeController
             'priceCents' => $priceCents,
             'trialDays' => $days,
             'moduleCents' => 1000,
+            'kioskCents' => 1500, // standaardprijs per kiosk (POS_subscriptions.module_kiosk_price_cents)
             'demoLink' => $demoLink,
             'demoQr' => $demoQr,
             'quote' => trim((string) ($quote['quote'] ?? '')) !== '' ? $quote : null,

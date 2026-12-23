@@ -14,6 +14,9 @@ printer stuurt.
 - De bestelling staat ook op het **keukenscherm**, als je dat gebruikt.
 - Is er een **reserveprinter** ingesteld, dan neemt die over.
 - Staat de pc met de print-bridge aan? Papier op? Printer aan?
+- Beheer → Toestellen → **Printers** toont per printer of hij bereikbaar is. Met print-bridge 1.1
+  of nieuwer zie je daar ook **Papier op** of **Papier bijna op** (als de printer dat meldt; een
+  printer via ePOS-Print of Server Direct Print meldt alleen of hij bereikbaar is).
 - Later opnieuw afdrukken: Menu ☰ → **Tickets** → ticket → Afdrukken.
 
 ## Zonder pc: Epson met Server Direct Print

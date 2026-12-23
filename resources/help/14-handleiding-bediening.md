@@ -49,6 +49,7 @@ Tik op de tafel. Onderaan staan de **categorieën** (veeg opzij voor meer). Met 
 - Heeft een product **varianten** (bv. Pils 25 cl of 50 cl, wijn per glas of per fles), dan kies je die in een venster.
 - Heeft een product **extra's** (bv. saus, cuisson), dan vraagt de kassa die meteen.
 - Is een product **uitverkocht**, dan staat het grijs en kun je het niet kiezen.
+- Een **menu** (bv. *Croquemenu*) heeft een vaste prijs: je kiest per onderdeel, bv. welke drank. Annuleren kan alleen voor het hele menu.
 
 Onderaan zie je het totaal en hoeveel nieuwe producten er nog niet verstuurd zijn.
 

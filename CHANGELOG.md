@@ -33,6 +33,9 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 - Migratie `2026_12_26_000001_kiosk_b.sql`. Docs: `docs/KIOSK.md`, `docs/UPDATE-SPRINT-26.md`,
   hulpartikels *Kiosk* en *Handleiding Beheer*. Tests: `tests/Integration/Sprint26Test.php`,
   `tests/Unit/PrintBridgePaperTest.php`, `tests/e2e/s26-e2e.js`.
+- **Startpagina** (NL/FR/EN): functietegels *Kiosk*, *Menu's met een eigen prijs* en *Bekers en
+  leeggoed*, de kioskprijs bij de prijs, twee nieuwe vragen. Handleidingen bijgewerkt: kassa,
+  bediening, betaalterminal (QR-code), printer (papier op) en hardware.
 - Test `Sprint21BTest` maakte soms een vals alarm (het willekeurige CSRF-token bevatte de cijfers
   van de PIN); de controle kijkt nu alleen naar de rest van het antwoord.
 
