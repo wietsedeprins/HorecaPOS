@@ -25,6 +25,7 @@ final class EventService
         private Database $db,
         private AuditLogger $audit,
         private ClockInterface $clock,
+        private ?\App\Modules\Deposits\DepositService $deposits = null,
     ) {
     }
 
@@ -194,14 +195,14 @@ final class EventService
         $e = $this->find($org, $loc, $id);
         $products = array_map(static fn (array $r): array => [
             'product' => trim($r['product_name'] . ' ' . ($r['variant_name'] ?? '')), 'quantity' => (int) $r['q'], 'total_cents' => (int) $r['t'],
-            'prepaid' => (bool) $r['is_prepaid'], 'price_source' => $r['price_source'],
+            'prepaid' => (bool) $r['is_prepaid'], 'deposit' => (bool) $r['is_deposit'], 'price_source' => $r['price_source'],
         ], $this->db->query(
-            "SELECT tl.product_name, tl.variant_name, ol.is_prepaid, ol.price_source,
+            "SELECT tl.product_name, tl.variant_name, ol.is_prepaid, ol.is_deposit, ol.price_source,
                     SUM(IF(t.ticket_type = 'refund', -tl.quantity, tl.quantity)) q, SUM(IF(t.ticket_type = 'refund', -tl.total_cents, tl.total_cents)) t
                FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
                JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
               WHERE t.organization_id = ? AND t.event_id = ? AND t.ticket_type IN ('sale', 'refund')
-              GROUP BY tl.product_name, tl.variant_name, ol.is_prepaid, ol.price_source ORDER BY t DESC",
+              GROUP BY tl.product_name, tl.variant_name, ol.is_prepaid, ol.is_deposit, ol.price_source ORDER BY t DESC",
             [$org, $id],
         )->fetchAll());
         $revenue = 0;
@@ -209,6 +210,8 @@ final class EventService
         foreach ($products as $p) {
             if ($p['prepaid']) {
                 $prepaid += $p['total_cents'];
+            } elseif ($p['deposit']) {
+                continue; // Sprint 23: waarborg, apart hieronder
             } else {
                 $revenue += $p['total_cents'];
             }
@@ -234,6 +237,13 @@ final class EventService
         $invoices = array_map(static fn (array $c): array => ['source' => 'factuur', 'description' => $c['description'], 'amount_cents' => $c['amount_cents'], 'at' => $c['created_at']], $this->costs($org, $id));
         $costs = array_merge($drawer, $invoices);
         $totalCosts = array_sum(array_column($costs, 'amount_cents'));
+        // Sprint 23: waarborgen tijdens het evenement; afgeboekte (niet teruggebrachte) zijn inkomsten.
+        $deposits = $this->deposits?->overview($org, $loc, $id);
+        $depositIncome = (int) ($deposits['totals']['written_off_cents'] ?? 0);
+        if ($deposits !== null) {
+            $deposits['items'] = array_values(array_filter($deposits['items'], static fn (array $i): bool => $i['issued_qty'] !== 0 || $i['returned_qty'] !== 0 || $i['written_off_qty'] !== 0));
+            unset($deposits['recent']);
+        }
 
         return [
             'event' => $e,
@@ -244,8 +254,8 @@ final class EventService
             'payments' => $payments,
             'costs' => $costs,
             'costs_cents' => $totalCosts,
-            'result_cents' => $revenue - $totalCosts,
-        ];
+            'result_cents' => $revenue + $depositIncome - $totalCosts,
+        ] + ($deposits !== null && $deposits['items'] !== [] ? ['deposits' => $deposits, 'deposit_income_cents' => $depositIncome] : []);
     }
 
     /** @param array<string, mixed> $r */
@@ -257,9 +267,17 @@ final class EventService
             ['Omzet', Csv::eur($r['revenue_cents'])], ['Kosten', Csv::eur($r['costs_cents'])], ['Resultaat (omzet - kosten)', Csv::eur($r['result_cents'])],
             ['Voorverkoop drankkaarten (geen omzet)', Csv::eur($r['prepaid_cents'])], [], ['Product', 'Aantal', 'Bedrag', 'Prijs']];
         foreach ($r['products'] as $p) {
-            $rows[] = [$p['product'] . ($p['prepaid'] ? ' (drankkaart)' : ''), $p['quantity'], Csv::eur($p['total_cents']), ['event' => 'evenementprijs', 'member' => 'ledenprijs'][$p['price_source']] ?? 'gewoon'];
+            $rows[] = [$p['product'] . ($p['prepaid'] ? ' (drankkaart)' : (($p['deposit'] ?? false) ? ' (waarborg)' : '')), $p['quantity'], Csv::eur($p['total_cents']), ['event' => 'evenementprijs', 'member' => 'ledenprijs'][$p['price_source']] ?? 'gewoon'];
         }
         $rows[] = [];
+        if (!empty($r['deposits'])) {
+            $rows[] = ['Waarborg', 'Uitgegeven', 'Terug', 'Afgeboekt', 'Nog buiten', 'Bedrag nog buiten'];
+            foreach ($r['deposits']['items'] as $i) {
+                $rows[] = [$i['name'], $i['issued_qty'], $i['returned_qty'], $i['written_off_qty'], $i['outstanding_qty'], Csv::eur($i['outstanding_cents'])];
+            }
+            $rows[] = ['Afgeboekt (inkomsten, in het resultaat)', '', '', '', '', Csv::eur($r['deposit_income_cents'])];
+            $rows[] = [];
+        }
         $rows[] = ['Betaalwijze', 'Bedrag', 'Vakjes', 'Fooien'];
         foreach ($r['payments'] as $p) {
             $rows[] = [$names[$p['method']] ?? $p['method'], Csv::eur($p['amount_cents']), $p['tokens'] ?? '', Csv::eur($p['tips_cents'])];

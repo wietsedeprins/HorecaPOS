@@ -171,15 +171,26 @@ final class QrService
         }
         $products = [];
         $variants = [];
+        // Sprint 23: waarborgen (niet op het menu zelf; komen automatisch mee).
+        $deposits = [];
         foreach ($c['products'] as $p) {
-            if (!($p['on_qr_menu'] ?? true) || $p['is_token_card'] || ($p['is_membership'] ?? false)
+            if ($p['is_deposit'] ?? false) {
+                foreach ($p['variants'] as $v) {
+                    $deposits[(int) $v['id']] = ['product_name' => $p['name'], 'variant_name' => $v['name'], 'price_cents' => (int) $v['price_cents'], 'available' => (bool) $v['is_available']];
+                }
+            }
+        }
+        foreach ($c['products'] as $p) {
+            if (($p['is_deposit'] ?? false) || !($p['on_qr_menu'] ?? true) || $p['is_token_card'] || ($p['is_membership'] ?? false)
                 || array_filter($p['modifier_group_ids'], static fn (int $id): bool => isset($required[$id])) !== []) {
                 continue;
             }
             $vs = [];
             foreach ($p['variants'] as $v) {
-                $vs[] = ['id' => $v['id'], 'name' => $v['name'], 'price_cents' => $v['price_cents'], 'available' => (bool) $v['is_available']];
-                $variants[(int) $v['id']] = ['product_name' => $p['name'], 'variant_name' => $v['name'], 'price_cents' => (int) $v['price_cents'], 'available' => (bool) $v['is_available']];
+                $deposit = ($v['deposit'] ?? null) !== null && isset($deposits[$v['deposit']['variant_id']]) ? $v['deposit'] : null;
+                $vs[] = ['id' => $v['id'], 'name' => $v['name'], 'price_cents' => $v['price_cents'], 'available' => (bool) $v['is_available']]
+                    + ($deposit !== null ? ['deposit_cents' => $deposits[$deposit['variant_id']]['price_cents'] * $deposit['quantity'], 'deposit_name' => $deposits[$deposit['variant_id']]['product_name']] : []);
+                $variants[(int) $v['id']] = ['product_name' => $p['name'], 'variant_name' => $v['name'], 'price_cents' => (int) $v['price_cents'], 'available' => (bool) $v['is_available'], 'deposit' => $deposit];
             }
             $products[(int) $p['id']] = ['id' => $p['id'], 'category_id' => $p['category_id'], 'name' => $p['name'], 'description' => $p['description'] ?? null,
                 'allergens' => $p['allergens'], 'variants' => $vs];
@@ -187,7 +198,7 @@ final class QrService
         $used = array_unique(array_column($products, 'category_id'));
         $categories = array_values(array_filter($c['categories'], static fn (array $cat): bool => in_array($cat['id'], $used, true)));
 
-        return ['categories' => array_map(static fn (array $cat): array => ['id' => $cat['id'], 'name' => $cat['name']], $categories), 'products' => $products, 'variants' => $variants, 'allergens' => $c['allergens']];
+        return ['categories' => array_map(static fn (array $cat): array => ['id' => $cat['id'], 'name' => $cat['name']], $categories), 'products' => $products, 'variants' => $variants, 'allergens' => $c['allergens'], 'deposits' => $deposits];
     }
 
     /**
@@ -228,7 +239,9 @@ final class QrService
         if ($isPoint && $guestName === null) {
             throw ValidationException::field('guest_name', 'Geef je voornaam: zo roepen we je af als je bestelling klaar is.');
         }
-        $menu = $this->menuItems($org, (int) $t['location_id'])['variants'];
+        $items = $this->menuItems($org, (int) $t['location_id']);
+        $menu = $items['variants'];
+        $depositQty = [];
         $lines = [];
         $errors = [];
         foreach ($raw as $i => $r) {
@@ -255,6 +268,18 @@ final class QrService
             }
             $lines[] = ['variant_id' => (int) $variantId, 'product_name' => $v['product_name'], 'variant_name' => $v['variant_name'],
                 'quantity' => (int) $qty, 'unit_price_cents' => $v['price_cents'], 'note' => $lineNote !== null && trim($lineNote) !== '' ? trim($lineNote) : null];
+            if ($v['deposit'] !== null) {
+                $depositQty[$v['deposit']['variant_id']] = ($depositQty[$v['deposit']['variant_id']] ?? 0) + $qty * $v['deposit']['quantity'];
+            }
+        }
+        // Sprint 23: de waarborg (bv. bekers) komt automatisch mee op de bestelling.
+        foreach ($depositQty as $depositId => $qty) {
+            $d = $items['deposits'][$depositId];
+            if (!$d['available']) {
+                continue;
+            }
+            $lines[] = ['variant_id' => (int) $depositId, 'product_name' => $d['product_name'], 'variant_name' => $d['variant_name'],
+                'quantity' => min($qty, 999), 'unit_price_cents' => $d['price_cents'], 'note' => null];
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
@@ -262,7 +287,7 @@ final class QrService
         if ($lines === []) {
             throw ValidationException::field('lines', 'Kies minstens één product.');
         }
-        if (array_sum(array_column($lines, 'quantity')) > self::MAX_ITEMS) {
+        if (array_sum(array_column($lines, 'quantity')) - array_sum($depositQty) > self::MAX_ITEMS) {
             throw ValidationException::field('lines', 'Maximaal ' . self::MAX_ITEMS . ' stuks per bestelling. Bestel de rest apart of aan de toog.');
         }
         $total = array_sum(array_map(static fn (array $l): int => $l['quantity'] * $l['unit_price_cents'], $lines));

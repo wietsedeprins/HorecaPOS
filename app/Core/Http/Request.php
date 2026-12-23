@@ -179,7 +179,8 @@ final class Request
     }
 
     /**
-     * HTTPS-detectie. X-Forwarded-Proto wordt enkel vertrouwd als $trustProxy true is.
+     * HTTPS-detectie. X-Forwarded-Proto wordt enkel vertrouwd als $trustProxy true is en, als er een
+     * lijst vertrouwde proxy's is ingesteld, het verzoek van zo'n proxy komt.
      */
     public function isSecure(bool $trustProxy = false): bool
     {
@@ -191,7 +192,72 @@ final class Request
             return true;
         }
 
-        return $trustProxy && strtolower($this->header('x-forwarded-proto', '') ?? '') === 'https';
+        return $trustProxy
+            && $this->fromTrustedProxy()
+            && strtolower($this->header('x-forwarded-proto', '') ?? '') === 'https';
+    }
+
+    /**
+     * Vaste lijst van proxy-adressen (IP of CIDR) waarvan doorgestuurde headers aanvaard worden.
+     * Leeg = elk adres (oud gedrag, voor gedeelde hosting waar het proxy-adres niet vast ligt).
+     *
+     * @param list<string> $proxies
+     */
+    public static function setTrustedProxies(array $proxies): void
+    {
+        self::$trustedProxies = array_values(array_filter(array_map('trim', $proxies), static fn (string $p): bool => $p !== ''));
+    }
+
+    /** @var list<string> */
+    private static array $trustedProxies = [];
+
+    private function fromTrustedProxy(): bool
+    {
+        if (self::$trustedProxies === []) {
+            return true;
+        }
+
+        return self::isTrustedAddress((string) ($this->server['REMOTE_ADDR'] ?? ''));
+    }
+
+    private static function isTrustedAddress(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+        foreach (self::$trustedProxies as $entry) {
+            if (self::ipInRange($ip, $entry)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function ipInRange(string $ip, string $range): bool
+    {
+        [$subnet, $bits] = str_contains($range, '/') ? explode('/', $range, 2) : [$range, null];
+        $ipBin = @inet_pton($ip);
+        $subnetBin = @inet_pton($subnet);
+        if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin)) {
+            return false;
+        }
+        $max = strlen($ipBin) * 8;
+        $bits = $bits === null ? $max : (ctype_digit($bits) ? (int) $bits : -1);
+        if ($bits < 0 || $bits > $max) {
+            return false;
+        }
+        $bytes = intdiv($bits, 8);
+        if (substr($ipBin, 0, $bytes) !== substr($subnetBin, 0, $bytes)) {
+            return false;
+        }
+        $rest = $bits % 8;
+        if ($rest === 0) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+
+        return (ord($ipBin[$bytes]) & $mask) === (ord($subnetBin[$bytes]) & $mask);
     }
 
     /**
@@ -199,10 +265,22 @@ final class Request
      */
     public function ip(bool $trustProxy = false): string
     {
-        if ($trustProxy) {
+        if ($trustProxy && self::$trustedProxies === []) {
             $forwarded = trim(explode(',', (string) $this->header('x-forwarded-for', ''))[0]);
             if (filter_var($forwarded, FILTER_VALIDATE_IP) !== false) {
                 return $forwarded;
+            }
+        } elseif ($trustProxy && $this->fromTrustedProxy()) {
+            // Van rechts naar links: het eerste adres dat geen eigen proxy is, is de echte client.
+            // Wat links daarvan staat kan de client zelf verzonnen hebben.
+            $chain = array_reverse(array_map('trim', explode(',', (string) $this->header('x-forwarded-for', ''))));
+            foreach ($chain as $hop) {
+                if (filter_var($hop, FILTER_VALIDATE_IP) === false) {
+                    break;
+                }
+                if (!self::isTrustedAddress($hop)) {
+                    return $hop;
+                }
             }
         }
         $remote = (string) ($this->server['REMOTE_ADDR'] ?? '');

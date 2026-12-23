@@ -105,6 +105,8 @@ final class DeviceCatalog
                     'is_event_price' => $eventPrice !== null,
                     'member_price_cents' => $eventPrice === null ? ($v['member_price_cents'] ?? null) : null,
                     'token_count' => $p['is_token_card'] ? null : ($v['token_count'] ?? null),
+                    // Sprint 23: waarborg die de kassa mee op de rekening zet.
+                    'deposit' => ($v['deposit_variant_id'] ?? null) !== null ? ['variant_id' => (int) $v['deposit_variant_id'], 'quantity' => (int) $v['deposit_qty']] : null,
                 ];
             }
             if ($variants === []) {
@@ -126,7 +128,25 @@ final class DeviceCatalog
                 'is_membership' => $p['is_membership'] ?? false,
                 'description' => $p['description'] ?? null,
                 'on_qr_menu' => $p['on_qr_menu'] ?? true,
+                'is_deposit' => $p['is_deposit'] ?? false,
             ];
+        }
+        // Sprint 23: een koppeling naar een waarborg die hier niet te koop is (verborgen,
+        // gearchiveerd of in een verborgen categorie) valt weg.
+        $depositVariants = [];
+        foreach ($products as $p) {
+            if ($p['is_deposit']) {
+                foreach ($p['variants'] as $v) {
+                    $depositVariants[$v['id']] = true;
+                }
+            }
+        }
+        foreach ($products as $i => $p) {
+            foreach ($p['variants'] as $j => $v) {
+                if ($v['deposit'] !== null && !isset($depositVariants[$v['deposit']['variant_id']])) {
+                    $products[$i]['variants'][$j]['deposit'] = null;
+                }
+            }
         }
 
         return [

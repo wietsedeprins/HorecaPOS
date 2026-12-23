@@ -5,6 +5,128 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Stresstest en deadlock bij veel kassa's tegelijk
+- `scripts/stresstest.php`: gesimuleerde kassa's (1 tot 10) koppelen, melden een medewerker aan
+  met de PIN (verborgen ingave of `STRESS_PIN`), openen de lade en verkopen in een lus:
+  doorsturen, afrekenen cash of met de **oefenterminal**, status opvragen. Overzicht per stap
+  (fouten, mediaan, 95 %, max) en een beoordeling.
+  - Weigert een omgeving zonder testbanner, tenzij `--ook-productie` en `PRODUCTIE` typen.
+  - Gebruikt nooit een echte terminal.
+  - Eerst één kassa: bij een foute PIN starten de andere niet, zodat de medewerker niet
+    geblokkeerd raakt.
+- **Bevinding en correctie**: met 8 kassa's op volle snelheid gaf MariaDB af en toe een deadlock
+  (HTTP 500 bij doorsturen of afrekenen).
+  - `Database::transaction()` probeert nu opnieuw bij een deadlock (1213) of een verlopen
+    vergrendeling (1205), maar alleen als de aanroeper dat vraagt.
+  - Gevraagd bij doorsturen, afrekenen en pro-forma (3 keer), die alleen in de database werken.
+  - Niet bij terugbetalen, want dat spreekt de betaalprovider aan.
+- `docs/STRESSTEST.md`: werkwijze op de testomgeving, opruimen, en een controlelijst voor de
+  hardware (kassa's, wifi, zonder internet, printers en print-bridge, betaalterminal, keukenscherm).
+
+### Docker-installatie (productie en testomgeving)
+- Keuzes uitbater: VPS met Linux (x86-64); productie én testomgeving; bestaande **Nginx Proxy
+  Manager** in Docker (HorecaPOS komt in het netwerk van NPM); MariaDB in een container; bouwen
+  op de server (`git pull` + `docker compose up -d --build`); elke nacht een dump, 14 dagen,
+  externe kopie met rclone; cron-container; eigen SMTP-server; in test alleen echte mail naar
+  een lijst.
+- `docker/Dockerfile`:
+  - PHP 8.5 + Apache, `pdo_mysql`, opcache;
+  - Apache draait als `www-data` op poort 8080;
+  - geen `.env`, tests of installatiekit in het image.
+- `compose.yaml` met vier diensten:
+  - `app` voert bij de start openstaande migraties uit;
+  - `cron` draait elke minuut `scripts/cron.php`;
+  - `db`: MariaDB 10.11;
+  - `backup` maakt een gzip-dump naar `./backups`, `BACKUP_KEEP_DAYS`.
+- Andere compose-bestanden:
+  - `compose.npm.yaml`: netwerk van NPM, naam `<project>-app`;
+  - `compose.local.yaml`: alleen 127.0.0.1.
+- Scripts:
+  - `docker/init-env.sh`: `.env` met willekeurige geheimen, op de server zelf, nooit getoond;
+    zoekt het NPM-netwerk en het subnet;
+  - `update.sh`: dump, pull, build, wachten op gezond;
+  - `restore.sh`: met veiligheidsdump;
+  - `copy-prod-to-test.sh`: productie alleen lezen; in test de betaalsleutels gewist en
+    uitgeschakeld.
+- **`APP_TRUSTED_PROXIES`** (IP's of CIDR): `X-Forwarded-For`/`-Proto` alleen aanvaard als het
+  verzoek van die proxy komt. Het client-IP is het eerste niet-proxy-adres van rechts. Leeg =
+  zoals vroeger (one.com).
+- **Testomgeving** (`APP_ENV=staging`):
+  - een oranje rand en het label "TESTOMGEVING";
+  - "TEST ·" in de titel.
+- **`MAIL_ALLOWLIST`**:
+  - alleen die adressen of domeinen krijgen echt mail;
+  - de rest gaat naar `storage/logs/mail.log` met "[TESTOMGEVING, niet verstuurd]";
+  - in staging is een lege lijst = niets versturen.
+- Draaiboek `docs/DOCKER.md`: installatie, NPM, eerste aanmelding, testomgeving, verhuis van
+  one.com (APP_KEY behouden), back-ups en rclone, terugzetten, updates, beheer, beveiliging,
+  problemen, terugvalplan.
+- Browsertests: `E2E_BASE`, `E2E_RESOLVE` en `E2E_SQL` om tegen een andere installatie te testen.
+
+### Sprint 24: jaaroverzicht voor de algemene vergadering
+- Keuzes uitbater: (5a) bankverrichtingen **niet** in het jaaroverzicht (alleen wat in HorecaPOS
+  staat); (6b) boekjaar instelbaar.
+- Migratie `2026_12_22_000001_annual_report`:
+  - `POS_organizations.fiscal_year_start_month` (1–12);
+  - `POS_categories.annual_heading` (rubriek voor ontvangsten);
+  - `POS_cash_categories.annual_heading` (alle 7 rubrieken).
+- Beheer → Cijfers → **Jaaroverzicht**: staat van ontvangsten en uitgaven volgens het
+  minimumschema voor kleine vzw's, met het vorige boekjaar ernaast:
+  - ontvangsten: lidgelden, giften, subsidies, andere;
+  - uitgaven: goederen, bezoldigingen, andere.
+- Standaardrubrieken:
+  - verkoop telt als andere ontvangsten (lidgeldproducten altijd als lidgelden);
+  - kasboek in telt als andere ontvangsten, kasboek uit als goederen.
+- Extra lijnen in het overzicht:
+  - drankkaart vooraf betaald min verbruikt;
+  - afgeboekte waarborgen;
+  - afrondingsverschillen;
+  - kosten van evenementen.
+- Verder in het overzicht:
+  - verkoop per categorie, kasboek, evenementen en betaalwijzen;
+  - per maand (grafiek en tabel);
+  - wat openstaat op het einde: drankkaarten, saldo van leden, waarborgen bij gasten, leeggoed
+    bij leveranciers, kasverschillen.
+- Afdrukken als **PDF** (eigen afdrukweergave, A4), **Excel (xlsx)** en **CSV**.
+  - `XlsxWriter`: zonder extra bibliotheek, bedragen als getal met 2 decimalen.
+  - Audit `report.annual.export`.
+- Instellingen:
+  - boekjaar: recht `organization.manage`;
+  - rubrieken: recht `club.manage`;
+  - audit `report.annual.settings`.
+- Hulpartikel *Jaaroverzicht*; handleiding beheer bijgewerkt.
+
+### Sprint 23: waarborgen en leeggoed
+- Keuzes uitbater:
+  - (1b) algemene waarborgartikels (beker, fles, bak);
+  - (2a) automatisch mee via een koppeling op de variant;
+  - (3b) leeggoed bij de drankenhandel in deze sprint;
+  - (4b) terug cash of als vakjes op de drankkaart van een lid.
+- Migratie `2026_12_21_000001_deposits`:
+  - `is_deposit` op product en bestelregel;
+  - `deposit_variant_id`/`deposit_qty` op de variant;
+  - `POS_daily_sales.deposit_cents`;
+  - ladebeweging `deposit_return`;
+  - lidbeweging `deposit`;
+  - `POS_deposit_returns` en `POS_deposit_return_lines` (teruggave en afboeken);
+  - `POS_suppliers` en `POS_supplier_empties`.
+- **Kassa**:
+  - de waarborg komt automatisch mee ("waarborg · automatisch") en volgt het aantal;
+  - Menu ☰ → **Leeggoed terug**: cash uit de lade (geweigerd als de lade te weinig heeft) of
+    vakjes op het saldo van een lid;
+  - zonder internet: alleen cash, later doorgestuurd (één keer).
+- **QR-menu**: "+ € x waarborg", inbegrepen in het totaal.
+- Een waarborg is **geen omzet**:
+  - apart op X/Z, in de dagtabel, rapporten en het evenementrapport;
+  - btw-label D, niet naar keuken of bar.
+- Beheer → Verkoop → **Waarborgen en leeggoed**:
+  - uitgegeven, terug, afgeboekt en nog uit per artikel;
+  - niet teruggebracht afboeken (wordt inkomsten, recht `club.manage`);
+  - leveranciers en leeggoed (geleverd/teruggegeven, saldo tegoed, recht `stock.manage`).
+- Hulpartikel *Waarborgen en leeggoed*; handleiding kassa bijgewerkt.
+- Nieuwe tabellen in `OrganizationData` (export, verwijderen) en de nulstelling van
+  proefgegevens.
+
 ### Sprint 21B: kassa zonder internet, deel 2
 - **Wisselen met PIN zonder internet** (keuze 1b):
   - wie zich met internet op een kassa, tablet of handheld aanmeldt (niet eigenaar of manager),

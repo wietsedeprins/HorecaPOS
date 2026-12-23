@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.docker.example
 
 # Afhankelijkheden en builds
 /vendor/
@@ -34,3 +35,4 @@ Thumbs.db
 print-bridge.json
 print-bridge.log*
 cacert.pem
+/backups/

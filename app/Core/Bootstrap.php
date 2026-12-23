@@ -80,13 +80,21 @@ final class Bootstrap
             $name = (string) ($m['from_name'] ?? 'HorecaPOS');
             $clock = $c->get(ClockInterface::class);
 
-            return match ((string) ($m['driver'] ?? 'mail')) {
+            $mailer = match ((string) ($m['driver'] ?? 'mail')) {
                 'smtp' => new \App\Services\Mail\SmtpMailer((string) $m['smtp_host'], (int) $m['smtp_port'], (string) $m['smtp_username'], (string) $m['smtp_password'], $from, $name, $clock),
                 'log' => $c->get(Config::class)->get('app.env', 'production') === 'production'
                     ? new \App\Services\Mail\LogMailer(null, $c->get(\App\Core\Logging\Logger::class))
                     : new \App\Services\Mail\LogMailer($basePath . '/storage/logs/mail.log'),
                 default => new \App\Services\Mail\PhpMailMailer($from, $name, $clock),
             };
+            // Docker-testomgeving: alleen naar MAIL_ALLOWLIST echt versturen, de rest loggen. In
+            // staging altijd (lege lijst = niets versturen), elders alleen als de lijst ingevuld is.
+            $allow = (array) ($m['allowlist'] ?? []);
+            if ($allow !== [] || $c->get(Config::class)->get('app.env', 'production') === 'staging') {
+                $mailer = new \App\Services\Mail\AllowlistMailer($mailer, new \App\Services\Mail\LogMailer($basePath . '/storage/logs/mail.log'), $allow);
+            }
+
+            return $mailer;
         });
         $container->set(SessionStore::class, static fn (Container $c): SessionStore => new NativeSessionStore($c->get(Config::class)));
         $container->set(SessionManager::class, static fn (Container $c): SessionManager => new SessionManager(
@@ -94,7 +102,7 @@ final class Bootstrap
             $c->get(Config::class),
             $c->get(ClockInterface::class),
         ));
-        $container->set(View::class, static fn (): View => new View($basePath . '/app/Views', $basePath . '/public'));
+        $container->set(View::class, static fn (Container $c): View => new View($basePath . '/app/Views', $basePath . '/public', (string) $c->get(Config::class)->get('app.env', 'production')));
 
         $router = new Router();
         $container->instance(Router::class, $router);

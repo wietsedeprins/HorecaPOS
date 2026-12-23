@@ -16,12 +16,14 @@
                 <button type="button" class="side-item" data-tab="catalog"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg><span>Catalogus</span></button>
                 <button type="button" class="side-item" data-tab="floor"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Zaalplan</span></button>
                 <button type="button" class="side-item" data-tab="stock"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Voorraad</span></button>
+                <button type="button" class="side-item" data-tab="deposits"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Waarborgen en leeggoed</span></button>
                 <button type="button" class="side-item" data-tab="qr"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg><span>QR-bestellen</span></button>
             </div>
             <div class="side-group" data-group="cijfers">
                 <button type="button" class="side-label" data-main="cijfers">Cijfers</button>
                 <button type="button" class="side-item" data-tab="reports"><svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg><span>Dagafsluiting (X/Z)</span></button>
                 <button type="button" class="side-item" data-tab="analytics"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Rapporten</span></button>
+                <button type="button" class="side-item" data-tab="annual"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Jaaroverzicht</span></button>
                 <button type="button" class="side-item" data-tab="activity"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Activiteit</span></button>
                 <button type="button" class="side-item" data-tab="offline"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>Offline verkopen</span></button>
             </div>
@@ -355,6 +357,24 @@
             </div>
         </section>
 
+        <section class="panel annual-panel" data-panel="annual" hidden>
+            <h2>Jaaroverzicht</h2>
+            <p class="muted small no-print">Voor de algemene vergadering en de boekhouder: alles wat door de kassa en het kasboek ging in één boekjaar,
+                volgens het minimumschema voor kleine vzw's. Afdrukken bewaart als PDF via je browser.</p>
+            <div class="toolbar period-bar no-print">
+                <label class="inline">Boekjaar <select data-bind="ar-year"></select></label>
+                <label class="inline">Vestiging <select data-bind="ar-location"></select></label>
+                <button type="button" class="btn btn-small" data-action="ar-print">Afdrukken / PDF</button>
+                <button type="button" class="btn btn-small btn-secondary" data-action="ar-xlsx">Excel</button>
+                <button type="button" class="btn btn-small btn-secondary" data-action="ar-csv">CSV</button>
+            </div>
+            <div data-bind="ar-body" class="annual-report"></div>
+            <details class="no-print annual-settings">
+                <summary>Boekjaar en rubrieken instellen</summary>
+                <div data-bind="ar-settings"></div>
+            </details>
+        </section>
+
         <section class="panel" data-panel="analytics" hidden>
             <h2>Rapporten</h2>
             <div class="alert printer-alert" hidden data-bind="archive-reminder"></div>
@@ -412,6 +432,23 @@
                 <strong data-bind="oi-count"></strong>
             </div>
             <div data-bind="oi-body" class="offline-issues"></div>
+        </section>
+
+        <section class="panel" data-panel="deposits" hidden>
+            <h2>Waarborgen en leeggoed</h2>
+            <p class="muted small">Waarborgen (bv. bekers) zijn geen omzet: de gast krijgt ze terug aan de kassa (☰ → Leeggoed terug), cash of als vakjes op de drankkaart.
+                Het leeggoed bij je drankenhandel (bakken, vaten) houd je hier bij.</p>
+            <div class="toolbar">
+                <label class="inline">Vestiging <select data-bind="dp-location"></select></label>
+            </div>
+            <div data-bind="dp-section">
+                <h3 class="small-title">Waarborgen bij gasten</h3>
+                <div data-bind="dp-body"></div>
+            </div>
+            <div data-bind="em-section">
+                <h3 class="small-title">Leeggoed bij leveranciers</h3>
+                <div data-bind="em-body"></div>
+            </div>
         </section>
 
         <section class="panel" data-panel="stock" hidden>

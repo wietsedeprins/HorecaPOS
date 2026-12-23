@@ -50,6 +50,7 @@ final class OfflineSyncService
         private AccessRepository $access,
         private AuditLogger $audit,
         private ClockInterface $clock,
+        private \App\Modules\Deposits\DepositService $deposits,
     ) {
     }
 
@@ -94,7 +95,7 @@ final class OfflineSyncService
     {
         $type = $op['type'] ?? null;
         $id = is_string($op['id'] ?? null) ? strtolower($op['id']) : '';
-        if (!in_array($type, ['send', 'pay'], true) || !Uuid::isValid($id)) {
+        if (!in_array($type, ['send', 'pay', 'deposit'], true) || !Uuid::isValid($id)) {
             return ['id' => $id, 'status' => 'rejected', 'message' => 'Ongeldige handeling.'];
         }
         $org = (int) $device['organization_id'];
@@ -106,6 +107,9 @@ final class OfflineSyncService
         }
         if ($type === 'send' && ($batch = $this->orderRepo->findBatchByUuid(Uuid::toBinary($id))) !== null) {
             return ['id' => $id, 'status' => $batch['organization_id'] === $org ? 'done' : 'rejected', 'replayed' => true];
+        }
+        if ($type === 'deposit' && ($done = $this->deposits->findByUuid($id)) !== null) {
+            return ['id' => $id, 'status' => $done['organization_id'] === $org ? 'done' : 'rejected', 'replayed' => true];
         }
         if ($type === 'pay' && ($ticket = $this->tickets->findByUuid(Uuid::toBinary($id))) !== null) {
             return ['id' => $id, 'status' => $ticket['organization_id'] === $org ? 'done' : 'rejected', 'replayed' => true, 'ticket_number' => (int) $ticket['number']];
@@ -138,7 +142,37 @@ final class OfflineSyncService
             'permissions' => $locations[$device['location_id']]['permissions'] ?? [],
         ];
 
-        return $type === 'send' ? $this->send($device, $staff, $op, $id, $ctx) : $this->pay($device, $staff, $op, $id, $ctx);
+        return match ($type) {
+            'send' => $this->send($device, $staff, $op, $id, $ctx),
+            'pay' => $this->pay($device, $staff, $op, $id, $ctx),
+            default => $this->deposit($device, $staff, $op, $id, $ctx),
+        };
+    }
+
+    // ---------------------------------------------------------------- waarborg terug (Sprint 23)
+
+    /** @param array<string, mixed> $op @return array<string, mixed> */
+    private function deposit(array $device, array $staff, array $op, string $id, OfflineContext $ctx): array
+    {
+        $data = ['return_uuid' => $id, 'lines' => is_array($op['lines'] ?? null) ? $op['lines'] : []];
+        try {
+            $out = $this->deposits->giveBack($device, $staff, $data, $ctx);
+        } catch (ValidationException $e) {
+            return $this->reject($device, $op, $id, $ctx, 'invalid', $this->firstError($e));
+        } catch (HttpException $e) {
+            if ($e->status() >= 500) {
+                throw $e;
+            }
+            return $this->reject($device, $op, $id, $ctx, $e->errorCode(), $e->getMessage());
+        }
+        // total_cents van de kassa = wat de gast terugkreeg; de prijs kan intussen veranderd zijn.
+        $given = is_int($op['total_cents'] ?? null) ? $op['total_cents'] : null;
+        if ($given !== null && $given !== (int) $out['cash_cents']) {
+            $ctx->flag('amount_mismatch', ['charged_cents' => $given, 'ticket_cents' => (int) $out['cash_cents']]);
+        }
+        $this->flagged($device, $op, $id, $ctx, null, null);
+
+        return ['id' => $id, 'status' => $ctx->flags() === [] ? 'done' : 'flagged'];
     }
 
     // ---------------------------------------------------------------- bestellen
@@ -412,7 +446,7 @@ final class OfflineSyncService
     private function writeIssue(array $device, array $op, string $id, string $status, OfflineContext $ctx, ?int $ticketId, ?int $orderId): void
     {
         $amount = null;
-        if ($op['type'] === 'pay') {
+        if ($op['type'] === 'pay' || $op['type'] === 'deposit') {
             $amount = is_int($op['total_cents'] ?? null) ? $op['total_cents'] : null;
         }
         $userId = is_int($op['user_id'] ?? null) && $this->users->find((int) $device['organization_id'], $op['user_id']) !== null ? $op['user_id'] : null;

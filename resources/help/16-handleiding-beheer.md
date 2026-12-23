@@ -64,6 +64,10 @@ Elke **zone** (Zaal, Terras, Bovenzaalâ€¦) heeft zijn tafels. Met "Tafels van â€
 
 ![Voorraad.](img/beheer-voorraad.jpg)
 
+### Waarborgen en leeggoed
+
+Hier zie je per waarborgartikel (beker, fles, bak) hoeveel er **uitgegeven**, **teruggebracht** en nog **uit** is. Wat niet terugkomt, boek je af: dat wordt inkomsten. Onderaan houd je per **drankenhandel** bij hoeveel leeggoed je bij hen tegoed hebt. Zie het hulpartikel "Waarborgen en leeggoed".
+
 ## 5. Cijfers
 
 ### Dagafsluiting (X/Z)
@@ -88,6 +92,10 @@ Kies een **periode** (vandaag, deze week, deze maand, of zelf) en eventueel een 
 | Boekhouding & archief | het dagboek voor de boekhouder (per btw-tarief) en een **archief-ZIP** van een maand of jaar |
 
 Met **CSV (Excel)** download je de tabel. Bewaar het **archief** elk jaar: het bevat alle tickets en Z-rapporten met controlegetallen.
+
+### Jaaroverzicht
+
+Het **Jaaroverzicht** is de staat van ontvangsten en uitgaven voor de algemene vergadering, volgens het minimumschema voor kleine vzw's (lidgelden, giften, subsidies, andere ontvangsten; goederen, bezoldigingen, andere uitgaven), met het vorige jaar ernaast. Kies het boekjaar en druk af als PDF, of download Excel of CSV. Bij **Instellingen** kies je in welke maand het boekjaar begint en in welke rubriek elke categorie telt. Zie het hulpartikel "Jaaroverzicht".
 
 ### Activiteit
 

@@ -1,0 +1,15 @@
+# Koppeling met een bestaande Nginx Proxy Manager in Docker: de app komt ook in het netwerk van NPM,
+# met een vaste naam (bv. horecapos-prod-app). In NPM: Forward Hostname = die naam, poort 8080.
+# Wordt automatisch meegenomen via COMPOSE_FILE in .env.
+services:
+  app:
+    networks:
+      internal:
+      proxy:
+        aliases:
+          - ${COMPOSE_PROJECT_NAME:-horecapos}-app
+
+networks:
+  proxy:
+    external: true
+    name: ${NPM_NETWORK:?NPM_NETWORK ontbreekt in .env}

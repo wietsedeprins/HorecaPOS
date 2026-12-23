@@ -167,7 +167,7 @@ final class OrderService
                 $this->stock->consume($org, $device['location_id'], $stockLines, $staff['id'], $device['id']);
 
                 return $this->orders->orderView($org, $order['id']) + ['created' => $isNew];
-            });
+            }, 3); // deadlock bij veel kassa's tegelijk: opnieuw (keukenbon en voorraad zitten ook in de database)
         } catch (PDOException $e) {
             if ($e->getCode() !== '23000') {
                 throw $e;
@@ -350,6 +350,7 @@ final class OrderService
                 }
             }
             $prepaid = (bool) $v['is_token_card'];
+            $deposit = (bool) $v['is_deposit'];
             $taxLabel = $serviceMode === 'take_away' ? (string) $v['tax_label_take_away'] : (string) $v['tax_label_eat_in'];
             if (!isset($rates[$taxLabel])) {
                 throw new RuntimeException("Geen geldig btw-tarief voor label $taxLabel.");
@@ -369,8 +370,10 @@ final class OrderService
                 'course' => $course,
                 'production_area_id' => $v['production_area_id'] !== null ? (int) $v['production_area_id'] : null,
                 'price_source' => $source,
-                'token_count' => !$prepaid && $v['token_count'] !== null ? (int) $v['token_count'] : null,
+                // Sprint 23: een waarborg betaal je nooit met vakjes.
+                'token_count' => !$prepaid && !$deposit && $v['token_count'] !== null ? (int) $v['token_count'] : null,
                 'is_prepaid' => $prepaid,
+                'is_deposit' => $deposit,
             ];
         }
         if ($errors !== []) {

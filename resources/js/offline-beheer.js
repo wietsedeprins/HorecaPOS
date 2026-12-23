@@ -35,7 +35,7 @@
 
     function card(i, canResolve) {
         var box = el('article', null, 'card offline-issue' + (i.status === 'rejected' ? ' is-rejected' : '') + (i.resolved_at ? ' is-resolved' : ''));
-        var title = (i.type === 'pay' ? 'Afrekening' : 'Bestelling') + (i.offline_ref ? ' ' + i.offline_ref : '')
+        var title = ({ pay: 'Afrekening', send: 'Bestelling', deposit: 'Leeggoed terug' }[i.type] || 'Bestelling') + (i.offline_ref ? ' ' + i.offline_ref : '')
             + (i.ticket ? ' → ticket #' + i.ticket.number : '') + (i.order_number ? ' → rekening #' + i.order_number : '')
             + (i.amount_cents !== null ? ' · ' + api.euro(i.amount_cents) : '');
         box.appendChild(el('h3', title));

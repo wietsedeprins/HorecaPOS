@@ -343,6 +343,8 @@
     api.post = function (path, data) {
         var m = SEND.exec(path);
         var isPay = path === '/api/v1/pos/tickets';
+        // Sprint 23: leeggoed cash teruggeven kan ook zonder internet (naar de drankkaart van een lid niet).
+        var isDeposit = path === '/api/v1/pos/deposits/returns' && data && !data.member_id;
         if (path === '/api/v1/device/staff/login') {
             if (status.offline) { return offlineLogin(data); }
             return raw.post(path, data).then(function (d) {
@@ -372,7 +374,7 @@
                 return offlineLock();
             });
         }
-        if (!m && !isPay) {
+        if (!m && !isPay && !isDeposit) {
             if (mem.stale && !status.offline) { return reconcile().then(function () { throw reloginError(); }); }
             return raw.post(path, data).then(function (d) {
                 goOnline();
@@ -384,7 +386,7 @@
         }
         return ready.then(function () {
             var offlineNow = status.offline || mem.queue.length > 0 || mem.stale;
-            var queue = function () { return m ? queueSend(m[1], data) : queuePay(data); };
+            var queue = function () { return m ? queueSend(m[1], data) : (isDeposit ? queueDeposit(data) : queuePay(data)); };
             if (offlineNow) { return queue(); }
             return withTimeout(raw.post(path, data), POST_TIMEOUT).then(function (d) {
                 goOnline();
@@ -658,6 +660,32 @@
         };
         mem.tickets[payload.ticket_uuid] = ticket;
         return save(['queue', 'local', 'tickets', 'seq']).then(function () { emit(); return clone(ticket); });
+    }
+
+    /** Leeggoed terug zonder internet: cash, met de prijzen uit de bewaarde catalogus. */
+    function queueDeposit(payload) {
+        var staff = currentStaff();
+        if (!staff) { return Promise.reject(offlineError('Niemand aangemeld op dit toestel.')); }
+        var total = 0;
+        var lines = [];
+        var bad = (payload.lines || []).some(function (l) {
+            var hit = findVariant(l.variant_id);
+            if (!hit || !hit.product.is_deposit) { return true; }
+            total += hit.variant.price_cents * l.quantity;
+            lines.push({ variant_id: l.variant_id, quantity: l.quantity });
+            return false;
+        });
+        if (bad || !lines.length) { return Promise.reject(apiError(422, 'validation_failed', 'Deze waarborg staat niet op dit toestel.', { lines: 'Deze waarborg staat niet op dit toestel.' })); }
+        if (mem.queue.some(function (op) { return op.id === payload.return_uuid; })) {
+            return Promise.resolve({ offline: true, uuid: payload.return_uuid, cash_cents: total, tokens: null });
+        }
+        mem.seq = (mem.seq || 0) + 1;
+        var deviceId = mem.device && mem.device.device ? mem.device.device.id : 0;
+        mem.queue.push({
+            type: 'deposit', id: payload.return_uuid, lines: lines, total_cents: total,
+            occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: 'W' + deviceId + '-' + String(mem.seq).padStart(4, '0'), offline_login: !!staff.offline_login
+        });
+        return save(['queue', 'seq']).then(function () { emit(); return { offline: true, uuid: payload.return_uuid, cash_cents: total, tokens: null }; });
     }
 
     // ---------------------------------------------------------------- zaalplan met de lokale rekeningen

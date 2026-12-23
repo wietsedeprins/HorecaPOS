@@ -123,6 +123,10 @@ Tik op een ticket om het opnieuw af te drukken. **Terugbetalen** (alleen manager
 
 ![Een ticket met Afdrukken en Terugbetalen.](img/kassa-ticket-terugbetalen.jpg)
 
+### Leeggoed terug
+
+Verkoop je bekers of flessen met **waarborg**, dan komt de waarborg vanzelf mee op de rekening ("waarborg · automatisch"). Brengt een gast leeggoed terug: Menu ☰ → **Leeggoed terug**. Tik **+** bij wat binnenkomt. De kassa zegt hoeveel **cash** je teruggeeft, of zet het bedrag als vakjes op de **drankkaart van een lid**. Zie het hulpartikel "Waarborgen en leeggoed".
+
 ## 8. Uitverkocht
 
 Menu ☰ → **Uitverkocht** (bar, manager, eigenaar). Tik op een product om het uitverkocht te zetten. Het staat dan grijs op alle kassa's en bij QR-bestellen. Nog eens tikken maakt het weer beschikbaar.

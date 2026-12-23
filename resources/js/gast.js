@@ -138,13 +138,15 @@
             products.forEach(function (p) {
                 p.variants.forEach(function (v) {
                     var name = p.name + (v.name ? ' ' + v.name : '');
-                    variants[v.id] = { name: name, price: v.price_cents };
+                    variants[v.id] = { name: name, price: v.price_cents, deposit: v.deposit_cents || 0 };
                     var row = el('div', null, 'guest-item' + (v.available ? '' : ' guest-soldout'));
                     var txt = el('div', null, 'guest-item-text');
                     txt.appendChild(el('strong', name));
                     if (p.description) { txt.appendChild(el('div', p.description, 'muted small')); }
                     var allergens = (p.allergens || []).map(function (a) { var n = (m.allergens && m.allergens[a.allergen]) ? m.allergens[a.allergen].nl : a.allergen; return a.level === 'may_contain' ? n + ' (sporen)' : n; });
                     if (allergens.length) { txt.appendChild(el('div', 'Allergenen: ' + allergens.join(', '), 'muted small')); }
+                    // Sprint 23: waarborg (bv. beker) komt er automatisch bij; die krijg je terug.
+                    if (v.deposit_cents) { txt.appendChild(el('div', '+ ' + euro(v.deposit_cents) + ' waarborg (' + v.deposit_name + '), terug bij inleveren', 'muted small')); }
                     row.appendChild(txt);
                     row.appendChild(el('span', v.available ? euro(v.price_cents) : 'Uitverkocht', 'guest-price'));
                     if (v.available && m.available) {
@@ -183,7 +185,7 @@
     }
 
     function count() { return Object.keys(cart).reduce(function (s, id) { return s + cart[id].qty; }, 0); }
-    function total() { return Object.keys(cart).reduce(function (s, id) { return s + cart[id].qty * variants[id].price; }, 0); }
+    function total() { return Object.keys(cart).reduce(function (s, id) { return s + cart[id].qty * (variants[id].price + variants[id].deposit); }, 0); }
 
     function change(id, d) {
         var q = (cart[id] ? cart[id].qty : 0) + d;
@@ -208,7 +210,7 @@
         Object.keys(cart).forEach(function (id) {
             var li = el('li', null, 'guest-cart-line');
             li.appendChild(el('span', cart[id].qty + ' × ' + variants[id].name, 'guest-cart-name'));
-            li.appendChild(el('span', euro(cart[id].qty * variants[id].price)));
+            li.appendChild(el('span', euro(cart[id].qty * (variants[id].price + variants[id].deposit)) + (variants[id].deposit ? ' (incl. ' + euro(cart[id].qty * variants[id].deposit) + ' waarborg)' : '')));
             var note = el('input');
             note.maxLength = 120;
             note.placeholder = 'opmerking (bv. zonder ijs)';

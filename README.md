@@ -52,6 +52,7 @@ gedeployed; zie [DEPLOYMENT.md](DEPLOYMENT.md).
 | [DATABASE.md](DATABASE.md) | Database en migratieprocedures |
 | [SECURITY.md](SECURITY.md) | Beveiligingsprincipes en checklist |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Deployment naar one.com, benodigde pakketgegevens |
+| [docs/DOCKER.md](docs/DOCKER.md) | Installatie op een eigen server met Docker (productie en testomgeving, Nginx Proxy Manager, back-ups) |
 | [PRINTERS.md](PRINTERS.md) | Printerstrategie |
 | [COMPLIANCE.md](COMPLIANCE.md) | Belgische wettelijke aandachtspunten (GKS, btw, GDPR) |
 | [TEST_PLAN.md](TEST_PLAN.md) | Teststrategie en -procedures |

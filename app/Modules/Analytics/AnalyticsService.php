@@ -84,9 +84,14 @@ final class AnalyticsService
             'refund_count' => $t['refund_count'], 'refunds_cents' => $t['refunds_cents'], 'rounding_cents' => $t['rounding_cents'], 'tips_cents' => $t['tips_cents']];
         // Sprint 9 (B1): de verkoop van drankkaarten is voorverkoop, geen omzet.
         $prepaid = $t['prepaid_cents'];
-        $s['net_cents'] = $s['sales_cents'] - $s['refunds_cents'] - $prepaid;
+        // Sprint 23: waarborgen zijn ook geen omzet.
+        $deposit = $t['deposit_cents'];
+        $s['net_cents'] = $s['sales_cents'] - $s['refunds_cents'] - $prepaid - $deposit;
         if ($prepaid !== 0) {
             $s['prepaid_cents'] = $prepaid;
+        }
+        if ($deposit !== 0) {
+            $s['deposit_cents'] = $deposit;
         }
         $s['average_cents'] = $s['sale_count'] > 0 ? intdiv($s['sales_cents'] + intdiv($s['sale_count'], 2), $s['sale_count']) : 0;
         $s['void_count'] = $t['void_count'];
@@ -138,7 +143,7 @@ final class AnalyticsService
         $out = [];
         for ($d = new DateTimeImmutable($from); $d->format('Y-m-d') <= $to; $d = $d->modify('+1 day')) {
             $v = $days[$d->format('Y-m-d')] ?? null;
-            $out[] = ['date' => $d->format('Y-m-d'), 'net_cents' => $v === null ? 0 : $v['sales_cents'] - $v['refunds_cents'] - $v['prepaid_cents'], 'sale_count' => $v['sale_count'] ?? 0];
+            $out[] = ['date' => $d->format('Y-m-d'), 'net_cents' => $v === null ? 0 : $v['sales_cents'] - $v['refunds_cents'] - $v['prepaid_cents'] - $v['deposit_cents'], 'sale_count' => $v['sale_count'] ?? 0];
         }
 
         return $out;
@@ -479,7 +484,7 @@ final class AnalyticsService
                    JOIN POS_products p ON p.organization_id = v.organization_id AND p.id = v.product_id
                    JOIN POS_categories c ON c.organization_id = p.organization_id AND c.id = p.category_id
                    LEFT JOIN POS_categories pc ON pc.organization_id = c.organization_id AND pc.id = c.parent_id
-                  WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund') AND ol.is_prepaid = 0
+                  WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund') AND ol.is_prepaid = 0 AND ol.is_deposit = 0
                   GROUP BY t.business_date, COALESCE(pc.name, c.name)",
                 [$org, $loc, $from, $to],
             )->fetchAll() as $r) {
@@ -507,12 +512,32 @@ final class AnalyticsService
         foreach ($days as $d) {
             $club = $club || isset($d['payments']['tokens']);
         }
+        // Sprint 23: waarborgen (geen omzet): aparte kolom, uit de netto omzet.
+        $deposits = false;
+        foreach ($this->db->query(
+            "SELECT t.business_date, SUM(IF(t.ticket_type = 'refund', -tl.total_cents, tl.total_cents)) AS p
+               FROM POS_ticket_lines tl JOIN POS_tickets t ON t.organization_id = tl.organization_id AND t.id = tl.ticket_id
+               JOIN POS_order_lines ol ON ol.organization_id = tl.organization_id AND ol.id = tl.order_line_id
+              WHERE t.organization_id = ? AND t.location_id = ? AND t.business_date BETWEEN ? AND ? AND t.ticket_type IN ('sale', 'refund') AND ol.is_deposit = 1
+              GROUP BY t.business_date",
+            [$org, $loc, $from, $to],
+        )->fetchAll() as $r) {
+            $day($days, $r['business_date']);
+            $days[$r['business_date']]['deposit_cents'] = (int) $r['p'];
+            $days[$r['business_date']]['net_cents'] -= (int) $r['p'];
+            $deposits = true;
+        }
+        if ($deposits) {
+            foreach ($days as $k => $d) {
+                $days[$k]['deposit_cents'] ??= 0;
+            }
+        }
         if ($club) {
             foreach ($days as $k => $d) {
                 $days[$k]['prepaid_cents'] ??= 0;
                 $days[$k]['tokens_cents'] = $d['payments']['tokens'] ?? 0;
                 unset($days[$k]['payments']['tokens']);
-                $days[$k]['net_cents'] = $d['sales_cents'] - $d['refunds_cents'] - $days[$k]['prepaid_cents'];
+                $days[$k]['net_cents'] = $d['sales_cents'] - $d['refunds_cents'] - $days[$k]['prepaid_cents'] - ($d['deposit_cents'] ?? 0);
             }
         }
         ksort($days);
@@ -520,7 +545,7 @@ final class AnalyticsService
         sort($labels);
         $order = ['cash', 'card', 'voucher', 'other'];
         $methods = array_values(array_filter($order, static fn (string $m): bool => isset($methods[$m])));
-        $book = ['from' => $from, 'to' => $to, 'vat_labels' => $labels, 'methods' => $methods, 'days' => array_values($days)] + ($club ? ['club' => true] : []);
+        $book = ['from' => $from, 'to' => $to, 'vat_labels' => $labels, 'methods' => $methods, 'days' => array_values($days)] + ($club ? ['club' => true] : []) + ($deposits ? ['deposits' => true] : []);
 
         return $exempt ? ['vat_exempt' => true, 'vat_labels' => [], 'categories' => $categories] + $book : $book;
     }
@@ -540,6 +565,9 @@ final class AnalyticsService
         if (!empty($book['club'])) {
             array_push($head, 'Voorverkoop drankkaarten', 'Betaald met drankkaart');
         }
+        if (!empty($book['deposits'])) {
+            $head[] = 'Waarborgen (geen omzet)';
+        }
         $head[] = 'Netto omzet';
         foreach ($book['methods'] as $m) {
             $head[] = 'Ontvangen ' . $names[$m];
@@ -557,6 +585,9 @@ final class AnalyticsService
             array_push($r, Csv::eur($d['sales_cents']), Csv::eur(-$d['refunds_cents']));
             if (!empty($book['club'])) {
                 array_push($r, Csv::eur($d['prepaid_cents']), Csv::eur($d['tokens_cents']));
+            }
+            if (!empty($book['deposits'])) {
+                $r[] = Csv::eur($d['deposit_cents']);
             }
             $r[] = Csv::eur($d['net_cents']);
             foreach ($book['methods'] as $m) {

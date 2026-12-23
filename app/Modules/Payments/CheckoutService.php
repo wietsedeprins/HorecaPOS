@@ -96,7 +96,7 @@ final class CheckoutService
             $lines = $this->priceSelection($device, $selection);
 
             return $this->insertTicket($device, $staff, $position, $uuid, 'proforma', $businessDate, $lines, 0, [], null, null, null, null);
-        });
+        }, 3);
     }
 
     // ---------------------------------------------------------------- verkoop
@@ -222,7 +222,7 @@ final class CheckoutService
             }
 
             return $ticketId;
-        });
+        }, 3); // deadlock bij veel kassa's tegelijk: opnieuw (alleen database; terugbetalen doet dit niet)
     }
 
     // ---------------------------------------------------------------- terugbetaling
@@ -369,7 +369,7 @@ final class CheckoutService
      * @param callable(array<string, mixed>): int $build
      * @return array<string, mixed>
      */
-    private function issue(array $device, string $uuid, callable $build): array
+    private function issue(array $device, string $uuid, callable $build, int $retries = 0): array
     {
         $org = $device['organization_id'];
         try {
@@ -381,7 +381,7 @@ final class CheckoutService
                 }
 
                 return $build($position);
-            });
+            }, $retries);
         } catch (PDOException $e) {
             if ($e->getCode() !== '23000' || $this->tickets->findByUuid(Uuid::toBinary($uuid)) === null) {
                 throw $e;

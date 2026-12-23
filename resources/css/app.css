@@ -506,6 +506,13 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 .step-btn:disabled { opacity: .4; cursor: not-allowed; }
 .pos-app .qty { min-width: 1.6rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dline-amount, .pos-app .ticket-line .amount { min-width: 4.4rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Sprint 23: automatische waarborgregel en het venster Leeggoed terug */
+.dline-auto .dline-inner { background: var(--color-busy); }
+.dline-auto .dline-name { font-style: italic; }
+.deposit-row { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--color-border); }
+.deposit-name { flex: 1; min-width: 0; }
+.deposit-row .qty { min-width: 2rem; text-align: center; font-weight: 700; }
+.deposit-total { font-weight: 700; margin: .8rem 0 .5rem; }
 .pos-app .ticket-lines { margin: 0; }
 .pos-app .ticket-line { min-height: 2.9rem; color: var(--color-muted); }
 .pos-app .send-head { font-size: .78rem; margin-top: .8rem; min-height: 2.75rem; }
@@ -907,3 +914,8 @@ body.pos-app input, body.pos-app textarea, body.pos-app .receipt { -webkit-user-
 /* Sprint 21B: zonder internet alleen wie hier recent aanmeldde; afroepen aan keuken en bar. */
 .tile.tile-offline-no { opacity: .45; border-style: dashed; }
 .call-out { margin: .25rem 0 .75rem; padding-left: 1.25rem; font-size: 1.15rem; font-weight: 600; line-height: 1.5; }
+
+/* Docker-testomgeving (APP_ENV=staging): oranje rand en label, klikken gaan erdoorheen. */
+html.env-staging::after { content: ""; position: fixed; inset: 0; border: 4px solid #ea580c; pointer-events: none; z-index: 2147483646; }
+.env-banner { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 2147483647; pointer-events: none; background: #ea580c; color: #fff; font: 700 .75rem/1.2 system-ui, sans-serif; letter-spacing: .04em; padding: .2rem .75rem; border-radius: 0 0 .5rem .5rem; white-space: nowrap; }
+@media print { html.env-staging::after, .env-banner { display: none !important; } }

@@ -17,6 +17,7 @@
     <button type="button" class="menu-item" role="menuitem" hidden data-action="availability">🚫 Uitverkocht</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="drawer">💶 Kassalade</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="tickets">🧾 Tickets</button>
+    <button type="button" class="menu-item" role="menuitem" hidden data-action="deposit-return">♻️ Leeggoed terug</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="report">📊 X/Z-rapport</button>
     <button type="button" class="menu-item" role="menuitem" hidden data-action="volunteer">🙋 Vrijwilliger toevoegen</button>
     <div class="menu-rule"></div>
