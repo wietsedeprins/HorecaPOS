@@ -29,6 +29,7 @@ return static function (Router $router): void {
     $bWrite = [ReadSession::class, CsrfMiddleware::class, Backoffice::class];
     $router->get('/api/v1/terminals', [T::class, 'index'], $bRead);
     $router->put('/api/v1/terminals/provider', [T::class, 'saveProvider'], $bWrite);
+    $router->put('/api/v1/terminals/qr-key', [T::class, 'saveQrKey'], $bWrite); // Sprint 26: Mollie voor QR op de kiosk
     $router->post('/api/v1/terminals/test', [T::class, 'test'], $bWrite);
     $router->post('/api/v1/terminals', [T::class, 'pair'], $bWrite);
     $router->put('/api/v1/terminals/assign', [T::class, 'assign'], $bWrite);

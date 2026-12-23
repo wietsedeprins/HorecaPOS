@@ -44,7 +44,8 @@ final class TerminalRepository
     /** @return array<string, mixed>|null */
     public function providerByWebhookHash(string $hash): ?array
     {
-        $row = $this->db->query('SELECT * FROM POS_payment_providers WHERE webhook_token_hash = ? AND is_active = 1', [$hash])->fetch();
+        // Sprint 26: ook een niet-actieve Mollie (alleen voor QR op de kiosk); de dienst beslist.
+        $row = $this->db->query('SELECT * FROM POS_payment_providers WHERE webhook_token_hash = ?', [$hash])->fetch();
 
         return $row === false ? null : self::castProvider($row);
     }
@@ -240,12 +241,12 @@ final class TerminalRepository
     public function recent(int $org, int $locationId, int $limit = 50): array
     {
         $rows = $this->db->query(
-            'SELECT p.*, t.name AS terminal_name, u.display_name AS user_name, k.number AS ticket_number
+            "SELECT p.*, COALESCE(t.name, 'QR-code') AS terminal_name, u.display_name AS user_name, k.number AS ticket_number
                FROM POS_terminal_payments p
-               JOIN POS_payment_terminals t ON t.organization_id = p.organization_id AND t.id = p.terminal_id
+               LEFT JOIN POS_payment_terminals t ON t.organization_id = p.organization_id AND t.id = p.terminal_id
                JOIN POS_users u ON u.organization_id = p.organization_id AND u.id = p.user_id
                LEFT JOIN POS_tickets k ON k.organization_id = p.organization_id AND k.id = p.ticket_id
-              WHERE p.organization_id = ? AND p.location_id = ? ORDER BY p.id DESC LIMIT ' . max(1, min(200, $limit)),
+              WHERE p.organization_id = ? AND p.location_id = ? ORDER BY p.id DESC LIMIT " . max(1, min(200, $limit)),
             [$org, $locationId],
         )->fetchAll();
 

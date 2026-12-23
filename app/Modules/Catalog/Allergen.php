@@ -12,24 +12,24 @@ final class Allergen
 {
     public const LEVELS = ['contains', 'may_contain'];
 
-    /** @return array<string, array{nl: string, fr: string}> */
+    /** @return array<string, array{nl: string, fr: string, en: string}> */
     public static function catalog(): array
     {
         return [
-            'gluten' => ['nl' => 'Gluten', 'fr' => 'Gluten'],
-            'crustaceans' => ['nl' => 'Schaaldieren', 'fr' => 'Crustacés'],
-            'eggs' => ['nl' => 'Eieren', 'fr' => 'Œufs'],
-            'fish' => ['nl' => 'Vis', 'fr' => 'Poisson'],
-            'peanuts' => ['nl' => 'Pinda\'s', 'fr' => 'Arachides'],
-            'soy' => ['nl' => 'Soja', 'fr' => 'Soja'],
-            'milk' => ['nl' => 'Melk', 'fr' => 'Lait'],
-            'nuts' => ['nl' => 'Noten', 'fr' => 'Fruits à coque'],
-            'celery' => ['nl' => 'Selder', 'fr' => 'Céleri'],
-            'mustard' => ['nl' => 'Mosterd', 'fr' => 'Moutarde'],
-            'sesame' => ['nl' => 'Sesamzaad', 'fr' => 'Sésame'],
-            'sulphites' => ['nl' => 'Sulfiet', 'fr' => 'Sulfites'],
-            'lupin' => ['nl' => 'Lupine', 'fr' => 'Lupin'],
-            'molluscs' => ['nl' => 'Weekdieren', 'fr' => 'Mollusques'],
+            'gluten' => ['nl' => 'Gluten', 'fr' => 'Gluten', 'en' => 'Gluten'],
+            'crustaceans' => ['nl' => 'Schaaldieren', 'fr' => 'Crustacés', 'en' => 'Crustaceans'],
+            'eggs' => ['nl' => 'Eieren', 'fr' => 'Œufs', 'en' => 'Eggs'],
+            'fish' => ['nl' => 'Vis', 'fr' => 'Poisson', 'en' => 'Fish'],
+            'peanuts' => ['nl' => 'Pinda\'s', 'fr' => 'Arachides', 'en' => 'Peanuts'],
+            'soy' => ['nl' => 'Soja', 'fr' => 'Soja', 'en' => 'Soy'],
+            'milk' => ['nl' => 'Melk', 'fr' => 'Lait', 'en' => 'Milk'],
+            'nuts' => ['nl' => 'Noten', 'fr' => 'Fruits à coque', 'en' => 'Tree nuts'],
+            'celery' => ['nl' => 'Selder', 'fr' => 'Céleri', 'en' => 'Celery'],
+            'mustard' => ['nl' => 'Mosterd', 'fr' => 'Moutarde', 'en' => 'Mustard'],
+            'sesame' => ['nl' => 'Sesamzaad', 'fr' => 'Sésame', 'en' => 'Sesame'],
+            'sulphites' => ['nl' => 'Sulfiet', 'fr' => 'Sulfites', 'en' => 'Sulphites'],
+            'lupin' => ['nl' => 'Lupine', 'fr' => 'Lupin', 'en' => 'Lupin'],
+            'molluscs' => ['nl' => 'Weekdieren', 'fr' => 'Mollusques', 'en' => 'Molluscs'],
         ];
     }
 

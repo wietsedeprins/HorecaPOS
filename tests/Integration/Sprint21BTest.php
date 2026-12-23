@@ -76,7 +76,10 @@ final class Sprint21BTest extends ApiTestCase
         $waiter = $this->loginAs($pos, 'waiter');
         self::assertSame('2026-11-12T12:00:00Z', $waiter['offline_until'], '24 uur na het aanmelden');
         self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', (string) $waiter['offline_tag']);
-        self::assertStringNotContainsString('4826', (string) $pos->last?->content());
+        // De PIN staat nergens in het antwoord (het CSRF-token is willekeurig hex en kan die cijfers toevallig bevatten).
+        $body = json_decode((string) $pos->last?->content(), true);
+        unset($body['data']['csrf_token']);
+        self::assertStringNotContainsString('4826', (string) json_encode($body));
 
         $manager = $this->loginAs($pos, 'manager');
         self::assertNull($manager['offline_until'], 'Eigenaars en managers niet offline');

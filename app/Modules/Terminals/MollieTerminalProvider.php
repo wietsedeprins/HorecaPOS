@@ -13,7 +13,7 @@ use App\Services\Mollie\MollieException;
  * Mollie-betaling met method=pointofsale en terminalId; annuleren met DELETE zolang isCancelable.
  * $config: api_key, base_url.
  */
-final class MollieTerminalProvider implements TerminalProvider
+final class MollieTerminalProvider implements TerminalProvider, QrProvider
 {
     public function __construct(private MollieClient $mollie)
     {
@@ -64,6 +64,33 @@ final class MollieTerminalProvider implements TerminalProvider
         return ['checkout_id' => $id, 'client_transaction_id' => $id];
     }
 
+    /**
+     * Sprint 26: QR-betaling. Een gewone Mollie-betaling met Bancontact; de QR-code op de kiosk
+     * bevat de betaalpagina (_links.checkout.href). Met de gsm-camera geopend start ze de
+     * Bancontact-app (of Payconiq by Bancontact).
+     */
+    public function startQr(array $config, int $totalCents, string $uuid, string $description, ?string $webhookUrl, string $redirectUrl): array
+    {
+        $body = [
+            'amount' => MollieClient::amount($totalCents),
+            'description' => mb_substr($description, 0, 100),
+            'method' => 'bancontact',
+            'redirectUrl' => $redirectUrl,
+            'metadata' => ['horecapos_uuid' => $uuid],
+        ];
+        if ($webhookUrl !== null) {
+            $body['webhookUrl'] = $webhookUrl;
+        }
+        $p = $this->call($config, 'POST', 'payments', $body, $uuid);
+        $id = isset($p['id']) && is_string($p['id']) ? $p['id'] : '';
+        $url = $p['_links']['checkout']['href'] ?? null;
+        if ($id === '' || !is_string($url) || !str_starts_with($url, 'https://')) {
+            throw new ProviderException('provider_error', 'Mollie gaf geen betaalpagina terug.');
+        }
+
+        return ['checkout_id' => $id, 'url' => $url];
+    }
+
     public function checkoutStatus(array $config, string $externalId, array $payment): array
     {
         $id = $payment['provider_checkout_id'] ?? null;
@@ -82,9 +109,9 @@ final class MollieTerminalProvider implements TerminalProvider
         return [
             'status' => $status,
             'reason' => match ($p['status'] ?? '') {
-                'failed' => 'Kaart geweigerd of betaling mislukt op de terminal.',
-                'expired' => 'Er werd te lang niet betaald op de terminal.',
-                'canceled' => 'Geannuleerd op de terminal.',
+                'failed' => 'Kaart geweigerd of betaling mislukt.',
+                'expired' => 'Er werd te lang niet betaald.',
+                'canceled' => 'Geannuleerd.',
                 default => null,
             },
             'transaction_id' => $status === 'succeeded' ? (string) $id : null,

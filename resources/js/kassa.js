@@ -544,6 +544,106 @@
         return all.filter(function (p) { return p.category_id === state.category; });
     }
 
+    // ---------------------------------------------------------------- menu's (Sprint 26)
+
+    function visibleMenus() {
+        var all = (state.catalog && state.catalog.menus) || [];
+        if (state.searching && state.search.trim()) {
+            var q = fold(state.search.trim());
+            return all.filter(function (m) { return fold(m.name).indexOf(q) !== -1; });
+        }
+        return all.filter(function (m) { return m.category_id === state.category; });
+    }
+
+    function menuPrice(m) { return serviceMode() === 'take_away' ? m.take_away_price_cents : m.price_cents; }
+
+    /**
+     * Menuprijs verdelen over de onderdelen in verhouding tot hun gewone prijs (grootste rest eerst,
+     * bij gelijkheid het eerste onderdeel; alles gratis: alles op het eerste). Zelfde berekening als
+     * app/Modules/Catalog/MenuMath.php: wijzig ze samen. Online rekent de server opnieuw.
+     */
+    function menuAllocate(price, bases) {
+        if (!bases.length) { return []; }
+        var total = bases.reduce(function (s, b) { return s + b; }, 0);
+        if (total <= 0) { return bases.map(function (b, i) { return i === 0 ? price : 0; }); }
+        var parts = bases.map(function (b) { return Math.floor(price * b / total); });
+        var rest = bases.map(function (b, i) { return { i: i, r: (price * b) % total }; }).sort(function (a, b) { return b.r - a.r || a.i - b.i; });
+        var left = price - parts.reduce(function (s, p) { return s + p; }, 0);
+        for (var k = 0; k < left; k++) { parts[rest[k % rest.length].i]++; }
+        return parts;
+    }
+
+    /** Kies per onderdeel één product (en daarna eventueel de extra's van dat product). */
+    function pickMenu(m) {
+        var radios = [];
+        openModal((/menu/i.test(m.name) ? '' : 'Menu ') + m.name + ' · ' + api.euro(menuPrice(m)), function (body) {
+            m.slots.forEach(function (s) {
+                var box = el('fieldset', null, 'modifier-group');
+                box.appendChild(el('legend', s.name));
+                var opts = s.options.filter(function (o) { return o.is_available; });
+                opts.forEach(function (o) {
+                    var hit = findVariantInCatalog(o.variant_id);
+                    if (!hit) { return; }
+                    var i = document.createElement('input');
+                    i.type = 'radio';
+                    i.name = 'slot' + s.id;
+                    i.value = o.variant_id;
+                    i.checked = opts.length === 1;
+                    radios.push({ input: i, slot: s, option: o, product: hit.product, variant: hit.variant });
+                    var l = el('label', ' ' + hit.product.button_label + (hit.variant.name ? ' ' + hit.variant.name : '') + (o.extra_cents ? ' (+' + api.euro(o.extra_cents) + ')' : ''), 'inline choice');
+                    l.insertBefore(i, l.firstChild);
+                    box.appendChild(l);
+                });
+                body.appendChild(box);
+            });
+        }, function () {
+            var picks = [];
+            for (var si = 0; si < m.slots.length; si++) {
+                var chosen = radios.filter(function (r) { return r.slot === m.slots[si] && r.input.checked; })[0];
+                if (!chosen) { modalError('Kies een product bij "' + m.slots[si].name + '".'); return false; }
+                picks.push(chosen);
+            }
+            // Daarna de extra's per onderdeel (bv. bakwijze), één voor één.
+            var parts = [];
+            var next = function (k) {
+                if (k >= picks.length) { addMenuDraft(m, parts); return; }
+                var pk = picks[k];
+                askModifiers(pk.product, pk.variant, 'Menu ' + m.name + ' · ' + pk.product.button_label, function (mods) {
+                    parts.push({ slot_id: pk.slot.id, product_id: pk.product.id, variant_id: pk.variant.id, modifiers: mods, extra_cents: pk.option.extra_cents,
+                        base_cents: priceOf(pk.variant), label: pk.product.button_label + (pk.variant.name ? ' ' + pk.variant.name : ''), deposit: pk.variant.deposit || null });
+                    next(k + 1);
+                });
+            };
+            closeModal();
+            next(0);
+            return false;
+        }, 'Verder');
+    }
+
+    function addMenuDraft(m, parts) {
+        var course = $('[data-bind="course"]').value;
+        var mods = parts.reduce(function (s, p) { return s + p.extra_cents + p.modifiers.reduce(function (a, x) { return a + x.price_delta_cents; }, 0); }, 0);
+        state.order.draft.push({
+            key: 'menu|' + api.uuid(), menu: m, group: api.uuid(), parts: parts, product_id: null, variant_id: null, quantity: 1, modifiers: [], note: '',
+            course: course ? parseInt(course, 10) : null, label: (/menu/i.test(m.name) ? '' : 'Menu ') + m.name, area: '', unit_cents: menuPrice(m) + mods, deposit: null
+        });
+        state.order.batch = null;
+        draftChanged();
+    }
+
+    /** Regels die naar de server gaan voor één menu in het mandje. */
+    function menuLines(d) {
+        var alloc = menuAllocate(menuPrice(d.menu), d.parts.map(function (p) { return p.base_cents; }));
+        return d.parts.map(function (p, i) {
+            return {
+                uuid: p.uuid, variant_id: p.variant_id, quantity: d.quantity, modifier_ids: p.modifiers.map(function (m) { return m.id; }),
+                note: i === 0 ? (d.note || null) : null, course: d.course,
+                charged_unit_cents: alloc[i] + p.extra_cents + p.modifiers.reduce(function (s, m) { return s + m.price_delta_cents; }, 0),
+                menu: { group: d.group, menu_id: d.menu.id, slot_id: p.slot_id }
+            };
+        });
+    }
+
     function draftCount(productId) {
         return state.order.draft.filter(function (d) { return d.product_id === productId; }).reduce(function (s, d) { return s + d.quantity; }, 0);
     }
@@ -569,7 +669,17 @@
             cats.appendChild(t);
         });
         var list = visibleProducts();
-        if (!list.length) {
+        // Sprint 26: menu's met een eigen prijs, als tegel vóór de producten van hun categorie.
+        visibleMenus().forEach(function (m) {
+            var mb = button('', 'ptile ptile-menu' + (m.is_available ? '' : ' soldout'), function () { pickMenu(m); });
+            var mc = categoryById(m.category_id);
+            if (mc && mc.color) { mb.style.setProperty('--c', mc.color); }
+            mb.appendChild(el('span', '★ ' + m.name, 'ptile-name'));
+            mb.appendChild(el('span', m.is_available ? api.euro(menuPrice(m)) : 'uitverkocht', 'ptile-price'));
+            mb.disabled = !m.is_available;
+            products.appendChild(mb);
+        });
+        if (!list.length && !visibleMenus().length) {
             products.appendChild(el('p', searchingText ? 'Geen product gevonden voor "' + state.search.trim() + '".' : 'Geen producten in deze categorie.', 'muted'));
         }
         list.forEach(function (p) {
@@ -648,10 +758,14 @@
     }
 
     function pickModifiers(p, v) {
+        askModifiers(p, v, p.name + (v.name ? ' · ' + v.name : ''), function (mods) { addDraft(p, v, mods); });
+    }
+
+    function askModifiers(p, v, title, done) {
         var groups = p.modifier_group_ids.map(groupById).filter(Boolean);
-        if (!groups.length) { addDraft(p, v, []); return; }
+        if (!groups.length) { done([]); return; }
         var inputs = [];
-        openModal(p.name + (v.name ? ' · ' + v.name : ''), function (body) {
+        openModal(title, function (body) {
             groups.forEach(function (g) {
                 var box = el('fieldset', null, 'modifier-group');
                 box.appendChild(el('legend', (g.prompt || g.name) + (g.min_select > 0 ? ' (verplicht)' : '') + (g.max_select > 1 ? ' — max. ' + g.max_select : '')));
@@ -676,8 +790,10 @@
                     return false;
                 }
             }
-            addDraft(p, v, inputs.filter(function (x) { return x.input.checked; }).map(function (x) { return x.modifier; }));
-            return true;
+            var mods = inputs.filter(function (x) { return x.input.checked; }).map(function (x) { return x.modifier; });
+            closeModal();
+            done(mods);
+            return false;
         }, 'Toevoegen');
     }
 
@@ -727,11 +843,15 @@
         if (!o) { return; }
         var need = {};
         var order = [];
-        o.draft.forEach(function (d) {
-            if (d.auto || !d.deposit) { return; }
-            var id = d.deposit.variant_id;
+        var add = function (dep, qty) {
+            var id = dep.variant_id;
             if (!(id in need)) { need[id] = 0; order.push(id); }
-            need[id] += d.quantity * (d.deposit.quantity || 1);
+            need[id] += qty * (dep.quantity || 1);
+        };
+        o.draft.forEach(function (d) {
+            if (d.auto) { return; }
+            if (d.parts) { d.parts.forEach(function (p) { if (p.deposit) { add(p.deposit, d.quantity); } }); return; }
+            if (d.deposit) { add(d.deposit, d.quantity); }
         });
         var old = {};
         o.draft = o.draft.filter(function (d) {
@@ -864,6 +984,9 @@
         var inner = el('div', null, 'dline-inner');
         var name = el('span', d.label, 'dline-name');
         var extra = [];
+        if (d.parts) {
+            extra.push(d.parts.map(function (p) { return p.label + (p.modifiers.length ? ' (' + p.modifiers.map(function (m) { return m.name; }).join(', ') + ')' : ''); }).join(' + '));
+        }
         if (d.modifiers.length) { extra.push(d.modifiers.map(function (m) { return m.name; }).join(', ')); }
         if (d.course) { extra.push('gang ' + d.course); }
         if (d.note) { extra.push('“' + d.note + '”'); }
@@ -934,7 +1057,7 @@
                 }
                 sent.appendChild(head);
                 s.lines.forEach(function (l) {
-                    var text = l.quantity + ' × ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '')
+                    var text = (l.menu ? '[' + l.menu.name + '] ' : '') + l.quantity + ' × ' + l.product_name + (l.variant_name ? ' ' + l.variant_name : '')
                         + (l.modifiers.length ? ' (' + l.modifiers.map(function (m) { return m.name; }).join(', ') + ')' : '')
                         + (l.note ? ' — ' + l.note : '');
                     var li = el('li', null, 'ticket-line' + (l.voided_at ? ' voided' : ''));
@@ -1062,14 +1185,17 @@
         // afrekening de regel terugvindt; charged_unit_cents = de prijs die de kassa toonde.
         if (!o.batch) {
             o.batch = api.uuid();
-            o.draft.forEach(function (d) { d.uuid = api.uuid(); });
+            o.draft.forEach(function (d) {
+                d.uuid = api.uuid();
+                (d.parts || []).forEach(function (p) { p.uuid = api.uuid(); });
+            });
         }
-        var payload = {
-            batch_uuid: o.batch,
-            lines: o.draft.map(function (d) {
-                return { uuid: d.uuid, variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course, charged_unit_cents: d.unit_cents };
-            })
-        };
+        var lines = [];
+        o.draft.forEach(function (d) {
+            if (d.parts) { lines = lines.concat(menuLines(d)); return; } // Sprint 26: menu = één regel per onderdeel
+            lines.push({ uuid: d.uuid, variant_id: d.variant_id, quantity: d.quantity, modifier_ids: d.modifiers.map(function (m) { return m.id; }), note: d.note || null, course: d.course, charged_unit_cents: d.unit_cents });
+        });
+        var payload = { batch_uuid: o.batch, lines: lines };
         if (!o.view) {
             payload.order = { order_type: o.meta.order_type, table_id: o.meta.table_id || null, is_member: !!o.member };
             if (o.memberObj) { payload.order.member_id = o.memberObj.id; }
@@ -1132,7 +1258,9 @@
     }
 
     function voidLine(line) {
-        var reason = window.prompt('Reden van annuleren (' + line.quantity + '× ' + line.product_name + '):', 'Verkeerd getikt');
+        // Sprint 26: een menu wordt in zijn geheel geannuleerd (alle onderdelen).
+        var what = line.menu ? 'het hele menu ' + line.menu.name : line.quantity + '× ' + line.product_name;
+        var reason = window.prompt('Reden van annuleren (' + what + '):', 'Verkeerd getikt');
         if (!reason || reason.trim().length < 3) { return; }
         withApproval('Regel annuleren', '/api/v1/pos/lines/' + line.id + '/void', { reason: reason.trim() }, function (view) {
             state.order.view = view;

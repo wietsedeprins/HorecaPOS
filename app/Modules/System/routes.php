@@ -27,6 +27,7 @@ return static function (Router $router): void {
     $router->get('/kassa-sw', [PagesController::class, 'serviceWorker']); // Sprint 21A (zonder .js: werkt ook op servers die .js-adressen niet doorgeven)
     $router->get('/kds', [PagesController::class, 'kds']);
     $router->get('/kiosk', [PagesController::class, 'kiosk']); // Sprint 25
+    $router->get('/betaald', [PagesController::class, 'betaald']); // Sprint 26: na de QR-betaling op de gsm
     // Sprint 14: bestellen via de QR-code op de tafel (gast, geen account).
     $router->get('/t/{token:[A-Za-z0-9_-]+}', [PagesController::class, 'gast']);
     $router->get('/qr-kaarten', [PagesController::class, 'qrKaarten']);

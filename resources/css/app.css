@@ -972,3 +972,18 @@ html.env-staging::after { content: ""; position: fixed; inset: 0; border: 4px so
 .kiosk-choice.active { border-color: var(--color-primary); background: var(--color-ok-bg); font-weight: 700; }
 .kiosk-group-title { font-size: 1em; margin: .8em 0 0; }
 .kiosk-qty { display: flex; align-items: center; justify-content: center; gap: 1em; margin: 1em 0; font-size: 1.3em; font-weight: 700; }
+.paid-page { text-align: center; padding-top: 3rem; }
+.paid-page h1 { font-size: 3.5rem; color: var(--color-primary); margin: 0 0 1rem; }
+.paid-page p { margin: 0 0 1rem; }
+/* ---------------------------------------------------------------- Sprint 26: talen, QR, menu's, suggesties */
+.kiosk-langs { display: flex; gap: 1em; justify-content: center; flex-wrap: wrap; margin-top: 3vh; }
+.kiosk-lang { border: 2px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); border-radius: 999px; font: inherit; padding: .5em 1.2em; cursor: pointer; }
+.kiosk-lang.active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); font-weight: 700; }
+.kiosk-pay-choice { gap: 1em; flex-wrap: wrap; }
+.kiosk-qr { width: min(60vw, 520px); height: auto; aspect-ratio: 1; image-rendering: pixelated; background: #fff; padding: 1em; border-radius: 18px; }
+.kiosk-menu-tile { border: 3px solid var(--color-primary); }
+.kiosk-menu-mods { margin: 0 0 .6em 1em; padding-left: .8em; border-left: 3px solid var(--color-border); }
+.kiosk-suggest .kiosk-choice { font-size: 1.1em; }
+.ptile-menu { background: var(--color-ok-bg); }
+.menu-slot { border: 1px solid var(--color-border); border-radius: 10px; padding: .6rem .8rem; margin: 0 0 .8rem; }
+.menu-slot legend { font-weight: 700; padding: 0 .3rem; }

@@ -417,6 +417,11 @@
         return null;
     }
 
+    function menuName(id) {
+        var m = ((mem.catalog && mem.catalog.menus) || []).filter(function (x) { return x.id === id; })[0];
+        return m ? m.name : 'Menu';
+    }
+
     function findModifier(id) {
         var groups = (mem.catalog && mem.catalog.modifier_groups) || [];
         for (var i = 0; i < groups.length; i++) {
@@ -492,7 +497,8 @@
                 quantity: pl.quantity, unit_price_cents: pl.charged_unit_cents - modSum, modifiers_price_cents: modSum,
                 line_total_cents: pl.charged_unit_cents * pl.quantity,
                 tax_label: takeAway ? found.product.tax_label_take_away : found.product.tax_label_eat_in,
-                note: pl.note || null, modifiers: mods, voided_at: null, paid_quantity: 0, offline: true
+                note: pl.note || null, modifiers: mods, voided_at: null, paid_quantity: 0, offline: true,
+                menu: pl.menu ? { id: pl.menu.menu_id, group: pl.menu.group, name: menuName(pl.menu.menu_id) } : null // Sprint 26
             };
             lines.push(line);
             var key = (found.product.production_area_id || 0) + '|' + (pl.course || 0);
@@ -512,7 +518,9 @@
         mem.queue.push({
             type: 'send', id: payload.batch_uuid, order_uuid: uuid, order: opMeta,
             lines: payload.lines.map(function (l) {
-                return { uuid: l.uuid, variant_id: l.variant_id, quantity: l.quantity, modifier_ids: l.modifier_ids || [], note: l.note || null, course: l.course || null, charged_unit_cents: l.charged_unit_cents };
+                var q = { uuid: l.uuid, variant_id: l.variant_id, quantity: l.quantity, modifier_ids: l.modifier_ids || [], note: l.note || null, course: l.course || null, charged_unit_cents: l.charged_unit_cents };
+                if (l.menu) { q.menu = l.menu; } // Sprint 26: onderdeel van een menu (de server controleert bij het doorsturen)
+                return q;
             }),
             occurred_at: new Date().toISOString(), user_id: staff.id, offline_ref: null, offline_login: !!staff.offline_login
         });

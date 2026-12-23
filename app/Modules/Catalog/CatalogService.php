@@ -570,6 +570,9 @@ final class CatalogService
         $this->requireExists($ctx->organizationId, $kind, $id);
         try {
             $this->catalog->hardDelete($ctx->organizationId, $kind, $id);
+            // Sprint 26: vertalingen gaan mee weg (die van varianten en extra's blijven ongebruikt staan).
+            $this->db->query('DELETE FROM POS_translations WHERE organization_id = ? AND entity = ? AND entity_id = ?',
+                [$ctx->organizationId, ['product' => 'product', 'category' => 'category', 'modifier-group' => 'modifier_group'][$kind] ?? $kind, $id]);
             $this->catalog->bumpVersion($ctx->organizationId);
             $this->audit->record($ctx->organizationId, 'catalog.' . $kind . '.deleted', null, $ctx->userId, null, $kind, $id);
 

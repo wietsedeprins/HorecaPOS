@@ -12,7 +12,7 @@ namespace App\Core;
 final class AssetBundles
 {
     public const BUNDLES = [
-        'beheer.bundle.js' => ['api.js', 'catalogus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js',
+        'beheer.bundle.js' => ['api.js', 'catalogus.js', 'catalogus-menus.js', 'zaalplan.js', 'receipt.js', 'rapporten.js', 'printers.js', 'terminals.js', 'analytics.js',
             'activity.js', 'offline-beheer.js', 'stock.js', 'leeggoed.js', 'jaaroverzicht.js', 'start.js', 'instellingen.js', 'qrbeheer.js', 'club.js', 'members.js', 'billing.js', 'hardware.js', 'vestigingen.js', 'beheer.js'],
     ];
 

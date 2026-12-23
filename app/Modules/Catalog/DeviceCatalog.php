@@ -25,6 +25,7 @@ final class DeviceCatalog
         private ClubRepository $club,
         private Database $db,
         private \App\Modules\Organization\Features $features,
+        private MenuService $menus,
     ) {
     }
 
@@ -160,6 +161,8 @@ final class DeviceCatalog
             'categories' => array_map(static fn (array $c): array => ['id' => $c['id'], 'parent_id' => $c['parent_id'], 'name' => $c['name'], 'color' => $c['color']], $categories),
             'products' => $products,
             'modifier_groups' => array_values($groups),
+            // Sprint 26: menu's met een eigen prijs.
+            'menus' => $this->menus->forDevice($organizationId, $products, $visibleCategoryIds),
             'allergens' => Allergen::catalog(),
             'event' => $event,
             'token_value_cents' => $this->club->tokenValue($organizationId, $locationId),

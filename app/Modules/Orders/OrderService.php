@@ -43,6 +43,7 @@ final class OrderService
         private \App\Modules\Stock\StockService $stock,
         private ClubRepository $club,
         private \App\Modules\Members\MemberService $members,
+        private \App\Modules\Catalog\MenuService $menus,
     ) {
     }
 
@@ -273,6 +274,8 @@ final class OrderService
             // regel terugvindt) en offline de prijs zoals aangerekend (online genegeerd: de server rekent).
             $lineUuid = $in->string('uuid', $offline !== null, 36);
             $charged = $offline !== null ? $in->int('charged_unit_cents', true, 0, 10_000_000) : null;
+            // Sprint 26: onderdeel van een menu {group (uuid), menu_id, slot_id}; prijs volgt hieronder.
+            $menuRef = is_array($raw) && is_array($raw['menu'] ?? null) ? $raw['menu'] : null;
             try {
                 $in->validate();
             } catch (ValidationException $e) {
@@ -357,7 +360,10 @@ final class OrderService
             $modifiersPrice = array_sum(array_column($chosen, 'price_delta_cents'));
             if ($charged !== null && $charged !== $price + $modifiersPrice) {
                 // Sprint 21A: de klant betaalde de prijs van toen; het verschil is een markering.
-                $offline?->flag('price_changed', ['product' => $label, 'charged_cents' => $charged, 'current_cents' => $price + $modifiersPrice]);
+                // (Een menuonderdeel heeft een eigen prijs: dat vergelijkt applyMenus per menu.)
+                if ($menuRef === null) {
+                    $offline?->flag('price_changed', ['product' => $label, 'charged_cents' => $charged, 'current_cents' => $price + $modifiersPrice]);
+                }
                 if ($charged >= $modifiersPrice) {
                     $price = $charged - $modifiersPrice;
                 } else {
@@ -389,13 +395,105 @@ final class OrderService
                 'token_count' => !$prepaid && !$deposit && $v['token_count'] !== null ? (int) $v['token_count'] : null,
                 'is_prepaid' => $prepaid,
                 'is_deposit' => $deposit,
+                '_menu' => $menuRef !== null ? ['index' => $i] + $menuRef : null,
+                '_charged' => $charged !== null,
             ];
         }
         if ($errors !== []) {
             throw new ValidationException($errors);
         }
+        $out = $this->applyMenus($device['organization_id'], $serviceMode, $out, $offline);
 
-        return $out;
+        return array_map(static function (array $l): array {
+            unset($l['_menu'], $l['_charged']);
+
+            return $l;
+        }, $out);
+    }
+
+    /**
+     * Sprint 26: regels van eenzelfde verkocht menu nakijken en de menuprijs over de onderdelen
+     * verdelen (in verhouding tot hun gewone prijs; meerprijzen van een keuze en extra's komen
+     * erbovenop). Zonder internet blijft de prijs zoals de kassa ze toen rekende (markering bij
+     * een verschil), zoals bij gewone regels.
+     *
+     * @param list<array<string, mixed>> $lines
+     * @return list<array<string, mixed>>
+     */
+    private function applyMenus(int $org, string $serviceMode, array $lines, ?OfflineContext $offline): array
+    {
+        $groups = [];
+        foreach ($lines as $k => $l) {
+            if ($l['_menu'] !== null) {
+                $groups[(string) ($l['_menu']['group'] ?? '')][] = $k;
+            }
+        }
+        $errors = [];
+        foreach ($groups as $group => $keys) {
+            $first = $lines[$keys[0]]['_menu'];
+            $menuId = is_int($first['menu_id'] ?? null) ? $first['menu_id'] : 0;
+            $menu = $menuId > 0 ? $this->menus->forSale($org, $menuId) : null;
+            $problem = match (true) {
+                !Uuid::isValid($group) => 'Ongeldig menu.',
+                $menu === null => 'Dit menu is niet (meer) te koop.',
+                default => null,
+            };
+            $seen = [];
+            $quantity = $lines[$keys[0]]['quantity'];
+            foreach ($keys as $k) {
+                if ($problem !== null) {
+                    break;
+                }
+                $ref = $lines[$k]['_menu'];
+                $slotId = is_int($ref['slot_id'] ?? null) ? $ref['slot_id'] : 0;
+                $problem = match (true) {
+                    ($ref['menu_id'] ?? null) !== $menuId => 'Ongeldig menu.',
+                    $lines[$k]['quantity'] !== $quantity => 'Alle onderdelen van een menu hebben hetzelfde aantal.',
+                    !isset($menu['slots'][$slotId]) || isset($seen[$slotId]) => 'Kies precies één product per onderdeel van het menu.',
+                    !array_key_exists($lines[$k]['variant_id'], $menu['slots'][$slotId]) => sprintf('"%s" hoort niet bij menu "%s".', $lines[$k]['product_name'], $menu['name']),
+                    $lines[$k]['is_deposit'] || $lines[$k]['is_prepaid'] => 'Ongeldig onderdeel van een menu.',
+                    default => null,
+                };
+                $seen[$slotId] = true;
+            }
+            if ($problem === null && count($seen) !== count($menu['slots'])) {
+                $problem = sprintf('Kies een product voor elk onderdeel van menu "%s".', $menu['name']);
+            }
+            if ($problem !== null) {
+                if ($offline === null) {
+                    $errors['lines.' . $lines[$keys[0]]['_menu']['index'] . '.menu'] = $problem;
+                    continue;
+                }
+                // Zonder internet verkocht is verkocht: gewone regels aan de prijs van toen, met een markering.
+                $offline->flag('unavailable', ['product' => 'menu', 'reason' => $problem]);
+                continue;
+            }
+            $price = $serviceMode === 'take_away' && $menu['take_away_price_cents'] !== null ? $menu['take_away_price_cents'] : $menu['price_cents'];
+            $parts = \App\Modules\Catalog\MenuMath::allocate($price, array_map(static fn (int $k): int => $lines[$k]['unit_price_cents'], $keys));
+            foreach ($keys as $n => $k) {
+                $extra = $menu['slots'][$lines[$k]['_menu']['slot_id']][$lines[$k]['variant_id']];
+                if (!$lines[$k]['_charged']) {
+                    $lines[$k]['unit_price_cents'] = $parts[$n] + $extra;
+                }
+                $lines[$k]['price_source'] = 'menu';
+                $lines[$k]['token_count'] = null; // een menu betaal je niet met vakjes
+                $lines[$k]['menu_id'] = $menu['id'];
+                $lines[$k]['menu_group'] = strtolower($group);
+                $lines[$k]['menu_name'] = $menu['name'];
+            }
+            if ($offline !== null) {
+                $charged = array_sum(array_map(static fn (int $k): int => $lines[$k]['unit_price_cents'], $keys));
+                $expected = $price + array_sum(array_map(static fn (int $k): int => $menu['slots'][$lines[$k]['_menu']['slot_id']][$lines[$k]['variant_id']], $keys));
+                if ($charged !== $expected) {
+                    $offline->flag('price_changed', ['product' => 'Menu ' . $menu['name'], 'charged_cents' => $charged, 'current_cents' => $expected]);
+                }
+            }
+        }
+        if ($errors !== []) {
+            throw new ValidationException($errors);
+        }
+
+        return $lines;
     }
 
     /** @param array{id: int, organization_id: int, order_id: int} $batch @return array<string, mixed> */
@@ -437,19 +535,26 @@ final class OrderService
 
         $this->db->transaction(function () use ($org, $device, $staff, $line, $lineId, $reason, $approverId): void {
             $this->orders->findOrder($org, (int) $line['order_id'], true); // vergrendelt t.o.v. gelijktijdig afrekenen
-            if (($this->orders->paidQuantities($org, [$lineId])[$lineId] ?? 0) > 0) {
-                throw HttpException::conflict('line_paid', 'Deze regel is al (deels) afgerekend en kan niet meer geannuleerd worden.');
+            // Sprint 26: een menu annuleer je in zijn geheel (de menuprijs is over de onderdelen verdeeld).
+            $targets = $line['menu_group'] !== null ? $this->orders->menuGroupLines($org, (int) $line['order_id'], (string) $line['menu_group']) : [$line];
+            $ids = array_map(static fn (array $l): int => (int) $l['id'], $targets);
+            if (array_sum($this->orders->paidQuantities($org, $ids)) > 0) {
+                throw HttpException::conflict('line_paid', $line['menu_group'] !== null
+                    ? 'Een deel van dit menu is al afgerekend; het menu kan niet meer geannuleerd worden.'
+                    : 'Deze regel is al (deels) afgerekend en kan niet meer geannuleerd worden.');
             }
-            if (!$this->orders->voidLine($org, $lineId, $staff['id'], $approverId, $reason)) {
-                throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
+            foreach ($targets as $t) {
+                if (!$this->orders->voidLine($org, (int) $t['id'], $staff['id'], $approverId, $reason)) {
+                    throw HttpException::conflict('already_voided', 'Deze regel is al geannuleerd.');
+                }
+                $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $t['send_id'], (int) $t['id'], $staff['id'], $device['id'], ['reason' => $reason]);
             }
-            $this->orders->event($org, $device['location_id'], 'line.voided', (int) $line['order_id'], (int) $line['send_id'], $lineId, $staff['id'], $device['id'], ['reason' => $reason]);
-            $this->stock->restore($org, $device['location_id'], [$lineId], $staff['id'], $device['id']);
-            $this->printing->voids($org, $device['location_id'], [$lineId], $reason, $staff['display_name'] ?? null, $staff['id']);
+            $this->stock->restore($org, $device['location_id'], $ids, $staff['id'], $device['id']);
+            $this->printing->voids($org, $device['location_id'], $ids, $reason, $staff['display_name'] ?? null, $staff['id']);
             $this->audit->record($org, 'order.line.voided', $device['location_id'], $staff['id'], $device['id'], 'order_line', $lineId, [
-                'product' => trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')), 'quantity' => (int) $line['quantity'],
-                'reason' => $reason, 'approved_by' => $approverId,
-            ]);
+                'product' => $line['menu_group'] !== null ? 'Menu ' . $line['menu_name'] : trim($line['product_name'] . ' ' . ($line['variant_name'] ?? '')),
+                'quantity' => (int) $line['quantity'], 'reason' => $reason, 'approved_by' => $approverId,
+            ] + ($line['menu_group'] !== null ? ['lines' => $ids] : []));
         });
 
         return $this->orders->orderView($org, (int) $line['order_id']);

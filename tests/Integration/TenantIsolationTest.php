@@ -38,6 +38,7 @@ final class TenantIsolationTest extends ApiTestCase
         'guest-orders' => 'POS_guest_orders', 'points' => 'POS_qr_points', 'kiosk/img' => 'POS_products',
         'hardware/orders' => 'POS_hw_orders', 'hardware/rentals' => 'POS_hw_rentals',
         'organization/locations' => 'POS_locations', 'offline-issues' => 'POS_offline_issues', 'suppliers' => 'POS_suppliers',
+        'menus' => 'POS_menus',
     ];
 
     /** @var array<string, int|string> */
@@ -104,6 +105,13 @@ final class TenantIsolationTest extends ApiTestCase
             VALUES (?, ?, ?, 'pay', 'flagged', 'late', '2026-11-11 11:00:00', '2026-11-11 11:00:00')", [$org, $o['location'], Uuid::toBinary(Uuid::v7())]);
         // Sprint 23: een leverancier van Alfa (B mag hem niet wijzigen).
         $this->db->query("INSERT INTO POS_suppliers (organization_id, name, created_at) VALUES (?, 'Drankenhandel Alfa', '2026-11-11 11:00:00')", [$org]);
+        // Sprint 26: een menu van Alfa (B mag het niet lezen, wijzigen of verwijderen), met vertaling en suggestie.
+        $cat = (int) $this->db->query('SELECT MAX(id) FROM POS_categories WHERE organization_id = ?', [$org])->fetchColumn();
+        $this->db->query("INSERT INTO POS_menus (organization_id, category_id, name, price_cents) VALUES (?, ?, 'Menu Alfa', 1000)", [$org, $cat]);
+        $menuId = (int) $this->db->pdo()->lastInsertId();
+        $this->db->query("INSERT INTO POS_menu_slots (organization_id, menu_id, name, position) VALUES (?, ?, 'Hoofd', 0)", [$org, $menuId]);
+        $this->db->query('INSERT INTO POS_menu_slot_options (organization_id, slot_id, variant_id) VALUES (?, LAST_INSERT_ID(), ?)', [$org, $variant]);
+        $this->db->query("INSERT INTO POS_translations (organization_id, entity, entity_id, field, language, text) VALUES (?, 'menu', ?, 'name', 'fr', 'Menu Alpha')", [$org, $menuId]);
         $this->a = ['org' => $org, 'location' => $o['location'], 'uuid' => $open, 'variant' => $variant, 'table' => $table];
         foreach (array_unique(self::ID_TABLES) as $t) {
             $id = $this->db->query("SELECT MAX(id) FROM $t WHERE organization_id = ?", [$org])->fetchColumn();

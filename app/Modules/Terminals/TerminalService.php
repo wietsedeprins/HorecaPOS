@@ -55,8 +55,15 @@ final class TerminalService
     {
         $p = $this->repo->activeProvider($org);
         $terminals = $this->repo->terminals($org, $locationId);
+        $mollie = $this->repo->providerByType($org, 'mollie');
 
         return [
+            // Sprint 26: QR-betaling op de kiosk (Mollie, ook naast SumUp; de oefenterminal oefent mee).
+            'qr' => [
+                'available' => $this->qrProvider($org) !== null,
+                'mollie_key_set' => $mollie !== null && $mollie['api_key_encrypted'] !== null,
+                'simulator' => $p !== null && $p['provider'] === 'simulator',
+            ],
             'provider' => $p === null ? null : [
                 'type' => $p['provider'],
                 'merchant_code' => $p['merchant_code'],
@@ -133,6 +140,46 @@ final class TerminalService
         $this->audit->record($org, 'terminal.provider_saved', null, $userId, null, 'payment_provider', null, [
             'type' => $type, 'merchant_code' => $fields['merchant_code'] ?? null, 'api_key_changed' => isset($fields['api_key_encrypted']),
         ]);
+    }
+
+    /**
+     * Sprint 26: Mollie-sleutel voor de QR-betaling op de kiosk, zonder de actieve aanbieder van de
+     * terminals te wijzigen (bv. SumUp-terminal + Mollie voor QR). Is Mollie al de aanbieder, dan is
+     * het dezelfde sleutel.
+     */
+    public function saveQrKey(int $org, int $userId, array $data): void
+    {
+        $in = new Input($data);
+        $apiKey = $in->secret('api_key', true, 200);
+        $in->validate();
+        $apiKey = trim((string) $apiKey);
+        if (!preg_match('/^(test|live)_[A-Za-z0-9]{20,}$/', $apiKey)) {
+            throw ValidationException::field('api_key', 'Een Mollie-sleutel begint met test_ of live_ (Mollie → Ontwikkelaars → API-sleutels).');
+        }
+        $encrypted = $this->secrets->encrypt($apiKey, self::PURPOSE_MOLLIE);
+        $this->db->transaction(function () use ($org, $encrypted): void {
+            $existing = $this->repo->providerByType($org, 'mollie');
+            if ($existing !== null) {
+                $this->repo->updateProvider($org, $existing['id'], ['api_key_encrypted' => $encrypted]);
+
+                return;
+            }
+            $token = (new TokenGenerator())->token();
+            $active = $this->repo->activeProvider($org);
+            $this->repo->insertProvider($org, 'mollie', [
+                'api_key_encrypted' => $encrypted,
+                'webhook_token_hash' => hash('sha256', $token),
+                'webhook_token_encrypted' => $this->secrets->encrypt($token, self::PURPOSE_WEBHOOK),
+                'is_active' => $active === null ? 1 : 0,
+            ]);
+        });
+        $this->audit->record($org, 'terminal.qr_key_saved', null, $userId, null, 'payment_provider', null, ['api_key_changed' => true]);
+    }
+
+    /** Kan deze organisatie met een QR-code laten betalen? (Mollie-sleutel, of de oefenterminal) */
+    public function qrAvailable(int $org): bool
+    {
+        return $this->qrProvider($org) !== null;
     }
 
     /** @return array{readers: int, available: list<array{external_id: string, name: string, status: string}>} test de verbinding en werkt de koppelstatus bij */
@@ -345,6 +392,57 @@ final class TerminalService
         return $this->paymentView((array) $this->repo->payment($org, $id));
     }
 
+    /**
+     * Sprint 26: betaling met een QR-code op het scherm (kiosk), zonder terminal. Idempotent op uuid.
+     *
+     * @param array<string, mixed> $data uuid, amount_cents, description?
+     * @return array<string, mixed> betaling met qr_url (de inhoud van de QR-code)
+     */
+    public function startQr(array $device, array $staff, array $data): array
+    {
+        if (!in_array(Permission::PAYMENTS_TAKE, $staff['permissions'], true)) {
+            throw HttpException::forbidden('Je hebt geen recht om af te rekenen.');
+        }
+        $in = new Input($data);
+        $uuid = (string) $in->string('uuid', true, 36);
+        $amount = (int) $in->int('amount_cents', true, 1, self::MAX_CENTS);
+        $description = $in->string('description', false, 80);
+        $in->validate();
+        if (!Uuid::isValid($uuid)) {
+            throw ValidationException::field('uuid', 'Ongeldige UUID.');
+        }
+        $org = $device['organization_id'];
+        $existing = $this->repo->paymentByUuid(Uuid::toBinary($uuid));
+        if ($existing !== null) {
+            if ($existing['organization_id'] !== $org || $existing['device_id'] !== $device['id'] || $existing['channel'] !== 'qr') {
+                throw HttpException::conflict('uuid_in_use', 'Deze betaling hoort bij een ander toestel.');
+            }
+
+            return $this->paymentView($this->refresh($existing, false));
+        }
+        $qr = $this->qrProvider($org);
+        if ($qr === null) {
+            throw HttpException::conflict('qr_not_configured', 'Betalen met een QR-code is niet ingesteld (Beheer → Toestellen → Betaalterminal → QR-betaling).');
+        }
+        [$provider, $impl, $config] = $qr;
+        $id = $this->repo->insertPayment([
+            'uuid' => Uuid::toBinary($uuid), 'organization_id' => $org, 'location_id' => $device['location_id'], 'terminal_id' => null,
+            'device_id' => $device['id'], 'user_id' => $staff['id'], 'kind' => 'sale', 'channel' => 'qr', 'provider' => $provider['provider'],
+            'amount_cents' => $amount, 'tip_cents' => 0, 'status' => 'pending', 'created_at' => $this->now(),
+        ]);
+        try {
+            $r = $impl->startQr($config, $amount, $uuid, $description ?? ('HorecaPOS ' . substr($uuid, 0, 8)), $this->webhookUrl($provider), $this->appUrl() . '/betaald');
+            $this->repo->updatePayment($org, $id, [
+                'provider_checkout_id' => $r['checkout_id'], 'provider_client_txn_id' => $r['checkout_id'],
+                'qr_url' => mb_substr($r['url'], 0, 500), 'checked_at' => $this->now(),
+            ]);
+        } catch (ProviderException $e) {
+            $this->repo->updatePayment($org, $id, ['status' => 'failed', 'failure_reason' => mb_substr($e->getMessage(), 0, 200), 'completed_at' => $this->now()]);
+        }
+
+        return $this->paymentView((array) $this->repo->payment($org, $id));
+    }
+
     /** @return array<string, mixed> status van een terminalbetaling (vraagt zo nodig de aanbieder) */
     public function show(array $device, string $uuid): array
     {
@@ -359,11 +457,10 @@ final class TerminalService
             return $this->paymentView($p);
         }
         $this->repo->updatePayment($p['organization_id'], $p['id'], ['cancel_requested_at' => $this->now()]);
-        $t = (array) $this->repo->terminal($p['organization_id'], $p['terminal_id']);
-        [, $impl, $config] = $this->provider($p['organization_id']);
         try {
-            $impl->terminate($config, (string) $t['external_id'], $p);
-        } catch (ProviderException) {
+            [, $impl, $config] = $this->providerFor($p);
+            $impl->terminate($config, $this->externalId($p), $p);
+        } catch (ProviderException|HttpException) {
             // Geen bevestiging mogelijk; de status volgt via opvragen of webhook.
         }
 
@@ -387,6 +484,9 @@ final class TerminalService
             return;
         }
         $p = $this->repo->paymentByClientTxn($provider['organization_id'], $clientTxn);
+        if ($p !== null && !$provider['is_active'] && $p['channel'] !== 'qr') {
+            return; // Sprint 26: een niet-actieve aanbieder meldt alleen QR-betalingen
+        }
         if ($p !== null && in_array($p['status'], ['pending', 'expired'], true)) {
             $this->refresh($p, true);
         }
@@ -466,9 +566,10 @@ final class TerminalService
         if ($sale['provider_transaction_id'] === null) {
             throw HttpException::conflict('no_terminal_sale', 'De transactie van SumUp is niet gekend; betaal terug in de SumUp-app en registreer het manueel.');
         }
-        [, $impl, $config] = $this->provider($org);
+        [, $impl, $config] = $this->providerFor($sale);
         $id = $this->repo->insertPayment([
             'uuid' => Uuid::toBinary($uuid), 'organization_id' => $org, 'location_id' => $device['location_id'], 'terminal_id' => $sale['terminal_id'],
+            'channel' => $sale['channel'], 'provider' => $sale['provider'],
             'device_id' => $device['id'], 'user_id' => $staff['id'], 'kind' => 'refund', 'refund_of_id' => $sale['id'], 'amount_cents' => $amountCents,
             'tip_cents' => 0, 'status' => 'pending', 'created_at' => $this->now(),
         ]);
@@ -507,10 +608,9 @@ final class TerminalService
         if ($p['status'] === 'expired' && !$force) {
             return $p;
         }
-        $t = $this->repo->terminal($p['organization_id'], $p['terminal_id']);
         try {
-            [, $impl, $config] = $this->provider($p['organization_id']);
-            $s = $impl->checkoutStatus($config, (string) $t['external_id'], $p);
+            [, $impl, $config] = $this->providerFor($p);
+            $s = $impl->checkoutStatus($config, $this->externalId($p), $p);
         } catch (ProviderException|HttpException) {
             $this->repo->updatePayment($p['organization_id'], $p['id'], ['checked_at' => SystemClock::toDb($now)]);
 
@@ -530,7 +630,7 @@ final class TerminalService
         } elseif ($p['status'] === 'pending' && $age > self::TERMINATE_AFTER && $p['cancel_requested_at'] === null) {
             $fields['cancel_requested_at'] = SystemClock::toDb($now);
             try {
-                $impl->terminate($config, (string) $t['external_id'], $p);
+                $impl->terminate($config, $this->externalId($p), $p);
             } catch (ProviderException) {
                 // zie cancel()
             }
@@ -563,6 +663,68 @@ final class TerminalService
         if ($p === null) {
             throw HttpException::conflict('provider_not_configured', 'Er is nog geen betaalaanbieder ingesteld (Beheer → Toestellen → Betaalterminal).');
         }
+
+        return $this->implementation($p);
+    }
+
+    /**
+     * Sprint 26: QR-betaling. De oefenterminal als die actief is (oefenen), anders Mollie met een
+     * sleutel (ook als SumUp de aanbieder van de terminals is).
+     *
+     * @return array{0: array<string, mixed>, 1: TerminalProvider&QrProvider, 2: array<string, mixed>}|null
+     */
+    private function qrProvider(int $org): ?array
+    {
+        $active = $this->repo->activeProvider($org);
+        $row = $active !== null && $active['provider'] === 'simulator' ? $active : $this->repo->providerByType($org, 'mollie');
+        if ($row === null || ($row['provider'] === 'mollie' && $row['api_key_encrypted'] === null)) {
+            return null;
+        }
+        // Mollie stuurt de klant na betaling terug naar APP_URL/betaald en meldt de betaling via
+        // de webhook: zonder https-adres (APP_URL) kan dat niet.
+        if ($row['provider'] === 'mollie' && !str_starts_with($this->appUrl(), 'https://')) {
+            return null;
+        }
+        $impl = $this->implementation($row);
+        if (!$impl[1] instanceof QrProvider) {
+            return null;
+        }
+
+        /** @var array{0: array<string, mixed>, 1: TerminalProvider&QrProvider, 2: array<string, mixed>} $impl */
+        return $impl;
+    }
+
+    /**
+     * De aanbieder van een bestaande betaling: bij QR de aanbieder waarmee ze startte, anders de
+     * actieve aanbieder (terminals).
+     *
+     * @return array{0: array<string, mixed>, 1: TerminalProvider, 2: array<string, mixed>}
+     */
+    private function providerFor(array $payment): array
+    {
+        if ($payment['channel'] !== 'qr') {
+            return $this->provider($payment['organization_id']);
+        }
+        $row = $this->repo->providerByType($payment['organization_id'], (string) $payment['provider']);
+        if ($row === null) {
+            throw HttpException::conflict('provider_not_configured', 'De aanbieder van deze QR-betaling is niet meer ingesteld.');
+        }
+
+        return $this->implementation($row);
+    }
+
+    private function externalId(array $payment): string
+    {
+        if ($payment['terminal_id'] === null) {
+            return '';
+        }
+
+        return (string) ($this->repo->terminal($payment['organization_id'], $payment['terminal_id'])['external_id'] ?? '');
+    }
+
+    /** @return array{0: array<string, mixed>, 1: TerminalProvider, 2: array<string, mixed>} */
+    private function implementation(array $p): array
+    {
         if ($p['provider'] === 'simulator') {
             return [$p, new SimulatorProvider($this->clock), []];
         }
@@ -598,14 +760,22 @@ final class TerminalService
         if (!in_array($provider['provider'], ['sumup', 'mollie'], true)) {
             return null;
         }
-        $url = rtrim((string) $this->config->get('app.url', ''), '/');
+        $url = $this->appUrl();
         if (!str_starts_with($url, 'https://')) {
             return null;
         }
-        $base = trim((string) $this->config->get('app.base_path', ''), '/');
         $token = $this->secrets->decrypt($provider['webhook_token_encrypted'], self::PURPOSE_WEBHOOK);
 
-        return $url . ($base !== '' && !str_ends_with($url, '/' . $base) ? '/' . $base : '') . '/api/v1/webhooks/' . $provider['provider'] . '/' . $token;
+        return $url . '/api/v1/webhooks/' . $provider['provider'] . '/' . $token;
+    }
+
+    /** APP_URL met het basispad, zonder slash op het einde. */
+    private function appUrl(): string
+    {
+        $url = rtrim((string) $this->config->get('app.url', ''), '/');
+        $base = trim((string) $this->config->get('app.base_path', ''), '/');
+
+        return $url . ($base !== '' && !str_ends_with($url, '/' . $base) ? '/' . $base : '');
     }
 
     /** @return array<string, mixed> */
@@ -629,7 +799,9 @@ final class TerminalService
     private function paymentView(array $p): array
     {
         return [
-            'id' => $p['id'], 'uuid' => Uuid::toString($p['uuid']), 'kind' => $p['kind'], 'status' => $p['status'],
+            'id' => $p['id'], 'uuid' => Uuid::toString($p['uuid']), 'kind' => $p['kind'], 'channel' => $p['channel'] ?? 'terminal', 'status' => $p['status'],
+            // Sprint 26: alleen zolang er betaald moet worden (de QR-code op de kiosk).
+            'qr_url' => ($p['channel'] ?? 'terminal') === 'qr' && $p['status'] === 'pending' ? $p['qr_url'] : null,
             'amount_cents' => $p['amount_cents'], 'tip_cents' => $p['tip_cents'], 'reason' => $p['failure_reason'],
             'reference' => $p['provider_reference'], 'ticket_id' => $p['ticket_id'], 'created_at' => $p['created_at'],
             'completed_at' => $p['completed_at'], 'cancel_requested' => $p['cancel_requested_at'] !== null,

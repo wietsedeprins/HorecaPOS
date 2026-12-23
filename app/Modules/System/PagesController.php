@@ -92,6 +92,19 @@ final class PagesController
         return $this->page('pages/kiosk', ['api.js', 'kiosk.js'], 'kiosk-app');
     }
 
+    /**
+     * Sprint 26: hier komt de gsm van de klant na een QR-betaling (Mollie stuurt hem terug). Geen
+     * gegevens, geen sessie: alleen "kijk op het scherm van de kiosk", in drie talen.
+     */
+    public function betaald(Request $request): Response
+    {
+        $r = $this->page('pages/betaald', [], 'guest-app');
+        $r->setHeader('X-Robots-Tag', 'noindex, nofollow');
+        $r->setHeader('Referrer-Policy', 'no-referrer');
+
+        return $r;
+    }
+
     public function kassa(Request $request): Response
     {
         // Sprint 21A: offline.js tussen api.js en kassa.js (bewaart gegevens, wachtrij zonder internet).
