@@ -33,6 +33,7 @@ final class CatalogService
         private Authorizer $authz,
         private AuditLogger $audit,
         private OrganizationSettings $settings,
+        private ProductImages $images,
     ) {
     }
 
@@ -50,6 +51,7 @@ final class CatalogService
             'vat_exempt' => $this->settings->isExempt($ctx->organizationId),
             'member_prices' => (bool) $this->db->query('SELECT member_prices_enabled FROM POS_organizations WHERE id = ?', [$ctx->organizationId])->fetchColumn(),
             'features' => $this->features->get($ctx->organizationId),
+            'image_versions' => (object) $this->images->versions($ctx->organizationId), // Sprint 25
         ];
     }
 
@@ -391,6 +393,9 @@ final class CatalogService
             'on_qr_menu' => $this->bool($in, $data, 'on_qr_menu', true),
             // Sprint 23: waarborgartikel (beker, fles, bak): geld dat binnenkomt maar geen omzet is.
             'is_deposit' => $this->bool($in, $data, 'is_deposit', false),
+            // Sprint 25: op de kiosk (standaard uit) en bevat alcohol (dan nooit op de kiosk).
+            'on_kiosk' => $this->bool($in, $data, 'on_kiosk', false),
+            'contains_alcohol' => $this->bool($in, $data, 'contains_alcohol', false),
         ];
         $rawVariants = $in->list('variants', true, 20) ?? [];
         $groupIds = $in->list('modifier_group_ids', false, 20) ?? [];
@@ -408,10 +413,18 @@ final class CatalogService
             // buiten de btw (aparte vermelding van een waarborg op herbruikbare verpakking): label D.
             $p['production_area_id'] = null;
             $p['on_qr_menu'] = false;
+            $p['on_kiosk'] = false;
             $p['tax_label_eat_in'] = 'D';
             $p['tax_label_take_away'] = 'D';
         } elseif ($productId !== null && $this->catalog->depositInUse($org, $productId)) {
             throw ValidationException::field('is_deposit', 'Dit waarborgartikel hoort bij andere producten of heeft al bewegingen; maak eerst die koppelingen los.');
+        }
+        if ($p['on_kiosk'] && $p['contains_alcohol']) {
+            // Geen leeftijdscontrole aan een kiosk: alcohol alleen aan de kassa of de toog.
+            throw ValidationException::field('on_kiosk', 'Een product met alcohol kan niet op de kiosk.');
+        }
+        if ($p['on_kiosk'] && ($p['is_membership'] || $p['is_token_card'])) {
+            throw ValidationException::field('on_kiosk', 'Lidgeld en drankkaarten verkoop je aan de kassa, niet op de kiosk.');
         }
         if ($this->catalog->findCategory($org, (int) $p['category_id']) === null) {
             throw ValidationException::field('category_id', 'Onbekende categorie.');

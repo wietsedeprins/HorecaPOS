@@ -313,9 +313,11 @@
                         <option value="handheld">Handheld</option>
                         <option value="kds">Keuken-/barscherm</option>
                         <option value="print_bridge">Print-bridge</option>
+                        <option value="kiosk">Kiosk (zelf bestellen en betalen)</option>
                     </select>
                 </label>
                 <button type="submit" class="btn">Koppelcode maken</button>
+                <p class="muted small" data-bind="kiosk-price" hidden></p>
             </form>
         </section>
 

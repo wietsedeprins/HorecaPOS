@@ -110,7 +110,7 @@ final class SubscriptionService
             // Sprint 17: opbouw van de maandprijs en de vestigingen.
             'parts' => array_map(static fn (array $p): array => ['description' => $p['description'], 'amount_cents' => $p['amount_cents']], $this->parts($r)),
             'locations' => $this->locationsView($org, $r),
-            'modules' => ['qr' => $this->qrModuleView($org)],
+            'modules' => ['qr' => $this->qrModuleView($org), 'kiosk' => $this->kioskView($org, $r)],
             'trial_ends_at' => $r['trial_ends_at'],
             'paid_until' => $r['paid_until'],
             'grace_until' => $status === 'past_due' ? SystemClock::toDb($periodEnd->modify('+' . $this->graceDays() . ' days')) : null,
@@ -317,7 +317,7 @@ final class SubscriptionService
     {
         $this->row($org);
         foreach ($changes as $col => $value) {
-            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents', 'module_qr_complimentary', 'module_qr_price_cents', 'location_price_cents', 'locations_complimentary', 'max_locations'], true)) {
+            if (!in_array($col, ['complimentary', 'trial_ends_at', 'blocked_at', 'blocked_reason', 'price_cents', 'module_qr_complimentary', 'module_qr_price_cents', 'location_price_cents', 'locations_complimentary', 'max_locations', 'module_kiosk_price_cents', 'module_kiosk_complimentary'], true)) {
                 throw new \InvalidArgumentException($col);
             }
             $this->db->query("UPDATE POS_subscriptions SET $col = ? WHERE organization_id = ?", [$value, $org]);
@@ -397,15 +397,45 @@ final class SubscriptionService
     }
 
     /**
-     * Sprint 17: aantal actieve vestigingen en vestigingen met QR-bestellen aan.
+     * Sprint 17: aantal actieve vestigingen en vestigingen met QR-bestellen aan. Sprint 25: en het
+     * aantal kiosken (niet verwijderd; ook een ingetrokken kiosk telt tot ze verwijderd is).
      *
-     * @return array{active: int, qr: int}
+     * @return array{active: int, qr: int, kiosk: int}
      */
     public function locationCounts(int $org): array
     {
         $r = $this->db->query("SELECT COUNT(*) AS active, COALESCE(SUM(qr_ordering_enabled), 0) AS qr FROM POS_locations WHERE organization_id = ? AND status = 'active'", [$org])->fetch();
 
-        return ['active' => (int) ($r['active'] ?? 0), 'qr' => (int) ($r['qr'] ?? 0)];
+        return ['active' => (int) ($r['active'] ?? 0), 'qr' => (int) ($r['qr'] ?? 0), 'kiosk' => $this->kioskCount($org)];
+    }
+
+    // ---------------------------------------------------------------- Sprint 25: module Kiosk
+
+    /** Kiosken die aangerekend worden: elk kiosktoestel dat niet verwijderd is. */
+    public function kioskCount(int $org): int
+    {
+        return (int) $this->db->query("SELECT COUNT(*) FROM POS_devices d JOIN POS_locations l ON l.organization_id = d.organization_id AND l.id = d.location_id AND l.status = 'active'
+                                        WHERE d.organization_id = ? AND d.type = 'kiosk' AND d.archived_at IS NULL", [$org])->fetchColumn();
+    }
+
+    /** @param array<string, mixed>|null $r @return array{count: int, price_cents: int, complimentary: bool, quote_add: array<string, mixed>} */
+    public function kioskView(int $org, ?array $r = null): array
+    {
+        $r ??= $this->row($org);
+        $counts = $this->locationCounts($org);
+
+        return [
+            'count' => $counts['kiosk'],
+            'price_cents' => (int) $r['module_kiosk_price_cents'],
+            'complimentary' => (bool) $r['module_kiosk_complimentary'] || (bool) $r['complimentary'],
+            'quote_add' => ['before_cents' => $this->monthly($r, $counts), 'after_cents' => $this->monthly($r, ['kiosk' => $counts['kiosk'] + 1] + $counts), 'free' => $this->compute($r) === 'free'],
+        ];
+    }
+
+    /** Mag de kiosk bestellingen aannemen? Zelfde regel als de kassa: proef, actief of gratis. */
+    public function kioskActive(int $org): bool
+    {
+        return $this->canWrite($org);
     }
 
     /**
@@ -413,7 +443,7 @@ final class SubscriptionService
      * vestigingen (Sprint 17) en de QR-module per vestiging met QR-bestellen (minstens één).
      *
      * @param array<string, mixed> $r
-     * @param array{active: int, qr: int}|null $counts null = de huidige
+     * @param array{active: int, qr: int, kiosk?: int}|null $counts null = de huidige
      * @return list<array{description: string, amount_cents: int, quantity: int}>
      */
     private function parts(array $r, ?array $counts = null): array
@@ -427,6 +457,11 @@ final class SubscriptionService
         if ((bool) ($r['module_qr'] ?? false) && !(bool) ($r['module_qr_complimentary'] ?? false) && (int) ($r['module_qr_price_cents'] ?? 0) > 0) {
             $n = max(1, $counts['qr']);
             $parts[] = ['description' => 'Module QR-bestellen' . ($n > 1 ? ' × ' . $n . ' vestigingen' : ''), 'amount_cents' => $n * (int) $r['module_qr_price_cents'], 'quantity' => $n];
+        }
+        // Sprint 25: per kiosk per maand.
+        $kiosks = $counts['kiosk'] ?? $this->kioskCount((int) $r['organization_id']);
+        if ($kiosks > 0 && !(bool) ($r['module_kiosk_complimentary'] ?? false) && (int) ($r['module_kiosk_price_cents'] ?? 0) > 0) {
+            $parts[] = ['description' => 'Module Kiosk' . ($kiosks > 1 ? ' × ' . $kiosks . ' kiosken' : ''), 'amount_cents' => $kiosks * (int) $r['module_kiosk_price_cents'], 'quantity' => $kiosks];
         }
 
         return $parts;
@@ -452,7 +487,7 @@ final class SubscriptionService
      * vestiging). Het lopende Mollie-abonnement krijgt het nieuwe bedrag: dat geldt vanaf de
      * volgende betaling, zonder pro rata. De eigenaar krijgt een e-mail.
      *
-     * @param array{active: int, qr: int}|null $before aantallen vóór de wijziging
+     * @param array{active: int, qr: int, kiosk?: int}|null $before aantallen vóór de wijziging
      */
     public function priceChanged(int $org, ?int $userId, string $reason, ?array $before, ?int $oldCents = null): void
     {
@@ -484,7 +519,7 @@ final class SubscriptionService
     /**
      * Sprint 17: wat kost het na een wijziging (om vooraf te tonen)?
      *
-     * @param array{active: int, qr: int} $after
+     * @param array{active: int, qr: int, kiosk?: int} $after
      * @return array{before_cents: int, after_cents: int, free: bool}
      */
     public function quote(int $org, array $after): array

@@ -138,8 +138,8 @@ final class TerminalsController
         $terminalId = $in->int('terminal_id', false, 1);
         $in->validate();
         $device = $this->terminals->terminalOfDeviceForAdmin($ctx->organizationId, $deviceId);
-        if ($device === null || !in_array($device['type'], self::POS_TYPES, true)) {
-            throw ValidationException::field('device_id', 'Kies een kassa, tablet of handheld.');
+        if ($device === null || !in_array($device['type'], [...self::POS_TYPES, 'kiosk'], true)) { // Sprint 25: ook een kiosk
+            throw ValidationException::field('device_id', 'Kies een kassa, tablet, handheld of kiosk.');
         }
         $this->authorizer->require($ctx, Permission::TERMINALS_MANAGE, $device['location_id']);
         $this->terminals->assign($ctx->organizationId, $ctx->userId, $deviceId, $terminalId, $device['location_id']);

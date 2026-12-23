@@ -227,8 +227,8 @@ final class PrintingController
                 throw ValidationException::field('mode', 'Kies manueel of automatisch.');
             }
             $device = $this->device($org, (int) $deviceId);
-            if ($device === null || !in_array($device['type'], ['pos', 'tablet', 'handheld'], true)) {
-                throw ValidationException::field('device_id', 'Kies een kassa, tablet of handheld.');
+            if ($device === null || !in_array($device['type'], ['pos', 'tablet', 'handheld', 'kiosk'], true)) { // Sprint 25: klantenbon van de kiosk
+                throw ValidationException::field('device_id', 'Kies een kassa, tablet, handheld of kiosk.');
             }
             $this->authorizer->require($ctx, Permission::PRINTERS_MANAGE, (int) $device['location_id']);
             if ($printer !== null && $printer['location_id'] !== (int) $device['location_id']) {

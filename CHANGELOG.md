@@ -5,6 +5,32 @@ Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/); v
 
 ## [Unreleased]
 
+### Sprint 25: module Kiosk (zelf bestellen en betalen)
+- Nieuw toesteltype **Kiosk** met een technische medewerker "Kiosk <naam>" (geen PIN, niet in
+  Team, kan niet aanmelden).
+- Catalogus: vinkjes **Op de kiosk** en **Bevat alcohol**, en een **foto** per product (max.
+  500 kB, in de databank). Alcohol, drankkaarten, lidgeld en losse waarborgen komen nooit op de
+  kiosk; de server controleert dat ook bij het bestellen.
+- Kioskpagina `/kiosk` voor een staand aanraakscherm:
+  - wachtscherm, hier opeten of meenemen, kaart met categorieën en foto's;
+  - keuzes en extra's, mandje (waarborg komt vanzelf mee);
+  - betalen op de terminal, daarna het bestelnummer;
+  - na 90 s zonder aanraking terug naar het begin.
+- **Eerst betaald, dan pas naar de keuken.** De server rekent de prijs. Na de betaling maakt hij in
+  één transactie de bestelling, het ticket (zonder kassalade) en het afhaalnummer. Dat is
+  idempotent en loopt ook via de cron-taak `kiosk`, als de kiosk wegvalt na het betalen.
+- Klantenbon met het afhaalnummer bovenaan, op de bonprinter van de kiosk.
+- Beheer → Toestellen:
+  - kiosk tijdelijk sluiten of openen;
+  - maximumbedrag per bestelling (standaard € 150);
+  - de prijs zien voordat je een kiosk toevoegt.
+- Ook voor een kiosk: betaalterminal en bonprinter koppelen.
+- **Aanrekening per kiosk per maand**, met een regel op de factuur. Platformbeheer: prijs per
+  vereniging of gratis (knop Kiosken).
+- `scripts/kiosk-pi-setup.sh`: Raspberry Pi 5 met cage en Chromium in kioskmodus, scherm draaien,
+  elke nacht opnieuw opstarten. Niet getest op echte hardware.
+- Docs: `docs/KIOSK.md`, hulpartikel *Kiosk*. Tests: `tests/Integration/KioskTest.php`.
+
 ### Stresstest en deadlock bij veel kassa's tegelijk
 - `scripts/stresstest.php`: gesimuleerde kassa's (1 tot 10) koppelen, melden een medewerker aan
   met de PIN (verborgen ingave of `STRESS_PIN`), openen de lade en verkopen in een lus:

@@ -6,6 +6,7 @@
 - `../DEPLOYMENT.md` — deployment naar one.com
 - `DOCKER.md` — installatie op een eigen server met Docker (productie en test)
 - `STRESSTEST.md` — stresstest van de software en controlelijst voor de hardware
+- `KIOSK.md` — kiosk (zelf bestellen en betalen): werking, Raspberry Pi, testen
 - `../PRINTERS.md` — printers
 - `../COMPLIANCE.md` — Belgische wettelijke aandachtspunten
 - `../TEST_PLAN.md` — testen

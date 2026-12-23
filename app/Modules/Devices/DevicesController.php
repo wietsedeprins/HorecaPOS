@@ -11,13 +11,24 @@ use App\Core\Http\Request;
 /** Toestelbeheer vanuit de back-office. */
 final class DevicesController
 {
-    public function __construct(private DeviceAdminService $devices)
+    public function __construct(private DeviceAdminService $devices, private \App\Modules\Billing\SubscriptionService $subscriptions)
     {
     }
 
     public function index(Request $request): JsonResponse
     {
-        return JsonResponse::data(['devices' => $this->devices->list($request->attribute('auth'), $request->query('archived') === '1'), 'types' => DeviceRepository::TYPES]);
+        $ctx = $request->attribute('auth');
+
+        return JsonResponse::data(['devices' => $this->devices->list($ctx, $request->query('archived') === '1'), 'types' => DeviceRepository::TYPES,
+            'kiosk' => $this->subscriptions->kioskView($ctx->organizationId)]);
+    }
+
+    /** Sprint 25: kiosk tijdelijk sluiten of het maximumbedrag wijzigen. */
+    public function kiosk(Request $request, string $id): JsonResponse
+    {
+        $this->devices->updateKiosk($request->attribute('auth'), (int) $id, $request->all());
+
+        return JsonResponse::data(['result' => 'saved']);
     }
 
     public function store(Request $request): JsonResponse

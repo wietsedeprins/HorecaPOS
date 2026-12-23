@@ -35,7 +35,8 @@ final class PlatformService
     {
         $rows = $this->db->query(
             "SELECT o.id, o.name, o.status, o.created_at, s.trial_ends_at, s.paid_until, s.complimentary, s.cancelled_at, s.delete_after, s.blocked_at, s.module_qr, s.module_qr_complimentary, o.is_demo,
-                    s.location_price_cents, s.locations_complimentary, s.max_locations,
+                    s.location_price_cents, s.locations_complimentary, s.max_locations, s.module_kiosk_price_cents, s.module_kiosk_complimentary,
+                    (SELECT COUNT(*) FROM POS_devices k WHERE k.organization_id = o.id AND k.type = 'kiosk' AND k.archived_at IS NULL) AS kiosks,
                     (SELECT COUNT(*) FROM POS_locations l WHERE l.organization_id = o.id AND l.status = 'active') AS locations,
                     (SELECT COUNT(*) FROM POS_devices d WHERE d.organization_id = o.id AND d.status = 'active') AS devices,
                     (SELECT COUNT(*) FROM POS_users u WHERE u.organization_id = o.id AND u.status = 'active') AS users,
@@ -52,6 +53,8 @@ final class PlatformService
             'locations' => (int) $r['locations'], 'location_price_cents' => $r['location_price_cents'] !== null ? (int) $r['location_price_cents'] : null,
             'locations_complimentary' => (bool) $r['locations_complimentary'], 'max_locations' => $r['max_locations'] !== null ? (int) $r['max_locations'] : null,
             'cancelled_at' => $r['cancelled_at'], 'delete_after' => $r['delete_after'], 'blocked' => $r['blocked_at'] !== null,
+            'kiosks' => (int) $r['kiosks'], 'kiosk_price_cents' => $r['module_kiosk_price_cents'] !== null ? (int) $r['module_kiosk_price_cents'] : null,
+            'kiosk_complimentary' => (bool) $r['module_kiosk_complimentary'],
             'devices' => (int) $r['devices'], 'users' => (int) $r['users'], 'last_activity' => $r['last_activity'],
             'support_until' => $this->grants->active((int) $r['id'])['expires_at'] ?? null,
             'deletable' => $this->data->whyNotDeletable((int) $r['id']) === null,
@@ -100,6 +103,19 @@ final class PlatformService
                 $changes = ['locations_complimentary' => (int) (($data['complimentary'] ?? false) === true), 'max_locations' => $max];
                 if ($price !== null) {
                     $changes['location_price_cents'] = $price;
+                }
+                $old = $this->subscriptions->monthlyNow($org);
+                $this->subscriptions->adminUpdate($org, $changes);
+                $this->subscriptions->priceChanged($org, null, 'aangepast door platformbeheer', null, $old);
+                $details = $changes;
+                break;
+            case 'kiosk':
+                // Sprint 25: prijs per kiosk per maand en kiosken gratis.
+                $price = $in->int('price_cents', false, 0, 100000);
+                $in->validate();
+                $changes = ['module_kiosk_complimentary' => (int) (($data['complimentary'] ?? false) === true)];
+                if ($price !== null) {
+                    $changes['module_kiosk_price_cents'] = $price;
                 }
                 $old = $this->subscriptions->monthlyNow($org);
                 $this->subscriptions->adminUpdate($org, $changes);
